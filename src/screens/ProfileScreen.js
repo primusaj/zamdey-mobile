@@ -101,10 +101,10 @@ export default function ProfileScreen() {
     }
     setDeleting(true);
     try {
+      await deleteAccount();
       await clearCart();
       await clearActiveOrder();
       await clearFavorites();
-      await deleteAccount();
       setDeleteModalVisible(false);
       feedback?.showToast?.('Account and user data permanently deleted');
     } catch (error) {

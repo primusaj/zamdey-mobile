@@ -140,6 +140,17 @@ export default function OrderHistoryScreen() {
                     {Number(item.total_amount || 0).toLocaleString()} XAF
                   </Text>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      style={styles.helpSmallBtn}
+                      onPress={() =>
+                        navigation.navigate('Support', {
+                          orderId: item.id,
+                          ticket: item.ticket,
+                        })
+                      }
+                    >
+                      <Text style={styles.helpSmallText}>Report</Text>
+                    </TouchableOpacity>
                     {!isDelivered && (
                       <TouchableOpacity
                         style={styles.trackSmallBtn}
@@ -195,6 +206,13 @@ const styles = StyleSheet.create({
   itemLine: { fontSize: 13, color: COLORS.dark, fontWeight: '600', marginBottom: 2 },
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   totalText: { fontSize: 16, fontWeight: '900', color: COLORS.dark },
+  helpSmallBtn: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  helpSmallText: { color: COLORS.dark, fontWeight: '800', fontSize: 12 },
   trackSmallBtn: {
     backgroundColor: '#0A2533',
     paddingHorizontal: 14,

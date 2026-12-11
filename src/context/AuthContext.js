@@ -53,9 +53,26 @@ export const AuthProvider = ({ children }) => {
   }, [clearLocalSession]);
 
   const extractUser = (data) => {
-    if (data.user) return data.user;
-    const { token: _tok, success: _ok, ...userData } = data;
-    return userData;
+    const raw = data?.user ? data.user : (() => {
+      const { token: _tok, success: _ok, message: _m, error: _e, ...rest } = data || {};
+      return rest;
+    })();
+    let parsedAddresses = [];
+    if (Array.isArray(raw?.addresses)) {
+      parsedAddresses = raw.addresses;
+    } else if (typeof raw?.addresses === 'string') {
+      try {
+        const parsed = JSON.parse(raw.addresses);
+        parsedAddresses = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        parsedAddresses = [];
+      }
+    }
+    return {
+      ...raw,
+      id: raw?.id ?? raw?._id,
+      addresses: parsedAddresses,
+    };
   };
 
   const login = async (email, password) => {

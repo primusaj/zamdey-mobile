@@ -13,17 +13,32 @@ const handleNetworkError = (error) => {
   throw error;
 };
 
+const parseAddressesField = (raw) => {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
 export const isApprovedRestaurant = (r) => {
   if (!r || typeof r !== 'object') return false;
   const id = r.id ?? r.restaurant_id;
   const name = String(r.name || r.restaurant_name || '').trim();
   if (!id || !name) return false;
   if (r.is_active === false || r.is_active === 0) return false;
-  const statusVal = String(r.approval_status || r.status || '').toUpperCase();
+  if (r.is_open === false) return false;
+  if (r.is_approved === false || r.is_approved === 0) return false;
+  const statusVal = String(r.account_status || r.approval_status || r.status || '').toUpperCase();
   if (statusVal) {
     return statusVal === 'APPROVED' || statusVal === 'ACTIVE';
   }
-  return r.is_approved === true || r.is_approved === 1;
+  return true;
 };
 
 export const testConnection = async () => {
@@ -85,12 +100,20 @@ export const getZones = async () => {
           z.is_active !== false &&
           z.is_active !== 0,
       )
-      .map((z) => ({
-        id: String(z.id ?? z.zone_id),
-        name: String(z.name || z.zone_name).trim(),
-        delivery_fee: Number.isFinite(Number(z.delivery_fee)) ? Number(z.delivery_fee) : 1000,
-        is_active: true,
-      }));
+      .map((z) => {
+        const rawPrice = z.base_price ?? z.delivery_fee;
+        const fee =
+          rawPrice !== undefined && rawPrice !== null && Number.isFinite(Number(rawPrice))
+            ? Number(rawPrice)
+            : 1000;
+        return {
+          id: String(z.id ?? z.zone_id),
+          name: String(z.name || z.zone_name).trim(),
+          base_price: fee,
+          delivery_fee: fee,
+          is_active: true,
+        };
+      });
   } catch {
     return [];
   }
@@ -147,7 +170,7 @@ export const createOrder = async (orderData) => {
     });
 
     const json = await response.json();
-    if (!response.ok) throw new Error(json.error || "We couldn't process your order.");
+    if (!response.ok) throw new Error(json.error || json.message || "We couldn't process your order.");
     return json;
   } catch (error) {
     return handleNetworkError(error);
@@ -225,8 +248,16 @@ export const getUserProfile = async () => {
       return { user: null, unauthorized: true };
     }
     const json = await response.json();
+    const rawUser = response.ok ? json.user || (json.id || json.email ? json : null) : null;
+    if (!rawUser) {
+      return { user: null, unauthorized: false };
+    }
     return {
-      user: response.ok && json.success ? json.user : null,
+      user: {
+        ...rawUser,
+        id: rawUser.id ?? rawUser._id,
+        addresses: parseAddressesField(rawUser.addresses),
+      },
       unauthorized: false,
     };
   } catch {
@@ -278,7 +309,7 @@ export const loginUser = async (credentials) => {
       body: JSON.stringify(credentials),
     });
     const json = await response.json();
-    if (!response.ok) throw new Error(json.error || 'Incorrect email or password.');
+    if (!response.ok) throw new Error(json.message || json.error || 'Incorrect email or password.');
     return json;
   } catch (error) {
     return handleNetworkError(error);
@@ -306,11 +337,69 @@ export const deleteUserAccount = async () => {
         },
       });
     }
-    const json = await response.json();
-    if (!response.ok) throw new Error(json.error || 'Failed to delete account.');
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(json.message || json.error || 'Failed to delete account.');
+    }
     return json;
   } catch (error) {
     return handleNetworkError(error);
+  }
+};
+
+export const getSupportInfo = async () => {
+  try {
+    const response = await fetch(`${BASE_URL}/support`);
+    if (!response.ok) {
+      return { success: false, support_phone: '', support_whatsapp: '' };
+    }
+    const json = await response.json();
+    return {
+      success: Boolean(json?.success ?? true),
+      support_phone: json?.support_phone || json?.contacts?.phone || '',
+      support_whatsapp: json?.support_whatsapp || json?.contacts?.whatsapp || '',
+    };
+  } catch {
+    return { success: false, support_phone: '', support_whatsapp: '' };
+  }
+};
+
+export const submitSupportTicket = async (ticketData) => {
+  try {
+    const token = await AsyncStorage.getItem('token');
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const response = await fetch(`${BASE_URL}/support`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(ticketData),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(json.message || json.error || 'Could not submit your complaint right now.');
+    }
+    return json;
+  } catch (error) {
+    return handleNetworkError(error);
+  }
+};
+
+export const getMySupportTickets = async () => {
+  try {
+    const token = await AsyncStorage.getItem('token');
+    if (!token) return [];
+    const response = await fetch(`${BASE_URL}/support/tickets`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    if (!response.ok) return [];
+    const json = await response.json();
+    return Array.isArray(json?.tickets) ? json.tickets : [];
+  } catch {
+    return [];
   }
 };
 

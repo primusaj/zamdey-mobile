@@ -170,9 +170,16 @@ export default function TrackOrderScreen() {
           </View>
           <TouchableOpacity
             onPress={() =>
-              feedback?.showAlert?.('Need Assistance?', 'Contact support if anything looks delayed.', [
+              feedback?.showAlert?.('Need Assistance?', 'Submit a complaint or contact support if anything looks delayed.', [
                 { text: 'Close', style: 'cancel' },
-                { text: 'Open Support', onPress: () => navigation.navigate('Support') },
+                {
+                  text: 'Report / Support',
+                  onPress: () =>
+                    navigation.navigate('Support', {
+                      orderId: order.id,
+                      ticket: order.ticket,
+                    }),
+                },
               ])
             }
             style={styles.helpBtn}
