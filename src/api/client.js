@@ -1,93 +1,159 @@
-import { Alert } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage'; 
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// 🚨 UPDATE THIS: If you get a Network Error, your computer's IP address has changed!
-const IP_ADDRESS = '172.20.10.4'; 
-const BASE_URL = `http://${IP_ADDRESS}:5000/api`;
+const BASE_URL =
+  Platform.OS === 'web'
+    ? '/api'
+    : process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api';
 
 const handleNetworkError = (error) => {
-    if (error.message && error.message.includes('Network request failed')) {
-        throw new Error(`Connection failed. The server IP (${IP_ADDRESS}) has likely changed or your computer is offline.`);
-    }
-    throw error; 
+  if (error.message && error.message.includes('Network request failed')) {
+    throw new Error('Connection failed. Please check your internet connection.');
+  }
+  throw error;
 };
 
-// 1. Test Connection
+export const isApprovedRestaurant = (r) => {
+  if (!r || typeof r !== 'object') return false;
+  const id = r.id ?? r.restaurant_id;
+  const name = String(r.name || r.restaurant_name || '').trim();
+  if (!id || !name) return false;
+  if (r.is_active === false || r.is_active === 0) return false;
+  const statusVal = String(r.approval_status || r.status || '').toUpperCase();
+  if (statusVal) {
+    return statusVal === 'APPROVED' || statusVal === 'ACTIVE';
+  }
+  return r.is_approved === true || r.is_approved === 1;
+};
+
 export const testConnection = async () => {
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-    const response = await fetch(`${BASE_URL}/menu`, { signal: controller.signal });
-    clearTimeout(timeoutId);
-    return true;
-  } catch (error) {
+    const response = await fetch(`${BASE_URL}/health`);
+    return response.ok;
+  } catch {
     return false;
   }
 };
 
-// 2. Fetch Restaurants
 export const getRestaurants = async () => {
   try {
-    const response = await fetch(`${BASE_URL}/restaurant`); 
+    const response = await fetch(`${BASE_URL}/restaurant`);
+    if (!response.ok) return [];
     const json = await response.json();
-    return Array.isArray(json) ? json : [];
-  } catch (error) {
-    return []; 
+    const list = Array.isArray(json)
+      ? json
+      : Array.isArray(json?.restaurants)
+        ? json.restaurants
+        : [];
+    return list.filter(isApprovedRestaurant);
+  } catch {
+    return [];
   }
 };
 
-// 3. Fetch Menu
 export const getMenu = async () => {
   try {
     const response = await fetch(`${BASE_URL}/menu`);
+    if (!response.ok) return [];
     const json = await response.json();
-    return Array.isArray(json) ? json : [];
-  } catch (error) {
-    return []; 
+    const list = Array.isArray(json) ? json : Array.isArray(json?.items) ? json.items : [];
+    return list.filter(
+      (m) =>
+        m &&
+        (m.id || m.menu_item_id) &&
+        String(m.name || '').trim() &&
+        Number(m.price) > 0 &&
+        (m.restaurant_id || m.restaurantId),
+    );
+  } catch {
+    return [];
   }
 };
 
-// 4. Fetch Zones
 export const getZones = async () => {
   try {
     const response = await fetch(`${BASE_URL}/zones`);
+    if (!response.ok) return [];
     const json = await response.json();
-    return Array.isArray(json) ? json : [];
-  } catch (error) {
-    return []; 
+    const list = Array.isArray(json) ? json : Array.isArray(json?.zones) ? json.zones : [];
+    return list
+      .filter(
+        (z) =>
+          z &&
+          (z.id || z.zone_id) &&
+          String(z.name || z.zone_name || '').trim() &&
+          z.is_active !== false &&
+          z.is_active !== 0,
+      )
+      .map((z) => ({
+        id: String(z.id ?? z.zone_id),
+        name: String(z.name || z.zone_name).trim(),
+        delivery_fee: Number.isFinite(Number(z.delivery_fee)) ? Number(z.delivery_fee) : 1000,
+        is_active: true,
+      }));
+  } catch {
+    return [];
   }
 };
 
-// 5. Create Order
+export const getHomeContent = async () => {
+  try {
+    const response = await fetch(`${BASE_URL}/content/home`);
+    if (!response.ok) return { success: false, categories: [], promotions: [] };
+    const json = await response.json();
+    return {
+      success: Boolean(json?.success),
+      categories: Array.isArray(json?.categories)
+        ? json.categories.filter((c) => c && c.id && c.name)
+        : [],
+      promotions: Array.isArray(json?.promotions)
+        ? json.promotions.filter((p) => p && p.id && p.title)
+        : [],
+    };
+  } catch {
+    return { success: false, categories: [], promotions: [] };
+  }
+};
+
+export const getOrderPreview = async (previewData) => {
+  try {
+    const locData = await AsyncStorage.getItem('userLocation');
+    const userZoneId = locData ? JSON.parse(locData).zone_id : null;
+    const response = await fetch(`${BASE_URL}/orders/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...previewData, user_zone_id: userZoneId }),
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+};
+
 export const createOrder = async (orderData) => {
   try {
     const locData = await AsyncStorage.getItem('userLocation');
     const userZoneId = locData ? JSON.parse(locData).zone_id : null;
-
     const token = await AsyncStorage.getItem('token');
 
-    const finalPayload = { ...orderData, user_zone_id: userZoneId };
-    
     const headers = { 'Content-Type': 'application/json' };
-    if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-    }
+    if (token) headers.Authorization = `Bearer ${token}`;
 
     const response = await fetch(`${BASE_URL}/orders`, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify(finalPayload),
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...orderData, user_zone_id: userZoneId }),
     });
 
     const json = await response.json();
-    if (!response.ok) throw new Error(json.error || "We couldn't process your order. Please try again.");
+    if (!response.ok) throw new Error(json.error || "We couldn't process your order.");
     return json;
   } catch (error) {
     return handleNetworkError(error);
   }
 };
 
-// 6. Link Guest Order to User
 export const linkOrderToUser = async (orderId, userId) => {
   try {
     const response = await fetch(`${BASE_URL}/orders/${orderId}/assign-user`, {
@@ -96,73 +162,114 @@ export const linkOrderToUser = async (orderId, userId) => {
       body: JSON.stringify({ user_id: userId }),
     });
     return response.ok;
-  } catch (error) {
-    return false; 
+  } catch {
+    return false;
   }
 };
 
-// 7. Get User Profile 
-export const getUserProfile = async (userId) => {
+export const trackOrderStatus = async (orderId) => {
+  try {
+    const response = await fetch(`${BASE_URL}/orders/${orderId}/track`);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+};
+
+export const advanceOrderStep = async (orderId) => {
+  try {
+    const response = await fetch(`${BASE_URL}/orders/${orderId}/advance`, {
+      method: 'POST',
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+};
+
+export const getOrderHistory = async () => {
   try {
     const token = await AsyncStorage.getItem('token');
-    if (!token) return null;
+    if (!token) return [];
 
-    const response = await fetch(`${BASE_URL}/auth/profile`, {
-        method: 'GET',
-        headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-        }
+    const response = await fetch(`${BASE_URL}/orders/history`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
     });
-    
-    const json = await response.json();
-    return response.ok && json.success ? json.user : null;
-  } catch (error) {
-    return null; 
+    if (!response.ok) return [];
+    const data = await response.json();
+    return data.success && Array.isArray(data.history) ? data.history : [];
+  } catch {
+    return [];
   }
 };
 
-// 8. Update User Profile 
+export const getUserProfile = async () => {
+  try {
+    const token = await AsyncStorage.getItem('token');
+    if (!token) return { user: null, unauthorized: false };
+
+    const response = await fetch(`${BASE_URL}/auth/profile`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    if (response.status === 401 || response.status === 404) {
+      return { user: null, unauthorized: true };
+    }
+    const json = await response.json();
+    return {
+      user: response.ok && json.success ? json.user : null,
+      unauthorized: false,
+    };
+  } catch {
+    return { user: null, unauthorized: false };
+  }
+};
+
 export const updateUserProfile = async (userId, userData) => {
   try {
     const token = await AsyncStorage.getItem('token');
-    if (!token) throw new Error("Please log in again to save your profile.");
+    if (!token) throw new Error('Please log in again to save your profile.');
 
     const response = await fetch(`${BASE_URL}/auth/profile`, {
       method: 'PATCH',
-      headers: { 
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json' 
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
       },
       body: JSON.stringify(userData),
     });
-    
     const json = await response.json();
-    if (!response.ok) throw new Error(json.error || json.message || "We had trouble saving your profile.");
+    if (!response.ok) throw new Error(json.error || json.message || 'Could not save profile.');
     return json;
   } catch (error) {
     return handleNetworkError(error);
   }
 };
 
-// 9. REGISTER USER
 export const registerUser = async (userData) => {
   try {
-    const response = await fetch(`${BASE_URL}/auth/register`, { 
+    const response = await fetch(`${BASE_URL}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userData),
     });
-
     const json = await response.json();
-    if (!response.ok) throw new Error(json.message || json.error || "We couldn't create your account. Please check your details.");
+    if (!response.ok) throw new Error(json.message || json.error || 'Registration failed.');
     return json;
   } catch (error) {
     return handleNetworkError(error);
   }
 };
 
-// 10. LOGIN USER
 export const loginUser = async (credentials) => {
   try {
     const response = await fetch(`${BASE_URL}/auth/login`, {
@@ -170,190 +277,75 @@ export const loginUser = async (credentials) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(credentials),
     });
-
     const json = await response.json();
-    if (!response.ok) throw new Error("Incorrect email or password. Please try again.");
+    if (!response.ok) throw new Error(json.error || 'Incorrect email or password.');
     return json;
   } catch (error) {
     return handleNetworkError(error);
   }
 };
 
-// 11. KITCHEN
-export const getKitchenOrders = async (restaurantId) => {
+export const deleteUserAccount = async () => {
   try {
-    const response = await fetch(`${BASE_URL}/orders/restaurant/${restaurantId}`);
+    const token = await AsyncStorage.getItem('token');
+    if (!token) throw new Error('Authentication required to delete account.');
+
+    let response = await fetch(`${BASE_URL}/auth/profile`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    if (response.status === 404) {
+      response = await fetch(`${BASE_URL}/customer/account`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+    }
     const json = await response.json();
-    return Array.isArray(json) ? json : [];
+    if (!response.ok) throw new Error(json.error || 'Failed to delete account.');
+    return json;
   } catch (error) {
-    return [];
+    return handleNetworkError(error);
   }
 };
 
-export const updateOrderStatus = async (orderId, newStatus) => {
+export const getUserNotifications = async () => {
   try {
-    const response = await fetch(`${BASE_URL}/orders/${orderId}/status`, {
+    const token = await AsyncStorage.getItem('token');
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const response = await fetch(`${BASE_URL}/notifications`, { method: 'GET', headers });
+    if (!response.ok) return { success: false, notifications: [], unreadCount: 0 };
+    return await response.json();
+  } catch {
+    return { success: false, notifications: [], unreadCount: 0 };
+  }
+};
+
+export const markNotificationAsRead = async (notificationId) => {
+  try {
+    const response = await fetch(`${BASE_URL}/notifications/${notificationId}/read`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: newStatus }),
     });
     return response.ok;
-  } catch (error) {
+  } catch {
     return false;
   }
 };
 
-// 12. GET PRICE PREVIEW
-export const getOrderPreview = async (previewData) => {
-    try {
-        const locData = await AsyncStorage.getItem('userLocation');
-        const userZoneId = locData ? JSON.parse(locData).zone_id : null;
-
-        if (!userZoneId) return null;
-
-        const finalPayload = { ...previewData, user_zone_id: userZoneId };
-
-        const response = await fetch(`${BASE_URL}/orders/preview`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(finalPayload),
-        });
-
-        if (!response.ok) return null;
-        return await response.json();
-    } catch (error) {
-        return null; 
-    }
-};
-
-// 13. GET ORDER HISTORY
-export const getOrderHistory = async () => {
-    try {
-        const token = await AsyncStorage.getItem('token');
-        if (!token) return [];
-
-        const response = await fetch(`${BASE_URL}/orders/history`, {
-            method: 'GET',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            }
-        });
-
-        if (!response.ok) return [];
-        
-        const data = await response.json();
-        return data.success ? data.history : [];
-    } catch (error) {
-        return []; 
-    }
-};
-
-// 14. DELETE USER ACCOUNT (App Store Requirement)
-export const deleteUserAccount = async () => {
-    try {
-        const token = await AsyncStorage.getItem('token');
-        if (!token) throw new Error("Authentication required to delete account.");
-
-        const response = await fetch(`${BASE_URL}/auth/profile`, {
-            method: 'DELETE',
-            // Restored standard standard headers to ensure API compatibility once the IP is fixed
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            }
-        });
-
-        const text = await response.text();
-        let json = {};
-        if (text) {
-            try {
-                json = JSON.parse(text);
-            } catch (parseError) {
-                console.warn("Could not parse JSON from delete response");
-            }
-        }
-
-        if (!response.ok) throw new Error(json.error || json.message || "Failed to delete account.");
-        return json;
-    } catch (error) {
-        return handleNetworkError(error);
-    }
-};
-
-// ==========================================
-// 15. NOTIFICATIONS
-// ==========================================
-
-export const getUserNotifications = async () => {
-    try {
-        const token = await AsyncStorage.getItem('token');
-        if (!token) return { success: false, notifications: [], unreadCount: 0 };
-
-        const response = await fetch(`${BASE_URL}/notifications`, {
-            method: 'GET',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            }
-        });
-
-        if (!response.ok) return { success: false, notifications: [], unreadCount: 0 };
-        return await response.json();
-    } catch (error) {
-        return { success: false, notifications: [], unreadCount: 0 };
-    }
-};
-
-export const markNotificationAsRead = async (notificationId) => {
-    try {
-        const token = await AsyncStorage.getItem('token');
-        if (!token) return false;
-
-        const response = await fetch(`${BASE_URL}/notifications/${notificationId}/read`, {
-            method: 'PATCH',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            }
-        });
-
-        return response.ok;
-    } catch (error) {
-        return false;
-    }
-};
-
 export const markAllNotificationsAsRead = async () => {
-    try {
-        const token = await AsyncStorage.getItem('token');
-        if (!token) return false;
-
-        const response = await fetch(`${BASE_URL}/notifications/read-all`, {
-            method: 'PATCH',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            }
-        });
-
-        return response.ok;
-    } catch (error) {
-        return false;
-    }
-};
-
-// ==========================================
-// 16. CONTENT CMS (Home Screen)
-// ==========================================
-
-export const getHomeContent = async () => {
-    try {
-        const response = await fetch(`${BASE_URL}/content/home`);
-        if (!response.ok) return { success: false, categories: [], promotions: [] };
-        return await response.json();
-    } catch (error) {
-        return { success: false, categories: [], promotions: [] };
-    }
+  try {
+    const response = await fetch(`${BASE_URL}/notifications/read-all`, {
+      method: 'PATCH',
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 };

@@ -1,57 +1,61 @@
-import React, { createContext, useState, useEffect } from 'react';
+import React, { createContext, useState, useEffect, useContext } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics'; // 👈 Import Haptics
+import { AuthContext } from './AuthContext';
+import { FeedbackContext } from './FeedbackContext';
 
-export const FavoritesContext = createContext();
+export const FavoritesContext = createContext(null);
 
 export const FavoritesProvider = ({ children }) => {
   const [favorites, setFavorites] = useState([]);
+  const { user } = useContext(AuthContext);
+  const feedback = useContext(FeedbackContext);
+
+  const storageKey = user?.id ? `favorites_${user.id}` : 'favorites_guest';
 
   useEffect(() => {
+    const loadFavorites = async () => {
+      try {
+        const stored = await AsyncStorage.getItem(storageKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          setFavorites(Array.isArray(parsed) ? parsed.filter((i) => i && (i.menu_item_id || i.id)) : []);
+        } else {
+          setFavorites([]);
+        }
+      } catch (e) {
+        console.log('Error loading favorites', e);
+      }
+    };
     loadFavorites();
-  }, []);
+  }, [storageKey]);
 
   useEffect(() => {
-    saveFavorites(favorites);
-  }, [favorites]);
-
-  const loadFavorites = async () => {
-    try {
-      const stored = await AsyncStorage.getItem('userFavorites');
-      if (stored) setFavorites(JSON.parse(stored));
-    } catch (e) {
-      console.log('Error loading favorites', e);
-    }
-  };
-
-  const saveFavorites = async (items) => {
-    try {
-      await AsyncStorage.setItem('userFavorites', JSON.stringify(items));
-    } catch (e) {
-      console.log('Error saving favorites', e);
-    }
-  };
+    AsyncStorage.setItem(storageKey, JSON.stringify(favorites)).catch(() => {});
+  }, [favorites, storageKey]);
 
   const toggleFavorite = (item) => {
-    // 📳 HAPTIC FEEDBACK (Light Tap)
-    Haptics.selectionAsync();
-
+    const itemId = item?.menu_item_id || item?.id;
+    if (!itemId) return;
     setFavorites((prev) => {
-      const exists = prev.find((i) => i.menu_item_id === item.menu_item_id);
+      const exists = prev.find((i) => (i.menu_item_id || i.id) === itemId);
       if (exists) {
-        return prev.filter((i) => i.menu_item_id !== item.menu_item_id);
-      } else {
-        return [...prev, item];
+        feedback?.showToast?.('Removed from Saved');
+        return prev.filter((i) => (i.menu_item_id || i.id) !== itemId);
       }
+      feedback?.showToast?.('Saved to Favorites');
+      return [...prev, { ...item, menu_item_id: itemId }];
     });
   };
 
-  const isFavorite = (itemId) => {
-    return favorites.some((item) => item.menu_item_id === itemId);
+  const clearFavorites = async () => {
+    setFavorites([]);
+    await AsyncStorage.removeItem(storageKey);
   };
 
+  const isFavorite = (itemId) => favorites.some((item) => (item.menu_item_id || item.id) === itemId);
+
   return (
-    <FavoritesContext.Provider value={{ favorites, toggleFavorite, isFavorite }}>
+    <FavoritesContext.Provider value={{ favorites, toggleFavorite, isFavorite, clearFavorites }}>
       {children}
     </FavoritesContext.Provider>
   );

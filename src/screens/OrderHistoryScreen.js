@@ -1,149 +1,212 @@
-import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, LogBox } from 'react-native';
-import { Text, Surface } from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
+import {
+  View,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Text,
+  ActivityIndicator,
+  RefreshControl,
+  SafeAreaView,
+} from 'react-native';
+import { useNavigation } from '../navigation/Navigator';
+import { getOrderHistory, getMenu } from '../api/client';
+import { CartContext } from '../context/CartContext';
+import ScaleButton from '../components/ScaleButton';
+import AppIcon from '../components/AppIcon';
 
-import { getOrderHistory } from '../api/client';
-
-// 🚨 THE KILL SWITCH: This forcefully hides the red error screens so you can test your UI
-LogBox.ignoreAllLogs();
-
-const COLORS = { primary: '#00B14F', dark: '#0A2533', background: '#F5F7FA', white: '#FFFFFF', gray: '#97A1A7' };
-
-const getStatusColor = (status) => {
-    switch (status) {
-        case 'DELIVERED': return { bg: '#E8F5E9', text: '#388E3C' };
-        case 'CANCELLED': return { bg: '#FFEBEE', text: '#D32F2F' };
-        case 'READY_FOR_PICKUP':
-        case 'RIDER_ASSIGNED': return { bg: '#FFF3E0', text: '#E65100' };
-        default: return { bg: '#E3F2FD', text: '#1976D2' }; 
-    }
+const COLORS = {
+  primary: '#00B14F',
+  dark: '#0A2533',
+  background: '#F5F7FA',
+  white: '#FFFFFF',
+  gray: '#9CA3AF',
+  orange: '#FF9800',
+  red: '#FF4D4D',
 };
 
 export default function OrderHistoryScreen() {
-    const navigation = useNavigation();
-    const [history, setHistory] = useState([]);
-    const [loading, setLoading] = useState(true);
+  const navigation = useNavigation();
+  const { addToCart } = useContext(CartContext);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-    useFocusEffect(
-        useCallback(() => {
-            let isActive = true;
+  const loadHistory = useCallback(async () => {
+    try {
+      const data = await getOrderHistory();
+      setOrders(data);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
-            const fetchHistory = async () => {
-                setLoading(true);
-                try {
-                    const data = await getOrderHistory();
-                    if (isActive) setHistory(data || []);
-                } catch (e) {
-                    console.log("History screen load error:", e);
-                } finally {
-                    if (isActive) setLoading(false);
-                }
-            };
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
 
-            fetchHistory();
+  const handleReorder = async (order) => {
+    const allMenu = await getMenu();
+    for (const item of order.items || []) {
+      const found = allMenu.find((m) => String(m.id) === String(item.menu_item_id));
+      if (found) {
+        addToCart({
+          ...found,
+          menu_item_id: found.id,
+          image: found.image_url,
+          quantity: item.quantity || 1,
+        });
+      }
+    }
+    navigation.navigate('Cart');
+  };
 
-            return () => {
-                isActive = false;
-            };
-        }, [])
-    );
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Order History</Text>
+        <View style={{ width: 38 }} />
+      </View>
 
-    const renderOrderItem = ({ item, index }) => {
-        const statusStyle = getStatusColor(item.status);
-        
-        // 🚨 THE FIX: Map the database fields correctly!
-        const restaurantName = item.restaurant?.restaurant_name || "Unknown Restaurant";
-        const formattedDate = new Date(item.created_at).toLocaleDateString();
-        const itemCount = item.items?.length || 0;
-        
-        return (
-            <Animated.View entering={FadeInDown.delay(index * 100)}>
-                <Surface style={styles.card} elevation={2}>
-                    <View style={styles.cardHeader}>
-                        <Text style={styles.restaurantName}>{restaurantName}</Text>
-                        <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
-                            <Text style={[styles.statusText, { color: statusStyle.text }]}>
-                                {item.status.replace(/_/g, ' ')}
-                            </Text>
-                        </View>
-                    </View>
-                    
-                    <View style={styles.divider}></View>
-                    
-                    <View style={styles.cardBody}>
-                        <View>
-                            <Text style={styles.detailText}>Order #{item.ticket_number}</Text>
-                            <Text style={styles.detailText}>{formattedDate} • {itemCount} Items</Text>
-                        </View>
-                        <Text style={styles.priceText}>{Number(item.total_amount || 0).toLocaleString()} XAF</Text>
-                    </View>
-
-                    {item.status !== 'DELIVERED' && item.status !== 'CANCELLED' && (
-                        <TouchableOpacity 
-                            style={styles.trackBtn}
-                            onPress={() => navigation.navigate('TrackOrder', { orderId: item.id })}
-                        >
-                            <Text style={styles.trackBtnText}>Track Order</Text>
-                            <MaterialCommunityIcons name="chevron-right" size={16} color="#FFF" />
-                        </TouchableOpacity>
-                    )}
-                </Surface>
-            </Animated.View>
-        );
-    };
-
-    return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                    <MaterialCommunityIcons name="arrow-left" size={24} color={COLORS.dark} />
-                </TouchableOpacity>
-                <Text style={styles.headerTitle}>Order History</Text>
-                <View style={{ width: 40 }}></View>
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+        </View>
+      ) : (
+        <FlatList
+          data={orders}
+          keyExtractor={(item) => item.id.toString()}
+          contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                loadHistory();
+              }}
+              colors={[COLORS.primary]}
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <AppIcon name="receipt" size={60} color={COLORS.gray} />
+              <Text style={styles.emptyTitle}>No past orders yet</Text>
+              <Text style={styles.emptySub}>Your completed and active orders will appear here.</Text>
             </View>
+          }
+          renderItem={({ item }) => {
+            const isDelivered = item.status === 'DELIVERED';
+            return (
+              <View style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.resName}>{item.restaurant?.name || 'Zamdey Vendor'}</Text>
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      { backgroundColor: isDelivered ? '#DCFCE7' : '#FEF3C7' },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.statusText,
+                        { color: isDelivered ? '#166534' : '#92400E' },
+                      ]}
+                    >
+                      {item.statusLabel || item.status}
+                    </Text>
+                  </View>
+                </View>
 
-            {loading ? (
-                <View style={styles.center}>
-                    <ActivityIndicator size="large" color={COLORS.primary} />
+                <Text style={styles.metaText}>
+                  Order #{item.ticket || item.id} •{' '}
+                  {new Date(item.created_at).toLocaleDateString()} •{' '}
+                  {item.payment_status === 'PAID' ? 'Paid' : 'Cash Due'}
+                </Text>
+
+                <View style={styles.itemsList}>
+                  {(item.items || []).map((it, idx) => (
+                    <Text key={idx} style={styles.itemLine}>
+                      {it.quantity}x {it.name}
+                    </Text>
+                  ))}
                 </View>
-            ) : history.length === 0 ? (
-                <View style={styles.center}>
-                    <MaterialCommunityIcons name="receipt" size={64} color={COLORS.gray} opacity={0.5} />
-                    <Text style={styles.emptyText}>No past orders found.</Text>
+
+                <View style={styles.cardFooter}>
+                  <Text style={styles.totalText}>
+                    {Number(item.total_amount || 0).toLocaleString()} XAF
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {!isDelivered && (
+                      <TouchableOpacity
+                        style={styles.trackSmallBtn}
+                        onPress={() => navigation.navigate('TrackOrder', { orderId: item.id })}
+                      >
+                        <Text style={styles.trackSmallText}>Track</Text>
+                      </TouchableOpacity>
+                    )}
+                    <ScaleButton style={styles.reorderBtn} onPress={() => handleReorder(item)}>
+                      <Text style={styles.reorderText}>Reorder</Text>
+                    </ScaleButton>
+                  </View>
                 </View>
-            ) : (
-                <FlatList
-                    data={history}
-                    renderItem={renderOrderItem}
-                    keyExtractor={item => item.id.toString()}
-                    contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
-                    showsVerticalScrollIndicator={false}
-                />
-            )}
-        </SafeAreaView>
-    );
+              </View>
+            );
+          }}
+        />
+      )}
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: COLORS.background },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 15 },
-    backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', elevation: 2 },
-    headerTitle: { fontSize: 20, fontWeight: '800', color: COLORS.dark },
-    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    emptyText: { marginTop: 15, fontSize: 16, color: COLORS.gray, fontWeight: '600' },
-    card: { backgroundColor: '#FFF', borderRadius: 16, padding: 16, marginBottom: 15 },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    restaurantName: { fontSize: 16, fontWeight: '800', color: COLORS.dark },
-    statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-    statusText: { fontSize: 10, fontWeight: '900', textTransform: 'uppercase' },
-    divider: { height: 1, backgroundColor: '#F0F0F0', marginVertical: 12 },
-    cardBody: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-    detailText: { fontSize: 12, color: COLORS.gray, marginBottom: 2, fontWeight: '500' },
-    priceText: { fontSize: 18, fontWeight: '900', color: COLORS.dark },
-    trackBtn: { backgroundColor: COLORS.primary, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 10, borderRadius: 12, marginTop: 15 },
-    trackBtnText: { color: '#FFF', fontWeight: 'bold', marginRight: 5 }
+  container: { flex: 1, backgroundColor: COLORS.background },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    backgroundColor: '#FFFFFF',
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 19, fontWeight: '900', color: COLORS.dark },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyBox: { alignItems: 'center', paddingTop: 80 },
+  emptyTitle: { fontSize: 18, fontWeight: '800', color: COLORS.dark, marginTop: 14 },
+  emptySub: { fontSize: 13, color: COLORS.gray, marginTop: 6, textAlign: 'center' },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 16, marginBottom: 14 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  resName: { fontSize: 16, fontWeight: '800', color: COLORS.dark },
+  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  statusText: { fontSize: 11, fontWeight: '800' },
+  metaText: { fontSize: 12, color: '#64748B', marginTop: 4, marginBottom: 10 },
+  itemsList: { backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, marginBottom: 12 },
+  itemLine: { fontSize: 13, color: COLORS.dark, fontWeight: '600', marginBottom: 2 },
+  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  totalText: { fontSize: 16, fontWeight: '900', color: COLORS.dark },
+  trackSmallBtn: {
+    backgroundColor: '#0A2533',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  trackSmallText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
+  reorderBtn: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  reorderText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
 });

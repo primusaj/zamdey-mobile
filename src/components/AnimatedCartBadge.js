@@ -1,42 +1,40 @@
-import React, { useEffect } from 'react';
-import { View, StyleSheet, Text } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, withSequence } from 'react-native-reanimated';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Text, StyleSheet } from 'react-native';
 
-export default function AnimatedCartBadge({ count }) {
-  const scale = useSharedValue(0);
+export default function AnimatedCartBadge({ count = 0 }) {
+  const scale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     if (count > 0) {
-      // Pop in animation
-      scale.value = withSequence(
-        withSpring(1.2),
-        withSpring(1)
-      );
-    } else {
-        scale.value = withSpring(0);
+      Animated.sequence([
+        Animated.spring(scale, { toValue: 1.35, useNativeDriver: false }),
+        Animated.spring(scale, { toValue: 1, useNativeDriver: false }),
+      ]).start();
     }
-  }, [count]);
+  }, [count, scale]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }]
-  }));
-
-  if (count === 0) return null;
+  if (!count || count <= 0) return null;
 
   return (
-    <Animated.View style={[styles.badge, animatedStyle]}>
-      <Text style={styles.text}>{count}</Text>
+    <Animated.View style={[styles.badge, { transform: [{ scale }] }]}>
+      <Text style={styles.text}>{count > 9 ? '9+' : count}</Text>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   badge: {
-    position: 'absolute', top: 5, right: 5,
-    backgroundColor: '#00B14F',
-    borderRadius: 10, width: 20, height: 20,
-    justifyContent: 'center', alignItems: 'center',
-    zIndex: 10, borderWidth: 1.5, borderColor: '#FFF'
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#FF4D4D',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
-  text: { color: '#FFF', fontSize: 10, fontWeight: 'bold' }
+  text: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
 });

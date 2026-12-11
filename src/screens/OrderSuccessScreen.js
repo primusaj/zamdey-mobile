@@ -1,136 +1,233 @@
-import React, { useEffect, useContext } from 'react';
-import { View, StyleSheet, BackHandler, Alert, Image } from 'react-native';
-import { Text, Button, Surface } from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation, useRoute, CommonActions } from '@react-navigation/native';
-import Animated, { ZoomIn, FadeInUp } from 'react-native-reanimated';
+import React, { useEffect, useContext, useRef } from 'react';
+import { View, Text, StyleSheet, Animated, TouchableOpacity, SafeAreaView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-
+import { useNavigation, useRoute, CommonActions } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
 import ScaleButton from '../components/ScaleButton';
+import AppIcon from '../components/AppIcon';
 
-const COLORS = { primary: '#00B14F', dark: '#0A2533', background: '#FFF', gray: '#888', lightGreen: '#F0FDF4' };
+const COLORS = {
+  primary: '#00B14F',
+  dark: '#0A2533',
+  background: '#FFFFFF',
+  gray: '#9CA3AF',
+  lightBg: '#F8FAFC',
+};
 
 export default function OrderSuccessScreen() {
   const navigation = useNavigation();
   const route = useRoute();
-  
   const { user } = useContext(AuthContext);
-  const { orderId, verificationCode } = route.params || {};
+
+  const {
+    orderId = '',
+    verificationCode = '1234',
+    totalPrice = 0,
+    paymentMethodLabel = 'MTN Mobile Money',
+    paymentStatus = 'PAID',
+  } = route.params || {};
+
+  const scaleAnim = useRef(new Animated.Value(0.6)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const backAction = () => {
-      handleGoHome();
-      return true;
-    };
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
-    return () => backHandler.remove();
-  }, []);
+    Animated.parallel([
+      Animated.spring(scaleAnim, { toValue: 1, friction: 6, useNativeDriver: false }),
+      Animated.timing(opacityAnim, { toValue: 1, duration: 400, useNativeDriver: false }),
+    ]).start();
+  }, [scaleAnim, opacityAnim]);
 
   const handleGoHome = () => {
     navigation.dispatch(
       CommonActions.reset({
         index: 0,
-        routes: [{ name: 'MainTabs' }],
-      })
+        routes: [{ name: 'MainTabs', params: { screen: 'HomeTab' } }],
+      }),
     );
   };
 
   const handleTrackOrder = () => {
-    if (!orderId) return Alert.alert("Error", "Order ID missing.");
-    navigation.dispatch(
-      CommonActions.reset({
-        index: 1,
-        routes: [
-          { name: 'MainTabs' }, 
-          { name: 'TrackOrder', params: { orderId } } 
-        ],
-      })
-    );
+    if (orderId) {
+      navigation.replace('TrackOrder', { orderId });
+    } else {
+      handleGoHome();
+    }
   };
 
   const handleCreateAccount = async () => {
-    // 🚨 FIXED: Write breadcrumb to storage so AuthScreen knows where to return
-    await AsyncStorage.setItem('post_login_redirect', JSON.stringify({ screen: 'MainTabs' }));
-    
-    // 🚨 FIXED: Route to the unified Auth screen
+    await AsyncStorage.setItem(
+      'post_login_redirect',
+      JSON.stringify({
+        screen: 'OrderSuccess',
+        params: { orderId, verificationCode, totalPrice, paymentMethodLabel, paymentStatus },
+      }),
+    );
     navigation.navigate('Auth');
   };
+
+  const isPaid = paymentStatus === 'PAID';
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
-        
-        <Animated.View entering={ZoomIn.springify()}>
-          <MaterialCommunityIcons name="check-circle" size={80} color={COLORS.primary} />
+        <Animated.View
+          style={[
+            styles.iconCircle,
+            { transform: [{ scale: scaleAnim }], opacity: opacityAnim },
+          ]}
+        >
+          <AppIcon name="check" size={44} color="#FFFFFF" />
         </Animated.View>
-        
-        <Text style={styles.title}>Order Placed!</Text>
-        <Text style={styles.sub}>The kitchen has received your ticket.</Text>
 
-        {verificationCode && (
-            <Animated.View entering={FadeInUp.delay(200)} style={styles.codeBox}>
-                <Text style={styles.codeLabel}>VERIFICATION CODE</Text>
-                <Text style={styles.codeValue}>{verificationCode}</Text>
-                <Text style={styles.idLabel}>Order #{String(orderId).slice(-6).toUpperCase()}</Text>
-                <Text style={styles.note}>Show this code to your rider.</Text>
-            </Animated.View>
+        <Text style={styles.title}>Order Confirmed!</Text>
+        <Text style={styles.subtitle}>
+          Your meal is being prepared fresh. Follow live updates or share the PIN when your rider arrives.
+        </Text>
+
+        <View style={styles.summaryCard}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.cardLabel}>Order Reference</Text>
+            <Text style={styles.cardValue}>{orderId || 'Pending'}</Text>
+          </View>
+          <View style={styles.rowBetween}>
+            <Text style={styles.cardLabel}>Payment</Text>
+            <View style={[styles.badge, isPaid ? styles.badgePaid : styles.badgeCash]}>
+              <Text style={[styles.badgeText, isPaid ? styles.badgePaidText : styles.badgeCashText]}>
+                {paymentMethodLabel} • {isPaid ? 'PAID' : 'CASH DUE'}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.rowBetween}>
+            <Text style={styles.cardLabel}>Amount</Text>
+            <Text style={styles.amountValue}>{Number(totalPrice).toLocaleString()} XAF</Text>
+          </View>
+
+          <View style={styles.pinBox}>
+            <Text style={styles.pinLabel}>DELIVERY SECURITY PIN</Text>
+            <Text style={styles.pinValue}>{verificationCode}</Text>
+            <Text style={styles.pinHint}>
+              Show this 4-digit code to your rider upon delivery
+            </Text>
+          </View>
+        </View>
+
+        {!user && (
+          <View style={styles.guestBox}>
+            <View style={{ flex: 1, marginRight: 10 }}>
+              <Text style={styles.guestTitle}>Save this order to an account</Text>
+              <Text style={styles.guestDesc}>View receipts, reorder faster, and earn perks.</Text>
+            </View>
+            <TouchableOpacity style={styles.guestBtn} onPress={handleCreateAccount}>
+              <Text style={styles.guestBtnText}>Sign Up</Text>
+            </TouchableOpacity>
+          </View>
         )}
 
-        {!user?.id ? (
-          <Animated.View entering={FadeInUp.delay(400)} style={{ width: '100%' }}>
-            <Surface style={styles.guestCard}>
-              <View style={styles.guestIcon}>
-                 <MaterialCommunityIcons name="shield-account" size={24} color={COLORS.primary} />
-              </View>
-              <View style={{flex: 1}}>
-                <Text style={styles.guestTitle}>Don't lose your order!</Text>
-                <Text style={styles.guestSub}>Create an account to track this order in real-time.</Text>
-              </View>
-            </Surface>
+        <ScaleButton style={styles.trackBtn} onPress={handleTrackOrder}>
+          <AppIcon name="moped" size={20} color="#FFFFFF" />
+          <Text style={styles.trackBtnText}>Track Live Order</Text>
+        </ScaleButton>
 
-            <ScaleButton style={styles.createAccountBtn} onPress={handleCreateAccount}>
-              <Text style={styles.btnText}>Create Account</Text>
-            </ScaleButton>
-
-            <Button mode="text" onPress={handleTrackOrder} textColor={COLORS.gray}>
-              Skip & Track Order
-            </Button>
-          </Animated.View>
-
-        ) : (
-          <Animated.View entering={FadeInUp.delay(400)} style={{ width: '100%' }}>
-            <ScaleButton style={styles.trackBtn} onPress={handleTrackOrder}>
-              <Text style={styles.btnText}>Track Order</Text>
-            </ScaleButton>
-
-            <Button mode="text" onPress={handleGoHome} textColor={COLORS.dark} style={{ marginTop: 15 }}>
-              Back to Home
-            </Button>
-          </Animated.View>
-        )}
-
+        <TouchableOpacity style={styles.homeBtn} onPress={handleGoHome}>
+          <Text style={styles.homeBtnText}>Back to Home</Text>
+        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center' },
-  content: { width: '85%', alignItems: 'center' },
-  title: { fontSize: 26, fontWeight: 'bold', color: COLORS.dark, marginTop: 15 },
-  sub: { textAlign: 'center', color: COLORS.gray, marginTop: 5, marginBottom: 25, fontSize: 16 },
-  codeBox: { backgroundColor: '#F5F9F6', width: '100%', padding: 20, borderRadius: 16, alignItems: 'center', marginBottom: 30, borderWidth: 1, borderColor: '#E0E0E0' },
-  codeLabel: { fontSize: 12, fontWeight: '700', color: COLORS.gray, letterSpacing: 1, marginBottom: 5 },
-  codeValue: { fontSize: 32, fontWeight: '900', color: COLORS.primary, letterSpacing: 3 },
-  idLabel: { fontSize: 14, color: COLORS.dark, fontWeight: '600', marginTop: 5 },
-  note: { fontSize: 12, color: COLORS.gray, marginTop: 10, fontStyle: 'italic' },
-  guestCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.lightGreen, padding: 15, borderRadius: 16, marginBottom: 15, elevation: 1 },
-  guestIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', marginRight: 15 },
-  guestTitle: { fontSize: 15, fontWeight: '700', color: COLORS.dark },
-  guestSub: { fontSize: 12, color: COLORS.gray, marginTop: 2, lineHeight: 16 },
-  createAccountBtn: { backgroundColor: COLORS.dark, paddingVertical: 15, borderRadius: 30, width: '100%', alignItems: 'center', marginBottom: 10, elevation: 3 },
-  trackBtn: { backgroundColor: COLORS.primary, paddingVertical: 15, borderRadius: 30, width: '100%', alignItems: 'center', elevation: 3 },
-  btnText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' }
+  container: { flex: 1, backgroundColor: COLORS.background },
+  content: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 20,
+  },
+  iconCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 18,
+  },
+  title: { fontSize: 26, fontWeight: '900', color: COLORS.dark, marginBottom: 8 },
+  subtitle: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 22,
+  },
+  summaryCard: {
+    width: '100%',
+    backgroundColor: COLORS.lightBg,
+    borderRadius: 20,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 18,
+    gap: 10,
+  },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardLabel: { fontSize: 13, fontWeight: '600', color: '#64748B' },
+  cardValue: { fontSize: 13, fontWeight: '800', color: COLORS.dark },
+  amountValue: { fontSize: 16, fontWeight: '900', color: COLORS.dark },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  badgePaid: { backgroundColor: '#DCFCE7' },
+  badgeCash: { backgroundColor: '#FEF3C7' },
+  badgeText: { fontSize: 11, fontWeight: '800' },
+  badgePaidText: { color: '#166534' },
+  badgeCashText: { color: '#92400E' },
+  pinBox: {
+    marginTop: 8,
+    backgroundColor: COLORS.dark,
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+  },
+  pinLabel: { fontSize: 10, fontWeight: '800', color: '#94A3B8', letterSpacing: 1.4 },
+  pinValue: {
+    fontSize: 32,
+    fontWeight: '900',
+    color: '#22C55E',
+    letterSpacing: 8,
+    marginVertical: 6,
+  },
+  pinHint: { fontSize: 11, color: '#CBD5E1', textAlign: 'center' },
+  guestBox: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 18,
+  },
+  guestTitle: { fontSize: 13, fontWeight: '800', color: COLORS.dark },
+  guestDesc: { fontSize: 11, color: '#475569', marginTop: 2 },
+  guestBtn: {
+    backgroundColor: COLORS.dark,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  guestBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  trackBtn: {
+    width: '100%',
+    backgroundColor: COLORS.primary,
+    height: 54,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  trackBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  homeBtn: { paddingVertical: 10 },
+  homeBtnText: { color: '#64748B', fontSize: 14, fontWeight: '700' },
 });

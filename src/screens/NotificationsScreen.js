@@ -1,118 +1,164 @@
-import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { Text, IconButton } from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Animated, { FadeInDown, Layout } from 'react-native-reanimated';
+import React, { useState, useContext, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  ActivityIndicator,
+  RefreshControl,
+  SafeAreaView,
+} from 'react-native';
+import { useNavigation, useFocusEffect } from '../navigation/Navigator';
+import {
+  getUserNotifications,
+  markNotificationAsRead,
+  markAllNotificationsAsRead,
+} from '../api/client';
+import { NotificationContext } from '../context/NotificationContext';
+import AppIcon from '../components/AppIcon';
 
-// 🚨 IMPORT THE DIRECT API FUNCTIONS WE BUILT
-import { getUserNotifications, markNotificationAsRead, markAllNotificationsAsRead } from '../api/client';
+const COLORS = {
+  primary: '#00B14F',
+  dark: '#0A2533',
+  background: '#F5F7FA',
+  white: '#FFFFFF',
+  gray: '#9CA3AF',
+  orange: '#FF9800',
+  blue: '#3B82F6',
+};
 
-const COLORS = { primary: '#00B14F', background: '#F5F7FA', dark: '#0A2533', gray: '#97A1A7', unread: '#E8F5E9' };
+const formatDate = (dateStr) => {
+  if (!dateStr) return 'Just now';
+  const date = new Date(dateStr);
+  const diffMins = Math.floor((Date.now() - date.getTime()) / 60000);
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`;
+  return date.toLocaleDateString();
+};
 
 export default function NotificationsScreen() {
   const navigation = useNavigation();
+  const { setUnreadCount, refreshUnreadCount } = useContext(NotificationContext) || {};
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // Fetch the latest history straight from the DB every time the screen opens
+  const loadNotifications = useCallback(async () => {
+    try {
+      const res = await getUserNotifications();
+      if (res && res.success) {
+        setNotifications(res.notifications || []);
+        if (setUnreadCount) setUnreadCount(res.unreadCount || 0);
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [setUnreadCount]);
+
   useFocusEffect(
     useCallback(() => {
-      const fetchAlerts = async () => {
-        const res = await getUserNotifications();
-        if (res.success) {
-          setNotifications(res.notifications);
-        }
-        setLoading(false);
-      };
-      fetchAlerts();
-    }, [])
+      loadNotifications();
+    }, [loadNotifications]),
   );
 
-  const handleMarkAllAsRead = async () => {
-    // 1. Optimistic UI update
-    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-    // 2. Tell the backend to update all records
-    await markAllNotificationsAsRead();
-  };
-
-  const handlePress = async (item) => {
-    // 1. Mark as read in DB if it's currently unread
+  const handleMarkAsRead = async (item) => {
     if (!item.is_read) {
-      setNotifications(prev => prev.map(n => n.id === item.id ? { ...n, is_read: true } : n));
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n)),
+      );
       await markNotificationAsRead(item.id);
+      if (refreshUnreadCount) refreshUnreadCount();
     }
-
-    // 2. Navigate based on the type of notification
-    // e.g., if it's an order update, we can take them straight to their Order History
-    if (item.type === 'ORDER_UPDATE' || item.target_id) {
-        navigation.navigate('MainTabs', { screen: 'Profile' }); // You can change this to track order screen later
+    if (item.target_id && item.type === 'ORDER_UPDATE') {
+      navigation.navigate('TrackOrder', { orderId: item.target_id });
     }
   };
 
-  const getIcon = (type) => {
-    switch(type) {
-      case 'ORDER_UPDATE': return 'receipt';
-      case 'PAYOUT_UPDATE': return 'wallet';
-      case 'SYSTEM_ALERT': return 'shield-alert';
-      case 'PROMO': return 'tag';
-      default: return 'bell';
-    }
+  const handleMarkAll = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    await markAllNotificationsAsRead();
+    if (setUnreadCount) setUnreadCount(0);
   };
 
-  const renderItem = ({ item, index }) => (
-    <Animated.View 
-      entering={FadeInDown.delay(index * 50).springify()}
-      layout={Layout.springify()}
-    >
-      <TouchableOpacity 
-        onPress={() => handlePress(item)} 
-        activeOpacity={0.8}
-        style={[styles.item, { backgroundColor: item.is_read ? '#FFF' : COLORS.unread }]}
-      >
-        <View style={styles.iconCircle}>
-          <MaterialCommunityIcons name={getIcon(item.type)} size={24} color={COLORS.primary} />
-        </View>
-        <View style={styles.content}>
-          <View style={styles.row}>
-            <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
-            <Text style={styles.time}>
-               {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </Text>
-          </View>
-          <Text style={styles.body} numberOfLines={2}>{item.body}</Text>
-        </View>
-        {!item.is_read && <View style={styles.dot} />}
-      </TouchableOpacity>
-    </Animated.View>
-  );
+  const getIconConfig = (type) => {
+    switch (type) {
+      case 'ORDER_UPDATE':
+        return { name: 'moped', color: COLORS.primary, bg: '#E8F5E9' };
+      case 'PROMO':
+        return { name: 'tag', color: COLORS.orange, bg: '#FFF3E0' };
+      case 'PAYOUT_UPDATE':
+        return { name: 'wallet', color: COLORS.blue, bg: '#E3F2FD' };
+      default:
+        return { name: 'bell-ring-outline', color: COLORS.dark, bg: '#F1F5F9' };
+    }
+  };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <IconButton icon="arrow-left" onPress={() => navigation.goBack()} />
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>
-        <IconButton icon="check-all" iconColor={COLORS.primary} onPress={handleMarkAllAsRead} />
+        <TouchableOpacity onPress={handleMarkAll} style={styles.readAllBtn}>
+          <AppIcon name="check-all" size={20} color={COLORS.primary} />
+        </TouchableOpacity>
       </View>
 
       {loading ? (
-         <View style={styles.loader}>
-             <ActivityIndicator size="large" color={COLORS.primary} />
-         </View>
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+        </View>
       ) : (
         <FlatList
           data={notifications}
-          renderItem={renderItem}
-          keyExtractor={item => item.id}
-          contentContainerStyle={{ padding: 15, paddingBottom: 50 }}
-          showsVerticalScrollIndicator={false}
+          keyExtractor={(item) => item.id.toString()}
+          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                loadNotifications();
+              }}
+              colors={[COLORS.primary]}
+            />
+          }
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <MaterialCommunityIcons name="bell-sleep" size={60} color="#DDD" />
-              <Text style={{color: '#AAA', marginTop: 10}}>No notifications yet</Text>
+            <View style={styles.emptyBox}>
+              <AppIcon name="bell-sleep" size={64} color={COLORS.gray} />
+              <Text style={styles.emptyTitle}>No Notifications</Text>
+              <Text style={styles.emptySub}>
+                When you place an order or get a promo, it will show up here.
+              </Text>
             </View>
           }
+          renderItem={({ item }) => {
+            const iconCfg = getIconConfig(item.type);
+            return (
+              <TouchableOpacity
+                style={[styles.card, !item.is_read && styles.unreadCard]}
+                onPress={() => handleMarkAsRead(item)}
+              >
+                <View style={[styles.iconBox, { backgroundColor: iconCfg.bg }]}>
+                  <AppIcon name={iconCfg.name} size={22} color={iconCfg.color} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.title} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    {!item.is_read && <View style={styles.unreadDot} />}
+                  </View>
+                  <Text style={styles.body}>{item.body}</Text>
+                  <Text style={styles.timeText}>{formatDate(item.created_at)}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          }}
         />
       )}
     </SafeAreaView>
@@ -121,16 +167,47 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 5, backgroundColor: '#FFF', elevation: 2 },
-  headerTitle: { fontSize: 20, fontWeight: 'bold', color: COLORS.dark },
-  item: { flexDirection: 'row', alignItems: 'center', padding: 15, borderRadius: 15, marginBottom: 10, elevation: 1 },
-  iconCircle: { width: 45, height: 45, borderRadius: 23, backgroundColor: '#E8F5E9', alignItems: 'center', justifyContent: 'center', marginRight: 15 },
-  content: { flex: 1 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4, alignItems: 'center' },
-  title: { fontSize: 15, fontWeight: 'bold', color: COLORS.dark, flex: 1, paddingRight: 10 },
-  time: { fontSize: 11, color: COLORS.gray, fontWeight: '600' },
-  body: { fontSize: 13, color: '#555', lineHeight: 18 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary, marginLeft: 10 },
-  empty: { alignItems: 'center', marginTop: 100 },
-  loader: { flex: 1, justifyContent: 'center', alignItems: 'center' }
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    backgroundColor: '#FFFFFF',
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 19, fontWeight: '900', color: COLORS.dark },
+  readAllBtn: { padding: 6 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyBox: { alignItems: 'center', paddingTop: 90, paddingHorizontal: 28 },
+  emptyTitle: { fontSize: 19, fontWeight: '800', color: COLORS.dark, marginTop: 14 },
+  emptySub: { fontSize: 13, color: COLORS.gray, marginTop: 6, textAlign: 'center', lineHeight: 20 },
+  card: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    padding: 15,
+    borderRadius: 16,
+    marginBottom: 10,
+  },
+  unreadCard: { borderLeftWidth: 4, borderLeftColor: COLORS.primary, backgroundColor: '#F8FFF9' },
+  iconBox: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  title: { fontSize: 15, fontWeight: '800', color: COLORS.dark, flex: 1 },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary, marginLeft: 8 },
+  body: { fontSize: 13, color: '#4B5563', lineHeight: 19, marginBottom: 6 },
+  timeText: { fontSize: 11, color: COLORS.gray, fontWeight: '600' },
 });

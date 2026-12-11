@@ -1,43 +1,26 @@
-import React, { createContext, useState, useEffect, useRef } from 'react';
-import * as Notifications from 'expo-notifications';
+import React, { createContext, useState, useEffect, useCallback } from 'react';
+import { getUserNotifications } from '../api/client';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
-
-export const NotificationContext = createContext();
+export const NotificationContext = createContext(null);
 
 export const NotificationProvider = ({ children }) => {
   const [unreadCount, setUnreadCount] = useState(0);
-  const notificationListener = useRef();
-  const responseListener = useRef();
 
-  useEffect(() => {
-    notificationListener.current = Notifications.addNotificationReceivedListener(notification => {
-      setUnreadCount(prev => prev + 1);
-    });
-
-    responseListener.current = Notifications.addNotificationResponseReceivedListener(response => {
-      setUnreadCount(0);
-    });
-
-    return () => {
-      // 🚨 FIXED: Expo SDK 53+ compatible unmount
-      if (notificationListener.current && typeof notificationListener.current.remove === 'function') {
-         notificationListener.current.remove();
-      }
-      if (responseListener.current && typeof responseListener.current.remove === 'function') {
-         responseListener.current.remove();
-      }
-    };
+  const refreshUnreadCount = useCallback(async () => {
+    const res = await getUserNotifications();
+    if (res && typeof res.unreadCount === 'number') {
+      setUnreadCount(res.unreadCount);
+    }
   }, []);
 
+  useEffect(() => {
+    refreshUnreadCount();
+    const timer = setInterval(refreshUnreadCount, 20000);
+    return () => clearInterval(timer);
+  }, [refreshUnreadCount]);
+
   return (
-    <NotificationContext.Provider value={{ unreadCount, setUnreadCount }}>
+    <NotificationContext.Provider value={{ unreadCount, setUnreadCount, refreshUnreadCount }}>
       {children}
     </NotificationContext.Provider>
   );

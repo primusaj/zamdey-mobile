@@ -1,34 +1,45 @@
-import React from 'react';
-import { Pressable } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
+import React, { useRef } from 'react';
+import { Animated, TouchableOpacity } from 'react-native';
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-export default function ScaleButton({ children, onPress, style, activeScale = 0.95 }) {
-  const scale = useSharedValue(1);
-
-  const animatedStyle = useAnimatedStyle(() => {
-    return { transform: [{ scale: scale.value }] };
-  });
+export default function ScaleButton({
+  children,
+  onPress,
+  style,
+  activeScale = 0.96,
+  disabled = false,
+}) {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
-    scale.value = withSpring(activeScale, { damping: 10, stiffness: 300 });
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); // Apple-like click
+    Animated.spring(scaleAnim, {
+      toValue: activeScale,
+      useNativeDriver: false,
+      friction: 6,
+      tension: 120,
+    }).start();
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 10, stiffness: 300 });
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      useNativeDriver: false,
+      friction: 6,
+      tension: 120,
+    }).start();
   };
 
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      style={[style, animatedStyle]}
-    >
-      {children}
-    </AnimatedPressable>
+    <Animated.View style={[{ transform: [{ scale: scaleAnim }] }, style]}>
+      <TouchableOpacity
+        activeOpacity={0.9}
+        disabled={disabled}
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={{ width: '100%', alignItems: 'inherit', justifyContent: 'inherit', flexDirection: 'inherit' }}
+      >
+        {children}
+      </TouchableOpacity>
+    </Animated.View>
   );
 }

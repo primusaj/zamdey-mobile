@@ -1,63 +1,122 @@
-import React, { useEffect } from 'react';
-import { View, StyleSheet, ActivityIndicator } from 'react-native';
-import { Text } from 'react-native-paper';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator, Animated } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import { useNavigation } from '../navigation/Navigator';
+import { getZones } from '../api/client';
+import AppIcon from '../components/AppIcon';
 
-const COLORS = { primary: '#00B14F', white: '#FFF' };
+const COLORS = { primary: '#00B14F', white: '#FFFFFF' };
 
 export default function SplashScreen() {
   const navigation = useNavigation();
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(0.85)).current;
 
   useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, { toValue: 1, duration: 450, useNativeDriver: false }),
+      Animated.spring(scaleAnim, { toValue: 1, friction: 6, useNativeDriver: false }),
+    ]).start();
+
     const init = async () => {
-      // 👇 TEMPORARY: Clears the memory so you ALWAYS see Onboarding
-      // Comment this line out later when you are done testing!
-      await AsyncStorage.removeItem('hasSeenOnboarding'); 
+      const [hasSeenOnboarding, savedLocRaw, userString, backendZones] = await Promise.all([
+        AsyncStorage.getItem('hasSeenOnboarding'),
+        AsyncStorage.getItem('userLocation'),
+        AsyncStorage.getItem('user'),
+        getZones(),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ]);
 
-      // 1. Wait for 2.5 seconds (Simulate loading/branding time)
-      await new Promise(resolve => setTimeout(resolve, 2500));
+      let hasValidZone = false;
+      if (savedLocRaw && Array.isArray(backendZones) && backendZones.length > 0) {
+        try {
+          const parsedLoc = JSON.parse(savedLocRaw);
+          const matchedZone = backendZones.find(
+            (z) => String(z.id) === String(parsedLoc.zone_id),
+          );
+          if (matchedZone) {
+            hasValidZone = true;
+            await AsyncStorage.setItem(
+              'userLocation',
+              JSON.stringify({
+                address: matchedZone.name,
+                zone_id: matchedZone.id,
+                delivery_fee: matchedZone.delivery_fee,
+              }),
+            );
+          } else {
+            await AsyncStorage.removeItem('userLocation');
+          }
+        } catch {
+          await AsyncStorage.removeItem('userLocation');
+        }
+      }
 
-      // 2. Check if user has seen Onboarding before
-      const hasSeenOnboarding = await AsyncStorage.getItem('hasSeenOnboarding');
-      const userString = await AsyncStorage.getItem('user');
+      if (!hasValidZone && Array.isArray(backendZones) && backendZones.length > 0 && (userString || hasSeenOnboarding)) {
+        const defaultZone = backendZones[0];
+        await AsyncStorage.setItem(
+          'userLocation',
+          JSON.stringify({
+            address: defaultZone.name,
+            zone_id: defaultZone.id,
+            delivery_fee: defaultZone.delivery_fee,
+          }),
+        );
+        hasValidZone = true;
+      }
 
-      if (userString) {
-        // A. If Logged In -> Go to Main Tabs
-        navigation.replace('MainTabs');
-      } else if (hasSeenOnboarding) {
-        // B. If Guest but seen onboarding -> Go to Location
-        navigation.replace('LocationPermission'); 
+      if (userString || hasSeenOnboarding) {
+        navigation.replace(hasValidZone ? 'MainTabs' : 'LocationPermission');
       } else {
-        // C. First time -> Go to Onboarding (This will run now!)
         navigation.replace('Onboarding');
       }
     };
 
     init();
-  }, []);
+  }, [fadeAnim, scaleAnim, navigation]);
 
   return (
     <View style={styles.container}>
-      <Animated.View entering={ZoomIn.duration(1000)} style={styles.logoContainer}>
-        <MaterialCommunityIcons name="chef-hat" size={80} color={COLORS.white} />
+      <Animated.View
+        style={[
+          styles.logoContainer,
+          { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
+        ]}
+      >
+        <AppIcon name="chef-hat" size={76} color={COLORS.white} />
         <Text style={styles.title}>Zamdey</Text>
         <Text style={styles.subtitle}>Food Delivery</Text>
       </Animated.View>
-      
-      <Animated.View entering={FadeIn.delay(1000)} style={styles.loader}>
+
+      <View style={styles.loader}>
         <ActivityIndicator size="small" color={COLORS.white} />
-      </Animated.View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.primary, justifyContent: 'center', alignItems: 'center' },
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: 600,
+  },
   logoContainer: { alignItems: 'center' },
-  title: { fontSize: 42, fontWeight: '900', color: COLORS.white, marginTop: 10, letterSpacing: 1 },
-  subtitle: { fontSize: 16, color: 'rgba(255,255,255,0.8)', letterSpacing: 2, textTransform: 'uppercase' },
-  loader: { position: 'absolute', bottom: 50 }
+  title: {
+    fontSize: 42,
+    fontWeight: '900',
+    color: COLORS.white,
+    marginTop: 10,
+    letterSpacing: 1,
+  },
+  subtitle: {
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.85)',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    marginTop: 4,
+  },
+  loader: { position: 'absolute', bottom: 48 },
 });

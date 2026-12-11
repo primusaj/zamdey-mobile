@@ -1,50 +1,47 @@
-import React, { useContext, useEffect } from 'react';
-import { TouchableOpacity } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, withSequence } from 'react-native-reanimated';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import React, { useContext, useRef } from 'react';
+import { Animated, TouchableOpacity, StyleSheet } from 'react-native';
 import { FavoritesContext } from '../context/FavoritesContext';
+import AppIcon from './AppIcon';
 
-const COLORS = { danger: '#FF4D4D', gray: '#97A1A7' };
-
-export default function AnimatedHeart({ item, size = 24 }) {
+export default function AnimatedHeart({ item, size = 20 }) {
   const { isFavorite, toggleFavorite } = useContext(FavoritesContext);
-  const isFav = isFavorite(item.menu_item_id);
-  
-  const scale = useSharedValue(1);
+  const scale = useRef(new Animated.Value(1)).current;
 
-  // Trigger animation whenever 'isFav' changes
-  useEffect(() => {
-    if (isFav) {
-      scale.value = withSequence(
-        withSpring(1.2), // Scale up
-        withSpring(1)    // Scale back
-      );
-    }
-  }, [isFav]);
+  const itemId = item?.menu_item_id || item?.id;
+  const liked = isFavorite(itemId);
 
-  const handlePress = () => {
-    if (!isFav) {
-       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); // Stronger pop for "Like"
-    } else {
-       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const handlePress = (e) => {
+    if (e && typeof e.stopPropagation === 'function') {
+      e.stopPropagation();
     }
+    Animated.sequence([
+      Animated.spring(scale, { toValue: 1.3, useNativeDriver: false }),
+      Animated.spring(scale, { toValue: 1, useNativeDriver: false }),
+    ]).start();
     toggleFavorite(item);
   };
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }]
-  }));
-
   return (
-    <TouchableOpacity onPress={handlePress} activeOpacity={1}>
-      <Animated.View style={animatedStyle}>
-        <MaterialCommunityIcons 
-          name={isFav ? "heart" : "heart-outline"} 
-          size={size} 
-          color={isFav ? COLORS.danger : COLORS.gray} 
+    <TouchableOpacity onPress={handlePress} activeOpacity={0.8} style={styles.btn}>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <AppIcon
+          name={liked ? 'heart' : 'heart-outline'}
+          size={size}
+          color={liked ? '#FF4D4D' : '#0A2533'}
+          filled={liked}
         />
       </Animated.View>
     </TouchableOpacity>
   );
 }
+
+const styles = StyleSheet.create({
+  btn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

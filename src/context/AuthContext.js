@@ -1,172 +1,128 @@
-import React, { createContext, useState, useEffect } from 'react';
-import { Platform } from 'react-native';
+import React, { createContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
-import { loginUser, registerUser } from '../api/client'; 
+import {
+  loginUser,
+  registerUser,
+  getUserProfile,
+  deleteUserAccount,
+} from '../api/client';
 
-// Tell Expo how to handle notifications when the app is OPEN and in the foreground
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
-
-export const AuthContext = createContext();
+export const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 1. Check if user is already logged in on App Start
+  const clearLocalSession = useCallback(async (userId) => {
+    setUser(null);
+    setToken(null);
+    const keysToRemove = ['user', 'token', 'activeOrderId', 'post_login_redirect'];
+    if (userId) {
+      keysToRemove.push(`cart_${userId}`, `favorites_${userId}`);
+    }
+    await AsyncStorage.multiRemove(keysToRemove);
+  }, []);
+
   useEffect(() => {
     const loadSession = async () => {
       try {
         const storedUser = await AsyncStorage.getItem('user');
         const storedToken = await AsyncStorage.getItem('token');
-        
+
         if (storedUser && storedToken) {
-          setUser(JSON.parse(storedUser));
+          const parsedUser = JSON.parse(storedUser);
+          setUser(parsedUser);
           setToken(storedToken);
+
+          const { user: freshUser, unauthorized } = await getUserProfile();
+          if (unauthorized) {
+            await clearLocalSession(parsedUser?.id);
+          } else if (freshUser) {
+            setUser(freshUser);
+            await AsyncStorage.setItem('user', JSON.stringify(freshUser));
+          }
         }
       } catch (e) {
-        console.log("Error loading session:", e);
+        console.log('Error loading session:', e);
       } finally {
         setIsLoading(false);
       }
     };
     loadSession();
-  }, []);
+  }, [clearLocalSession]);
 
-  // 🚨 NEW: Ask for permissions and get the Expo Push Token
-  const registerForPushNotificationsAsync = async () => {
-    let pushToken = null;
-
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'default',
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#FF231F7C',
-      });
-    }
-
-    if (Device.isDevice) {
-      const { status: existingStatus } = await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
-      
-      if (existingStatus !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
-      }
-      
-      if (finalStatus !== 'granted') {
-        console.log('User denied push notification permissions!');
-        return null;
-      }
-      
-      try {
-        pushToken = (await Notifications.getExpoPushTokenAsync()).data;
-        console.log("📱 Push Token Generated:", pushToken);
-      } catch (e) {
-        console.log("Error generating push token:", e);
-      }
-    } else {
-      console.log('Must use physical device for Push Notifications');
-    }
-
-    return pushToken;
-  };
-
-  // Helper to extract user safely from backend response
   const extractUser = (data) => {
-      // If the backend returns { token, user: { id, name... } }
-      if (data.user) return data.user;
-      // If the backend returns { token, id, name... }
-      const { token, ...userData } = data;
-      return userData;
+    if (data.user) return data.user;
+    const { token: _tok, success: _ok, ...userData } = data;
+    return userData;
   };
 
-  // 2. LOGIN FUNCTION
   const login = async (email, password) => {
-    try {
-      // 🚨 Get the push token BEFORE calling the backend
-      const push_token = await registerForPushNotificationsAsync();
-      
-      // Pass the push_token along with the credentials
-      const response = await loginUser({ email, password, push_token });
-      
-      const userData = extractUser(response);
-      const authToken = response.token || response.token; // Handle varying backend keys
-      
-      setUser(userData);
-      setToken(authToken);
-      
-      await AsyncStorage.setItem('user', JSON.stringify(userData));
-      await AsyncStorage.setItem('token', authToken);
-      
-      console.log("✅ User logged in:", userData.id);
-      return response;
-    } catch (error) {
-      console.log("Login Context Error:", error);
-      throw error;
-    }
+    const response = await loginUser({ email, password });
+    const userData = extractUser(response);
+    const authToken = response.token;
+
+    setUser(userData);
+    setToken(authToken);
+    await AsyncStorage.setItem('user', JSON.stringify(userData));
+    await AsyncStorage.setItem('token', authToken);
+    return response;
   };
 
-  // 3. REGISTER FUNCTION
   const register = async (name, email, phone, password) => {
-    try {
-      // 🚨 Get the push token BEFORE calling the backend
-      const push_token = await registerForPushNotificationsAsync();
+    const response = await registerUser({
+      full_name: name,
+      email,
+      phone,
+      password,
+      role: 'CUSTOMER',
+    });
 
-      const userData = {
-        full_name: name, 
-        email: email,
-        phone: phone,
-        password: password,
-        role: 'CUSTOMER',
-        push_token: push_token // Pass it directly into the creation payload!
-      };
-
-      const response = await registerUser(userData);
-      
-      if (response.token || response.user) {
-          const newUser = extractUser(response);
-          const authToken = response.token;
-          
-          setUser(newUser);
-          setToken(authToken);
-          
-          await AsyncStorage.setItem('user', JSON.stringify(newUser));
-          await AsyncStorage.setItem('token', authToken);
-          
-          console.log("✅ User registered:", newUser.id);
-      }
-      
-      return response;
-    } catch (error) {
-      console.log("Register Context Error:", error);
-      throw error;
+    if (response.token || response.user) {
+      const newUser = extractUser(response);
+      const authToken = response.token;
+      setUser(newUser);
+      setToken(authToken);
+      await AsyncStorage.setItem('user', JSON.stringify(newUser));
+      await AsyncStorage.setItem('token', authToken);
     }
+    return response;
   };
 
-  // 4. LOGOUT FUNCTION
+  const updateSessionUser = async (updatedUser) => {
+    setUser(updatedUser);
+    await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
+  };
+
   const logout = async () => {
-    try {
-      setUser(null);
-      setToken(null);
-      // Nuke everything so sessions don't bleed into each other
-      await AsyncStorage.multiRemove(['user', 'token', 'activeOrderId']);
-    } catch (e) {
-      console.log("Logout error:", e);
-    }
+    const uid = user?.id;
+    setUser(null);
+    setToken(null);
+    const keys = ['user', 'token', 'activeOrderId', 'post_login_redirect'];
+    if (uid) keys.push(`favorites_${uid}`);
+    await AsyncStorage.multiRemove(keys);
+  };
+
+  const deleteAccount = async () => {
+    const uid = user?.id;
+    await deleteUserAccount();
+    await clearLocalSession(uid);
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, register, logout, setUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isLoading,
+        login,
+        register,
+        logout,
+        deleteAccount,
+        setUser: updateSessionUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

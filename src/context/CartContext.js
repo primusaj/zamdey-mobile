@@ -1,93 +1,138 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
-import { AuthContext } from './AuthContext'; 
+import { AuthContext } from './AuthContext';
+import { FeedbackContext } from './FeedbackContext';
 
-export const CartContext = createContext();
+export const CartContext = createContext(null);
 
 export const CartProvider = ({ children }) => {
   const [cartItems, setCartItems] = useState([]);
-  // 🚨 NEW: Track the currently active order ID so they don't lose the tracking page
   const [activeOrderId, setActiveOrderId] = useState(null);
-  const { user } = useContext(AuthContext); 
+  const { user } = useContext(AuthContext);
+  const feedback = useContext(FeedbackContext);
 
-  // 1. LOAD CART & ACTIVE ORDER (The "Clean App" Logic)
   useEffect(() => {
     const loadState = async () => {
       try {
-        // Always try to load a lingering active order first
         const storedOrderId = await AsyncStorage.getItem('activeOrderId');
         if (storedOrderId) {
-            setActiveOrderId(storedOrderId);
+          setActiveOrderId(storedOrderId);
         }
 
-        // 🛑 GUEST CHECK
-        if (!user) {
-          console.log("👤 Guest Mode: Starting with clean cart.");
-          await AsyncStorage.removeItem('cart_guest'); 
-          setCartItems([]);
-          return;
-        }
+        const storageKey = user ? `cart_${user.id}` : 'cart_guest';
+        const storedCart = await AsyncStorage.getItem(storageKey);
 
-        // 👤 USER CHECK
-        console.log(`👤 User ${user.id} logged in. Loading their cart...`);
-        const storedCart = await AsyncStorage.getItem(`cart_${user.id}`);
-        
         if (storedCart) {
           const parsedCart = JSON.parse(storedCart);
-          const validItems = Array.isArray(parsedCart) 
-            ? parsedCart.filter(i => i && (i.menu_item_id || i.id)) 
+          const validItems = Array.isArray(parsedCart)
+            ? parsedCart.filter((i) => i && (i.menu_item_id || i.id))
             : [];
           setCartItems(validItems);
+        } else if (!user) {
+          setCartItems([]);
         }
       } catch (error) {
-        console.log("Error loading cart state:", error);
+        console.log('Error loading cart state:', error);
       }
     };
-
     loadState();
-  }, [user]); 
+  }, [user]);
 
-  // 2. SAVE CART (Data Separation)
   useEffect(() => {
     const saveCart = async () => {
       try {
         const storageKey = user ? `cart_${user.id}` : 'cart_guest';
         await AsyncStorage.setItem(storageKey, JSON.stringify(cartItems));
       } catch (e) {
-        console.log("Error saving cart:", e);
+        console.log('Error saving cart:', e);
       }
     };
-
-    if (cartItems.length > 0 || user) saveCart();
+    saveCart();
   }, [cartItems, user]);
 
-  const addToCart = (item) => {
+  const commitAddToCart = (item, qtyToAdd) => {
     const itemId = item.menu_item_id || item.id;
     const restaurantId = item.restaurant_id || item.restaurant?.id;
 
-    if (!itemId) return;
-    
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-
-    setCartItems(prev => {
-      const exists = prev.find(i => (i.menu_item_id || i.id) === itemId);
+    setCartItems((prev) => {
+      const exists = prev.find((i) => (i.menu_item_id || i.id) === itemId);
       if (exists) {
-        return prev.map(i => (i.menu_item_id || i.id) === itemId ? { ...i, quantity: (i.quantity || 1) + 1 } : i);
+        return prev.map((i) =>
+          (i.menu_item_id || i.id) === itemId
+            ? { ...i, quantity: (i.quantity || 1) + qtyToAdd }
+            : i,
+        );
       }
-      return [...prev, { ...item, menu_item_id: itemId, restaurant_id: restaurantId, quantity: 1 }];
+      return [
+        ...prev,
+        {
+          ...item,
+          menu_item_id: itemId,
+          restaurant_id: restaurantId,
+          quantity: qtyToAdd,
+        },
+      ];
     });
+
+    if (feedback?.showToast) {
+      feedback.showToast(`Added ${item.name} to basket`);
+    }
+  };
+
+  const addToCart = (item) => {
+    const itemId = item?.menu_item_id || item?.id;
+    const restaurantId = item?.restaurant_id || item?.restaurant?.id;
+    const qtyToAdd = item?.quantity && item.quantity > 0 ? item.quantity : 1;
+    if (!itemId) return;
+
+    const currentResId = cartItems[0]?.restaurant_id;
+    if (
+      cartItems.length > 0 &&
+      currentResId &&
+      restaurantId &&
+      String(currentResId) !== String(restaurantId)
+    ) {
+      const currentResName = cartItems[0]?.restaurant_name || 'another restaurant';
+      const newResName = item.restaurant_name || 'this restaurant';
+
+      if (feedback?.showAlert) {
+        feedback.showAlert(
+          'Start a new basket?',
+          `Your basket currently has items from ${currentResName}. Replace it with ${item.name} from ${newResName}?`,
+          [
+            { text: 'Keep Current', style: 'cancel' },
+            {
+              text: 'Replace Basket',
+              style: 'default',
+              onPress: () => {
+                setCartItems([
+                  {
+                    ...item,
+                    menu_item_id: itemId,
+                    restaurant_id: restaurantId,
+                    quantity: qtyToAdd,
+                  },
+                ]);
+                feedback.showToast(`Started new basket with ${item.name}`);
+              },
+            },
+          ],
+        );
+      }
+      return;
+    }
+
+    commitAddToCart(item, qtyToAdd);
   };
 
   const removeFromCart = (id) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setCartItems(prev => prev.filter(i => (i.menu_item_id || i.id) !== id));
+    setCartItems((prev) => prev.filter((i) => (i.menu_item_id || i.id) !== id));
   };
-  
+
   const updateQuantity = (id, qty) => {
-    setCartItems(prev => {
-      if (qty <= 0) return prev.filter(i => (i.menu_item_id || i.id) !== id);
-      return prev.map(i => (i.menu_item_id || i.id) === id ? { ...i, quantity: qty } : i);
+    setCartItems((prev) => {
+      if (qty <= 0) return prev.filter((i) => (i.menu_item_id || i.id) !== id);
+      return prev.map((i) => ((i.menu_item_id || i.id) === id ? { ...i, quantity: qty } : i));
     });
   };
 
@@ -97,27 +142,37 @@ export const CartProvider = ({ children }) => {
     await AsyncStorage.removeItem(storageKey);
   };
 
-  // 🚨 NEW: Function to set and persist an active order when checkout finishes
   const saveActiveOrder = async (orderId) => {
-      setActiveOrderId(orderId);
-      await AsyncStorage.setItem('activeOrderId', orderId.toString());
+    setActiveOrderId(orderId);
+    await AsyncStorage.setItem('activeOrderId', orderId.toString());
   };
 
-  // 🚨 NEW: Function to clear the active order once it is DELIVERED
   const clearActiveOrder = async () => {
-      setActiveOrderId(null);
-      await AsyncStorage.removeItem('activeOrderId');
+    setActiveOrderId(null);
+    await AsyncStorage.removeItem('activeOrderId');
   };
 
-  const getTotalPrice = () => 
-    cartItems.reduce((total, item) => total + ((item.price || 0) * (item.quantity || 1)), 0);
+  const getTotalPrice = () =>
+    cartItems.reduce((total, item) => total + (item.price || 0) * (item.quantity || 1), 0);
+
+  const getTotalCount = () =>
+    cartItems.reduce((total, item) => total + (item.quantity || 1), 0);
 
   return (
-    <CartContext.Provider value={{ 
-        cartItems, activeOrderId, 
-        addToCart, removeFromCart, updateQuantity, clearCart, 
-        getTotalPrice, saveActiveOrder, clearActiveOrder 
-    }}>
+    <CartContext.Provider
+      value={{
+        cartItems,
+        activeOrderId,
+        addToCart,
+        removeFromCart,
+        updateQuantity,
+        clearCart,
+        getTotalPrice,
+        getTotalCount,
+        saveActiveOrder,
+        clearActiveOrder,
+      }}
+    >
       {children}
     </CartContext.Provider>
   );

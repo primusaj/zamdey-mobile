@@ -1,556 +1,444 @@
-import React, { useState, useContext, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, Image, TouchableOpacity, TextInput, Alert, Platform, KeyboardAvoidingView, Linking, ActivityIndicator, Modal } from 'react-native';
-import { Text, Surface, Divider } from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
-import { useNavigation, useFocusEffect, CommonActions } from '@react-navigation/native'; 
-import Animated, { Layout, ZoomIn } from 'react-native-reanimated';
+import React, { useContext, useState, useEffect } from 'react';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Text,
+  Modal,
+  TextInput,
+  ActivityIndicator,
+  SafeAreaView,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-
+import { useNavigation } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
-import { getUserProfile, updateUserProfile } from '../api/client'; 
+import { CartContext } from '../context/CartContext';
+import { FavoritesContext } from '../context/FavoritesContext';
+import { FeedbackContext } from '../context/FeedbackContext';
+import { updateUserProfile } from '../api/client';
 import ScaleButton from '../components/ScaleButton';
+import AppIcon from '../components/AppIcon';
 
-const COLORS = { primary: '#00B14F', dark: '#0A2533', background: '#F9FAFB', white: '#FFF', gray: '#9CA3AF', red: '#FF4D4D', inputBg: '#F3F4F6' };
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api';
+const COLORS = {
+  primary: '#00B14F',
+  dark: '#0A2533',
+  background: '#F8F9FA',
+  white: '#FFFFFF',
+  gray: '#9CA3AF',
+  red: '#FF4D4D',
+};
+
+const MenuOption = ({ icon, title, onPress, color = COLORS.dark, isLast }) => (
+  <TouchableOpacity style={[styles.menuOption, isLast && { borderBottomWidth: 0 }]} onPress={onPress}>
+    <View style={[styles.menuIconBox, { backgroundColor: `${color}15` }]}>
+      <AppIcon name={icon} size={20} color={color} />
+    </View>
+    <Text style={styles.menuTitle}>{title}</Text>
+    <AppIcon name="chevron-right" size={18} color={COLORS.gray} />
+  </TouchableOpacity>
+);
 
 export default function ProfileScreen() {
   const navigation = useNavigation();
-  const { user: authUser, logout } = useContext(AuthContext);
-  
-  const [editing, setEditing] = useState(false);
-  const [loading, setLoading] = useState(false); 
-  const [fetching, setFetching] = useState(true); 
+  const { user, logout, deleteAccount, setUser } = useContext(AuthContext);
+  const { clearCart, clearActiveOrder } = useContext(CartContext);
+  const { clearFavorites } = useContext(FavoritesContext);
+  const feedback = useContext(FeedbackContext);
 
-  const [user, setUser] = useState({
-    name: authUser?.name || '', 
-    email: authUser?.email || '',
-    phone: '',
-    image: null,
-  });
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
 
-  const [addresses, setAddresses] = useState([]); 
-  const [payment, setPayment] = useState({ type: '', number: '' });
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  // 🛑 Delete Account States
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteConfirmation, setDeleteConfirmation] = useState('');
-
-  // 🚨 THE FIX: Re-run this check every time the user looks at the Profile Tab
-  useFocusEffect(
-    useCallback(() => {
-        const loadData = async () => {
-            if (!authUser?.id) {
-                setFetching(false);
-                return;
-            }
-
-            try {
-                setFetching(true);
-                const data = await getUserProfile(authUser.id);
-                
-                if (data) {
-                    setUser({
-                        name: data.name || authUser.name || '',
-                        email: data.email || authUser.email || '',
-                        phone: data.phone || '',
-                        image: data.image || null,
-                    });
-                    
-                    if (data.addresses) {
-                        const addrList = typeof data.addresses === 'string' ? JSON.parse(data.addresses) : data.addresses;
-                        setAddresses(Array.isArray(addrList) ? addrList : []);
-                    }
-                }
-            } catch (e) {
-                console.log("Profile Load Silent Fail");
-            } finally {
-                setFetching(false); 
-            }
-        };
-
-        loadData();
-    }, [authUser])
-  );
-
-  const pickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') return Alert.alert('Oops!', 'We need access to your photos to update your profile picture.');
-    
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true, aspect: [1, 1], quality: 1,
-    });
-
-    if (!result.canceled) setUser({ ...user, image: result.assets[0].uri });
-  };
-
-  const updateAddress = (id, field, value) => {
-    setAddresses(prev => prev.map(a => a.id === id ? { ...a, [field]: value } : a));
-  };
-
-  const removeAddress = (id) => {
-    setAddresses(prev => prev.filter(a => a.id !== id));
-  };
-
-  const addNewAddress = () => {
-    const newId = Date.now();
-    setAddresses(prev => [...prev, { id: newId, label: 'New Address', address: '', icon: 'map-marker' }]);
-    if (!editing) setEditing(true);
-  };
-
-  const handleSupport = (type) => {
-    if (type === 'call') Linking.openURL('tel:670000000');
-    if (type === 'whatsapp') Linking.openURL('whatsapp://send?phone=237670000000');
-  };
-
-  const handleSave = async () => {
-    if (!user.name || !user.phone) {
-        Alert.alert("Missing Details", "Please add your Name and Phone Number so we can reach you during delivery.");
-        return;
+  useEffect(() => {
+    if (user) {
+      setEditName(user.name || user.full_name || '');
+      setEditEmail(user.email || '');
+      setEditPhone(user.phone || '');
     }
+  }, [user]);
 
+  const handleSaveProfile = async () => {
+    if (!editName.trim() || !editEmail.trim()) {
+      feedback?.showAlert?.('Error', 'Name and email are required.');
+      return;
+    }
+    setSaving(true);
     try {
-        setLoading(true);
-        const payload = { name: user.name, email: user.email, phone: user.phone, addresses: JSON.stringify(addresses) };
-
-        if (authUser?.id) {
-            await updateUserProfile(authUser.id, payload);
-            Alert.alert('Saved!', 'Your profile has been updated.');
-        } else {
-            Alert.alert('Saved Locally', 'Your changes have been saved to your phone.');
-        }
-        setEditing(false);
+      const response = await updateUserProfile(user.id, {
+        name: editName.trim(),
+        full_name: editName.trim(),
+        email: editEmail.trim(),
+        phone: editPhone.trim(),
+      });
+      const updatedUser = response.user || {
+        ...user,
+        name: editName.trim(),
+        full_name: editName.trim(),
+        email: editEmail.trim(),
+        phone: editPhone.trim(),
+      };
+      await setUser(updatedUser);
+      setEditModalVisible(false);
+      feedback?.showToast?.('Profile updated!');
     } catch (error) {
-        Alert.alert("Oops!", "We had a little trouble saving your profile. Please check your connection and try again.");
+      feedback?.showAlert?.('Update Error', error.message || 'Could not update profile.');
     } finally {
-        setLoading(false);
+      setSaving(false);
     }
   };
 
-  const handleLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { 
-        text: 'Sign Out', style: 'destructive', 
-        onPress: async () => {
-          if (logout) await logout(); 
-          navigation.dispatch(
-             CommonActions.reset({
-                index: 0,
-                routes: [{ name: 'Auth' }], 
-             })
-          );
-        }
-      }
-    ]);
-  };
-
-  // 🛑 HANDLE ACCOUNT DELETION
-  const handleDeleteAccount = async () => {
-    if (deleteConfirmation.toLowerCase() !== 'delete') {
-        Alert.alert("Validation", "Please type 'DELETE' to confirm.");
-        return;
+  const handleConfirmDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') {
+      feedback?.showAlert?.('Verification Required', 'Please type DELETE to confirm.');
+      return;
     }
-
-    setIsDeleting(true);
+    setDeleting(true);
     try {
-        const token = await AsyncStorage.getItem('userToken'); 
-        
-        const res = await fetch(`${API_URL}/customer/account`, {
-            method: 'DELETE',
-            headers: { 
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            }
-        });
-
-        if (res.ok) {
-            setIsDeleteModalOpen(false);
-            Alert.alert("Account Deleted", "Your account has been permanently deleted.");
-            if (logout) await logout(); 
-            navigation.dispatch(
-               CommonActions.reset({
-                  index: 0,
-                  routes: [{ name: 'Auth' }], 
-               })
-            );
-        } else {
-            const data = await res.json();
-            Alert.alert("Error", data.message || "Failed to delete account");
-        }
+      await clearCart();
+      await clearActiveOrder();
+      await clearFavorites();
+      await deleteAccount();
+      setDeleteModalVisible(false);
+      feedback?.showToast?.('Account and user data permanently deleted');
     } catch (error) {
-        Alert.alert("Network Error", "Could not connect to the server.");
+      feedback?.showAlert?.('Deletion Failed', error.message || 'Could not delete account.');
     } finally {
-        setIsDeleting(false);
+      setDeleting(false);
     }
   };
 
-  if (fetching) {
-      return (
-          <View style={{flex:1, justifyContent:'center', alignItems:'center', backgroundColor: COLORS.background}}>
-              <ActivityIndicator size="large" color={COLORS.primary} />
-          </View>
-      );
-  }
+  const handleLogout = async () => {
+    await clearActiveOrder();
+    await clearFavorites();
+    await logout();
+    feedback?.showToast?.('Logged out');
+  };
 
-  // 🚨 Guest Mode UI (With perfect breadcrumb mapping)
-  if (!authUser?.id) {
+  if (!user) {
     return (
-        <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-            <MaterialCommunityIcons name="account-circle-outline" size={80} color={COLORS.gray} opacity={0.5} />
-            <Text style={{ fontSize: 24, fontWeight: 'bold', color: COLORS.dark, marginTop: 20 }}>Create an Account</Text>
-            <Text style={{ fontSize: 14, color: COLORS.gray, marginTop: 10, marginBottom: 30 }}>Sign in to save addresses and track history</Text>
-            
-            <TouchableOpacity 
-                style={{ backgroundColor: COLORS.primary, paddingHorizontal: 40, paddingVertical: 15, borderRadius: 30 }} 
-                onPress={async () => {
-                    await AsyncStorage.setItem('post_login_redirect', JSON.stringify({ screen: 'MainTabs', params: { screen: 'Profile' } }));
-                    navigation.navigate('Auth');
-                }}
-            >
-                <Text style={{ color: '#FFF', fontSize: 16, fontWeight: 'bold' }}>Sign In</Text>
-            </TouchableOpacity>
-        </SafeAreaView>
+      <SafeAreaView style={styles.container}>
+        <View style={styles.guestContainer}>
+          <AppIcon name="account-circle-outline" size={86} color={COLORS.primary} />
+          <Text style={styles.guestTitle}>Join Zamdey Food</Text>
+          <Text style={styles.guestSub}>
+            Sign in to save your addresses, view order history, and manage Mobile Money numbers.
+          </Text>
+          <ScaleButton
+            style={styles.loginBtn}
+            onPress={async () => {
+              await AsyncStorage.setItem(
+                'post_login_redirect',
+                JSON.stringify({ screen: 'MainTabs', params: { screen: 'Profile' } }),
+              );
+              navigation.navigate('Auth');
+            }}
+          >
+            <Text style={styles.loginBtnText}>Sign In / Create Account</Text>
+          </ScaleButton>
+
+          <TouchableOpacity
+            style={styles.guestSupportBtn}
+            onPress={() => navigation.navigate('Support')}
+          >
+            <Text style={styles.guestSupportText}>Need Help? Contact Support</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>My Profile</Text>
-        <TouchableOpacity 
-          style={[styles.editBtn, editing && styles.editBtnActive]} 
-          onPress={editing ? handleSave : () => setEditing(true)}
-          disabled={loading}
-        >
-          {loading ? (
-             <ActivityIndicator color={editing ? "#FFF" : COLORS.dark} size="small" />
-          ) : (
-             <Text style={[styles.editBtnText, editing && { color: '#FFF' }]}>
-                {editing ? 'Done' : 'Edit'}
-             </Text>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{flex: 1}}>
-        <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
-
-          <View style={styles.profileHeader}>
-            <View style={styles.avatarContainer}>
-              {user.image ? (
-                <Image source={{ uri: user.image }} style={styles.avatar} />
-              ) : (
-                <View style={styles.placeholderAvatar}>
-                   <MaterialCommunityIcons name="camera-plus" size={30} color="#FFF" />
-                </View>
-              )}
-              {editing && (
-                <Animated.View entering={ZoomIn} style={styles.cameraBadge}>
-                  <TouchableOpacity onPress={pickImage}>
-                    <MaterialCommunityIcons name="camera" size={16} color="#FFF" />
-                  </TouchableOpacity>
-                </Animated.View>
-              )}
-            </View>
-
-            {editing ? (
-              <TextInput 
-                style={styles.nameInput} 
-                value={user.name} 
-                placeholder="Enter Your Name"
-                placeholderTextColor="#CCC"
-                onChangeText={(text) => setUser({ ...user, name: text })} 
-                textAlign="center"
-              />
-            ) : (
-              <View style={{alignItems: 'center'}}>
-                <Text style={styles.userName}>{user.name || 'Customer'}</Text>
-                {!user.name && <Text style={styles.subHint}>(Tap Edit to set name)</Text>}
-              </View>
-            )}
+    <SafeAreaView style={styles.container}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+        <View style={styles.headerCard}>
+          <View style={styles.avatarContainer}>
+            <Text style={styles.avatarText}>
+              {user.name ? user.name.charAt(0).toUpperCase() : 'Z'}
+            </Text>
           </View>
-
-          <Animated.View layout={Layout.springify()} style={styles.section}>
-             <Text style={styles.sectionTitle}>Dashboard</Text>
-             <TouchableOpacity style={styles.menuItem} onPress={() => navigation.navigate('OrderHistory')}>
-                 <View style={styles.menuIconBox}><MaterialCommunityIcons name="receipt" size={22} color={COLORS.dark} /></View>
-                 <Text style={styles.menuText}>Order History</Text>
-                 <MaterialCommunityIcons name="chevron-right" size={24} color={COLORS.gray} />
-             </TouchableOpacity>
-          </Animated.View>
-
-          <Animated.View layout={Layout.springify()} style={styles.section}>
-            <Text style={styles.sectionTitle}>Personal Info</Text>
-            <Surface style={styles.card} elevation={1}>
-              <View style={styles.row}>
-                <View style={styles.iconBox}><MaterialCommunityIcons name="email-outline" size={20} color={COLORS.primary} /></View>
-                <View style={{flex: 1}}>
-                  <Text style={styles.label}>Email Address</Text>
-                  {editing ? (
-                    <TextInput style={styles.inputField} value={user.email} placeholder="e.g. user@email.com" onChangeText={(t) => setUser({...user, email: t})} />
-                  ) : (
-                    <Text style={[styles.valueText, !user.email && styles.placeholderText]}>{user.email || 'No email added'}</Text>
-                  )}
-                </View>
-              </View>
-              <Divider style={styles.divider} />
-              <View style={styles.row}>
-                <View style={styles.iconBox}><MaterialCommunityIcons name="phone-outline" size={20} color={COLORS.primary} /></View>
-                <View style={{flex: 1}}>
-                  <Text style={styles.label}>Phone Number</Text>
-                  {editing ? (
-                    <TextInput style={styles.inputField} value={user.phone} placeholder="e.g. 670 00 00 00" onChangeText={(t) => setUser({...user, phone: t})} keyboardType="phone-pad" />
-                  ) : (
-                    <Text style={[styles.valueText, !user.phone && styles.placeholderText]}>{user.phone || 'No phone added'}</Text>
-                  )}
-                </View>
-              </View>
-            </Surface>
-          </Animated.View>
-
-          <Animated.View layout={Layout.springify()} style={styles.section}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.sectionTitle}>Saved Addresses</Text>
-              {editing && (
-                <TouchableOpacity onPress={addNewAddress}>
-                  <Text style={styles.addText}>+ Add New</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {addresses.length === 0 ? (
-              <Surface style={styles.emptyCard} elevation={0}>
-                 <MaterialCommunityIcons name="map-marker-off" size={30} color={COLORS.gray} />
-                 <Text style={styles.emptyText}>No addresses saved yet.</Text>
-                 {!editing && <Text style={styles.emptySub}>Tap 'Edit' then '+ Add New'</Text>}
-              </Surface>
-            ) : (
-              addresses.map((addr) => (
-                <Surface key={addr.id} style={styles.addressRowCard} elevation={1}>
-                  <View style={styles.row}>
-                      <View style={[styles.iconBox, { backgroundColor: '#F3F4F6' }]}>
-                         <MaterialCommunityIcons name={addr.icon} size={20} color={COLORS.dark} />
-                      </View>
-                      <View style={{flex: 1}}>
-                        {editing ? (
-                          <>
-                            <TextInput style={[styles.addrInput, { fontWeight: 'bold' }]} value={addr.label} placeholder="Label (e.g. Home)" onChangeText={(t) => updateAddress(addr.id, 'label', t)} />
-                            <TextInput style={[styles.addrInput, { marginTop: 4 }]} value={addr.address} placeholder="Enter address..." onChangeText={(t) => updateAddress(addr.id, 'address', t)} />
-                          </>
-                        ) : (
-                          <>
-                            <Text style={styles.addrLabel}>{addr.label}</Text>
-                            <Text style={styles.addrValue}>{addr.address || 'No location set'}</Text>
-                          </>
-                        )}
-                      </View>
-                      {editing && (
-                        <TouchableOpacity onPress={() => removeAddress(addr.id)} style={{padding: 5}}>
-                          <MaterialCommunityIcons name="delete" size={22} color={COLORS.red} />
-                        </TouchableOpacity>
-                      )}
-                  </View>
-                </Surface>
-              ))
-            )}
-          </Animated.View>
-
-          <Animated.View layout={Layout.springify()} style={styles.section}>
-            <Text style={styles.sectionTitle}>Default Payment</Text>
-            <Surface style={styles.card} elevation={1}>
-              <View style={styles.row}>
-                <View style={styles.mtnIcon}>
-                  <Text style={styles.mtnText}>MTN</Text>
-                </View>
-                <View style={{flex: 1}}>
-                  {editing ? (
-                    <View>
-                      <TextInput 
-                        placeholder="Method Name (e.g. MoMo)"
-                        style={[styles.inputField, {marginBottom: 5}]}
-                        value={payment.type}
-                        onChangeText={(t) => setPayment({...payment, type: t})}
-                      />
-                      <TextInput 
-                        style={styles.inputField} 
-                        value={payment.number} 
-                        placeholder="Enter Number"
-                        onChangeText={(t) => setPayment({...payment, number: t})} 
-                        keyboardType="phone-pad"
-                      />
-                    </View>
-                  ) : (
-                    <View>
-                      <Text style={[styles.valueTextBold, !payment.type && styles.placeholderText]}>
-                        {payment.type || 'Add Payment Method'}
-                      </Text>
-                      {payment.number ? (
-                         <Text style={styles.valueText}>{payment.number}</Text>
-                      ) : null}
-                    </View>
-                  )}
-                </View>
-                {!editing && payment.number && <MaterialCommunityIcons name="check-circle" size={20} color={COLORS.primary} />}
-              </View>
-            </Surface>
-          </Animated.View>
-
-          <Animated.View layout={Layout.springify()} style={styles.section}>
-            <Text style={styles.sectionTitle}>Support & Help</Text>
-            <View style={styles.supportGrid}>
-               <TouchableOpacity style={styles.supportCard} onPress={() => handleSupport('whatsapp')}>
-                  <MaterialCommunityIcons name="whatsapp" size={28} color="#25D366" />
-                  <Text style={styles.supportText}>Live Chat</Text>
-               </TouchableOpacity>
-
-               <TouchableOpacity style={styles.supportCard} onPress={() => handleSupport('call')}>
-                  <MaterialCommunityIcons name="headset" size={28} color={COLORS.primary} />
-                  <Text style={styles.supportText}>Call Us</Text>
-               </TouchableOpacity>
-            </View>
-          </Animated.View>
-
-          <View style={styles.footer}>
-             <ScaleButton style={styles.logoutBtn} onPress={handleLogout}>
-                <MaterialCommunityIcons name="logout" size={20} color={COLORS.red} />
-                <Text style={styles.logoutText}>Log Out</Text>
-             </ScaleButton>
-             
-             {/* 🛑 DANGER ZONE */}
-             <TouchableOpacity 
-                style={{ marginTop: 25, padding: 10 }}
-                onPress={() => setIsDeleteModalOpen(true)}
-             >
-                <Text style={styles.deleteAccountText}>Delete Account</Text>
-             </TouchableOpacity>
-
-             <Text style={styles.version}>App Version 1.0.5</Text>
+          <View style={styles.userInfo}>
+            <Text style={styles.userName}>{user.name || user.full_name}</Text>
+            <Text style={styles.userEmail}>{user.email}</Text>
+            {user.phone ? <Text style={styles.userPhone}>{user.phone}</Text> : null}
           </View>
+          <TouchableOpacity style={styles.editIconBtn} onPress={() => setEditModalVisible(true)}>
+            <AppIcon name="pencil-outline" size={19} color={COLORS.dark} />
+          </TouchableOpacity>
+        </View>
 
-        </ScrollView>
-      </KeyboardAvoidingView>
+        <View style={styles.sectionBox}>
+          <Text style={styles.sectionHeader}>My Account</Text>
+          <View style={styles.menuCard}>
+            <MenuOption
+              icon="receipt"
+              title="Order History"
+              onPress={() => navigation.navigate('OrderHistory')}
+              color="#3B82F6"
+            />
+            <MenuOption
+              icon="map-marker-outline"
+              title="Delivery Addresses"
+              onPress={() => navigation.navigate('Address')}
+              color="#EF4444"
+            />
+            <MenuOption
+              icon="credit-card-outline"
+              title="Mobile Money & Payment"
+              onPress={() => navigation.navigate('PaymentMethods')}
+              color="#F59E0B"
+            />
+            <MenuOption
+              icon="account-outline"
+              title="Edit Personal Info"
+              onPress={() => setEditModalVisible(true)}
+              color="#10B981"
+              isLast
+            />
+          </View>
+        </View>
 
-      {/* 🛑 DELETE ACCOUNT MODAL */}
-      <Modal visible={isDeleteModalOpen} transparent animationType="fade" onRequestClose={() => setIsDeleteModalOpen(false)}>
-         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-               <View style={styles.modalIconBg}>
-                  <MaterialCommunityIcons name="alert" size={32} color={COLORS.red} />
-               </View>
-               <Text style={styles.modalTitle}>Delete Account?</Text>
-               <Text style={styles.modalMessage}>
-                 This action is permanent. All personal data, saved addresses, and active carts will be wiped immediately.
-               </Text>
-               
-               <Text style={styles.modalInputLabel}>Type "DELETE" to confirm</Text>
-               <TextInput
-                  style={styles.modalInput}
-                  placeholder="DELETE"
-                  placeholderTextColor="#CCC"
-                  value={deleteConfirmation}
-                  onChangeText={setDeleteConfirmation}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-               />
+        <View style={styles.sectionBox}>
+          <Text style={styles.sectionHeader}>Support & Preferences</Text>
+          <View style={styles.menuCard}>
+            <MenuOption
+              icon="bell-ring-outline"
+              title="Notifications"
+              onPress={() => navigation.navigate('Notifications')}
+              color="#8B5CF6"
+            />
+            <MenuOption
+              icon="headset"
+              title="Help & Support"
+              onPress={() => navigation.navigate('Support')}
+              color="#14B8A6"
+              isLast
+            />
+          </View>
+        </View>
 
-               <View style={styles.modalActions}>
-                  <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setIsDeleteModalOpen(false)} disabled={isDeleting}>
-                     <Text style={styles.modalCancelText}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity 
-                     style={[styles.modalDeleteBtn, deleteConfirmation.toLowerCase() !== 'delete' && { opacity: 0.5 }]}
-                     onPress={handleDeleteAccount}
-                     disabled={isDeleting || deleteConfirmation.toLowerCase() !== 'delete'}
-                  >
-                     {isDeleting ? (
-                        <ActivityIndicator size="small" color="#FFF" />
-                     ) : (
-                        <Text style={styles.modalDeleteText}>Wipe Data</Text>
-                     )}
-                  </TouchableOpacity>
-               </View>
+        <View style={styles.sectionBox}>
+          <TouchableOpacity
+            style={styles.logoutBtn}
+            onPress={() =>
+              feedback?.showAlert?.('Log Out', 'Are you sure you want to log out?', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Log Out', style: 'destructive', onPress: handleLogout },
+              ])
+            }
+          >
+            <AppIcon name="logout" size={19} color={COLORS.dark} />
+            <Text style={styles.logoutText}>Log Out</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.deleteAccountBtn}
+            onPress={() => {
+              setDeleteConfirmText('');
+              setDeleteModalVisible(true);
+            }}
+          >
+            <AppIcon name="delete-outline" size={18} color={COLORS.red} />
+            <Text style={styles.deleteAccountText}>Delete My Account</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+
+      <Modal visible={editModalVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Edit Profile</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Full Name"
+              value={editName}
+              onChangeText={setEditName}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Email Address"
+              value={editEmail}
+              onChangeText={setEditEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Phone Number (e.g. 670 12 34 56)"
+              value={editPhone}
+              onChangeText={setEditPhone}
+              keyboardType="phone-pad"
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={() => setEditModalVisible(false)}>
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSaveProfile} disabled={saving}>
+                {saving ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.saveBtnText}>Save</Text>
+                )}
+              </TouchableOpacity>
             </View>
-         </KeyboardAvoidingView>
+          </View>
+        </View>
       </Modal>
 
+      <Modal visible={deleteModalVisible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Delete Account?</Text>
+            <Text style={styles.deleteSub}>
+              Type DELETE below to permanently remove your account, saved addresses, payment numbers, and order history.
+            </Text>
+            <TextInput
+              style={[styles.input, { textAlign: 'center', fontWeight: '800' }]}
+              placeholder="Type DELETE"
+              value={deleteConfirmText}
+              onChangeText={setDeleteConfirmText}
+              autoCapitalize="characters"
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={() => setDeleteModalVisible(false)}>
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.saveBtn, { backgroundColor: COLORS.red }]}
+                onPress={handleConfirmDeleteAccount}
+                disabled={deleting}
+              >
+                {deleting ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.saveBtnText}>Delete</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 15, backgroundColor: COLORS.background },
-  headerTitle: { fontSize: 24, fontWeight: '800', color: COLORS.dark },
-  editBtn: { paddingVertical: 6, paddingHorizontal: 16, borderRadius: 20, backgroundColor: '#E5E7EB' },
-  editBtnActive: { backgroundColor: COLORS.primary },
-  editBtnText: { fontWeight: '700', color: COLORS.dark, fontSize: 14 },
-  
-  profileHeader: { alignItems: 'center', marginTop: 10, marginBottom: 20 },
-  avatarContainer: { position: 'relative', marginBottom: 15 },
-  avatar: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, borderColor: '#FFF' },
-  placeholderAvatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#D1D5DB', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#FFF' },
-  cameraBadge: { position: 'absolute', bottom: 0, right: 0, backgroundColor: COLORS.primary, padding: 8, borderRadius: 20, borderWidth: 2, borderColor: '#FFF' },
-  userName: { fontSize: 22, fontWeight: '800', color: COLORS.dark },
-  subHint: { fontSize: 12, color: COLORS.gray, marginTop: 4 },
-  nameInput: { fontSize: 22, fontWeight: '800', color: COLORS.dark, borderBottomWidth: 1, borderColor: COLORS.primary, paddingVertical: 4, minWidth: 200 },
-
-  section: { marginTop: 25 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: COLORS.gray, marginLeft: 20, marginBottom: 10 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingRight: 20 },
-  addText: { color: COLORS.primary, fontWeight: '700', fontSize: 14 },
-
-  card: { backgroundColor: '#FFF', borderRadius: 16, marginHorizontal: 20, padding: 20 },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  iconBox: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#F0FDF4', alignItems: 'center', justifyContent: 'center', marginRight: 15 },
-  label: { fontSize: 12, color: COLORS.gray, marginBottom: 2 },
-  valueText: { fontSize: 16, color: COLORS.dark, fontWeight: '600' },
-  valueTextBold: { fontSize: 16, color: COLORS.dark, fontWeight: '800' },
-  placeholderText: { color: '#CCC', fontStyle: 'italic' },
-  inputField: { backgroundColor: COLORS.inputBg, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 16, color: COLORS.dark, marginTop: 4 },
-  divider: { marginVertical: 15, backgroundColor: '#F3F4F6' },
-
-  emptyCard: { marginHorizontal: 20, padding: 20, backgroundColor: '#FFF', borderRadius: 16, alignItems: 'center', borderStyle: 'dashed', borderWidth: 1, borderColor: '#DDD' },
-  emptyText: { color: COLORS.gray, fontSize: 14, marginTop: 5 },
-  emptySub: { color: COLORS.primary, fontSize: 12, fontWeight: '600', marginTop: 2 },
-
-  addressRowCard: { backgroundColor: '#FFF', borderRadius: 16, marginHorizontal: 20, padding: 15, marginBottom: 10 },
-  addrLabel: { fontWeight: '800', fontSize: 16, color: COLORS.dark },
-  addrValue: { fontSize: 14, color: '#6B7280', marginTop: 2 },
-  addrInput: { backgroundColor: COLORS.inputBg, borderRadius: 6, padding: 6, fontSize: 14, color: COLORS.dark },
-
-  mtnIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#FFCC00', alignItems: 'center', justifyContent: 'center', marginRight: 15 },
-  mtnText: { fontWeight: '900', fontSize: 10, color: '#000' },
-
-  supportGrid: { flexDirection: 'row', paddingHorizontal: 20, justifyContent: 'space-between' },
-  supportCard: { backgroundColor: '#FFF', width: '48%', padding: 20, borderRadius: 16, alignItems: 'center', justifyContent: 'center', elevation: 1 },
-  supportText: { fontWeight: '700', color: COLORS.dark, marginTop: 10 },
-
-  footer: { marginTop: 40, paddingBottom: 20, alignItems: 'center' },
-  logoutBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FEF2F2', paddingVertical: 12, paddingHorizontal: 30, borderRadius: 25 },
-  logoutText: { color: COLORS.red, fontWeight: '700', fontSize: 16, marginLeft: 8 },
-  deleteAccountText: { color: COLORS.gray, fontWeight: '800', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 },
-  version: { color: '#D1D5DB', fontSize: 12, marginTop: 20 },
-  
-  menuItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', marginHorizontal: 20, padding: 15, borderRadius: 16, marginBottom: 10 },
-  menuIconBox: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#F0F0F0', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
-  menuText: { flex: 1, fontSize: 16, fontWeight: '700', color: COLORS.dark },
-
-  // Modal Styles
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(10, 37, 51, 0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#FFF', borderRadius: 24, padding: 25, width: '100%', maxWidth: 350, alignItems: 'center', elevation: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.1, shadowRadius: 20 },
-  modalIconBg: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#FEF2F2', alignItems: 'center', justifyContent: 'center', marginBottom: 15 },
-  modalTitle: { fontSize: 20, fontWeight: '900', color: COLORS.dark, marginBottom: 10 },
-  modalMessage: { fontSize: 13, color: COLORS.gray, textAlign: 'center', marginBottom: 25, lineHeight: 18 },
-  modalInputLabel: { fontSize: 10, fontWeight: '800', color: COLORS.gray, textTransform: 'uppercase', letterSpacing: 1, alignSelf: 'flex-start', marginLeft: 5, marginBottom: 5 },
-  modalInput: { width: '100%', backgroundColor: COLORS.inputBg, borderWidth: 2, borderColor: '#E5E7EB', borderRadius: 12, paddingVertical: 12, textAlign: 'center', fontSize: 16, fontWeight: '900', color: COLORS.dark, marginBottom: 25, letterSpacing: 2 },
-  modalActions: { flexDirection: 'row', width: '100%', gap: 10 },
-  modalCancelBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: '#F3F4F6', alignItems: 'center' },
-  modalCancelText: { color: COLORS.gray, fontWeight: '800', fontSize: 14, textTransform: 'uppercase' },
-  modalDeleteBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: COLORS.red, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 5 },
-  modalDeleteText: { color: '#FFF', fontWeight: '800', fontSize: 14, textTransform: 'uppercase' },
+  guestContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+  guestTitle: { fontSize: 24, fontWeight: '900', color: COLORS.dark, marginTop: 18, marginBottom: 8 },
+  guestSub: { fontSize: 14, color: COLORS.gray, textAlign: 'center', lineHeight: 21, marginBottom: 28 },
+  loginBtn: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 32,
+    paddingVertical: 15,
+    borderRadius: 28,
+    marginBottom: 14,
+  },
+  loginBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  guestSupportBtn: { paddingVertical: 8 },
+  guestSupportText: { color: '#64748B', fontWeight: '700', fontSize: 13 },
+  headerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    padding: 20,
+    marginHorizontal: 20,
+    marginTop: 16,
+    borderRadius: 20,
+  },
+  avatarContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontSize: 24, fontWeight: '900', color: '#FFFFFF' },
+  userInfo: { flex: 1, marginLeft: 14 },
+  userName: { fontSize: 18, fontWeight: '900', color: COLORS.dark },
+  userEmail: { fontSize: 13, color: COLORS.gray, marginTop: 2 },
+  userPhone: { fontSize: 12, color: COLORS.primary, fontWeight: '700', marginTop: 2 },
+  editIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionBox: { marginTop: 20, paddingHorizontal: 20 },
+  sectionHeader: { fontSize: 13, fontWeight: '800', color: '#64748B', marginBottom: 8, marginLeft: 4 },
+  menuCard: { backgroundColor: '#FFFFFF', borderRadius: 20, paddingHorizontal: 14 },
+  menuOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  menuIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  menuTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: COLORS.dark },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingVertical: 14,
+    gap: 8,
+    marginBottom: 12,
+  },
+  logoutText: { fontSize: 15, fontWeight: '800', color: COLORS.dark },
+  deleteAccountBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    gap: 6,
+  },
+  deleteAccountText: { fontSize: 13, fontWeight: '700', color: COLORS.red },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 22,
+  },
+  modalTitle: { fontSize: 19, fontWeight: '900', color: COLORS.dark, marginBottom: 12 },
+  deleteSub: { fontSize: 13, color: '#64748B', marginBottom: 14, lineHeight: 19 },
+  input: {
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 12,
+    fontSize: 15,
+    color: COLORS.dark,
+  },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  cancelBtn: { flex: 1, backgroundColor: '#F1F5F9', paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
+  cancelBtnText: { fontWeight: '700', color: '#475569' },
+  saveBtn: { flex: 1, backgroundColor: COLORS.primary, paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
+  saveBtnText: { fontWeight: '800', color: '#FFFFFF' },
 });
