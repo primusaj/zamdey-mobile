@@ -423,6 +423,9 @@ function loadPersistentStore() {
     if (Array.isArray(raw.supportTickets)) {
       supportTicketsList.splice(0, supportTicketsList.length, ...raw.supportTickets);
     }
+    if (Array.isArray(raw.pushTokens)) {
+      pushTokensList.splice(0, pushTokensList.length, ...raw.pushTokens);
+    }
     if (raw.supportSettings) {
       supportSettings.support_phone = raw.supportSettings.support_phone || supportSettings.support_phone;
       supportSettings.support_whatsapp = raw.supportSettings.support_whatsapp || supportSettings.support_whatsapp;
@@ -442,6 +445,7 @@ function savePersistentStore() {
       orders: Array.from(ordersById.values()),
       notifications: notificationsList,
       supportTickets: supportTicketsList,
+      pushTokens: pushTokensList,
       supportSettings,
     };
     fs.writeFileSync(STORE_FILE, JSON.stringify(payload, null, 2), 'utf8');
@@ -455,6 +459,7 @@ const supportSettings = {
   support_whatsapp: '237670112233',
 };
 const supportTicketsList: Array<Record<string, any>> = [];
+const pushTokensList: Array<{ token: string; user_id: string | null; platform: string; updated_at: string }> = [];
 
 loadPersistentStore();
 
@@ -1027,6 +1032,13 @@ const handleDeleteAccount = async (req: express.Request, res: express.Response) 
     }
   }
 
+  // 6. Purge registered push tokens for this user
+  for (let i = pushTokensList.length - 1; i >= 0; i--) {
+    if (pushTokensList[i].user_id === user.id) {
+      pushTokensList.splice(i, 1);
+    }
+  }
+
   savePersistentStore();
   return res.json({ success: true, message: 'Account and all associated user data permanently deleted.' });
 };
@@ -1262,6 +1274,27 @@ const STEP_LABELS: Record<number, { status: string; label: string }> = {
   6: { status: 'DELIVERED', label: 'Order Delivered' },
 };
 
+function emitOrderStepNotification(order: Record<string, any>, step: number, label: string) {
+  if ((order.last_notified_step || 1) >= step) return;
+  order.last_notified_step = step;
+  const isPickup = order.delivery_mode === 'pickup' || order.delivery_address === 'PICKUP';
+  const displayLabel = isPickup && step === 5 ? 'Ready for Pick Up' : label;
+  notificationsList.unshift({
+    id: `notif-ord-${order.id}-${step}-${Date.now()}`,
+    user_id: order.user_id || null,
+    type: 'ORDER_UPDATE',
+    title: `Order #${order.ticket}: ${displayLabel}`,
+    body:
+      step === 6
+        ? `Your order from ${order.restaurant?.name || 'Zamdey'} has been delivered. Enjoy!`
+        : `Update from ${order.restaurant?.name || 'your kitchen'}: ${displayLabel}.`,
+    is_read: false,
+    created_at: new Date().toISOString(),
+    target_id: order.id,
+  });
+  savePersistentStore();
+}
+
 app.get('/api/orders/:id/track', async (req, res) => {
   if (UPSTREAM_BACKEND) {
     const upstream = await fetchUpstream(`/orders/${req.params.id}/track`, {
@@ -1280,6 +1313,7 @@ app.get('/api/orders/:id/track', async (req, res) => {
   order.currentStep = step;
   order.status = meta.status;
   order.statusLabel = meta.label;
+  emitOrderStepNotification(order, step, meta.label);
 
   return res.json({ success: true, order });
 });
@@ -1293,6 +1327,7 @@ app.post('/api/orders/:id/advance', (req, res) => {
   order.currentStep = nextStep;
   order.status = meta.status;
   order.statusLabel = meta.label;
+  emitOrderStepNotification(order, nextStep, meta.label);
   savePersistentStore();
   return res.json({ success: true, order });
 });
@@ -1685,6 +1720,67 @@ app.patch('/api/notifications/:id/read', async (req, res) => {
   return res.json({ success: true });
 });
 
+app.post('/api/notifications/push-token', async (req, res) => {
+  const user = getAuthUser(req);
+  const { token, platform = 'web' } = req.body || {};
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) {
+    return res.status(400).json({ success: false, error: 'Push token is required.' });
+  }
+
+  if (UPSTREAM_BACKEND) {
+    await fetchUpstream('/notifications/push-token', {
+      method: 'POST',
+      headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {},
+      body: JSON.stringify({ token: cleanToken, platform }),
+    });
+  }
+
+  const existing = pushTokensList.find((p) => p.token === cleanToken);
+  if (existing) {
+    existing.user_id = user ? user.id : existing.user_id;
+    existing.platform = String(platform || 'web');
+    existing.updated_at = new Date().toISOString();
+  } else {
+    pushTokensList.push({
+      token: cleanToken,
+      user_id: user ? user.id : null,
+      platform: String(platform || 'web'),
+      updated_at: new Date().toISOString(),
+    });
+  }
+  savePersistentStore();
+  return res.json({ success: true, registered: true });
+});
+
+app.delete('/api/notifications/push-token', async (req, res) => {
+  const { token } = req.body || {};
+  const cleanToken = String(token || '').trim();
+  if (cleanToken) {
+    for (let i = pushTokensList.length - 1; i >= 0; i--) {
+      if (pushTokensList[i].token === cleanToken) pushTokensList.splice(i, 1);
+    }
+    savePersistentStore();
+  }
+  return res.json({ success: true });
+});
+
+app.post('/api/notifications/test', (req, res) => {
+  const user = getAuthUser(req);
+  const notif = {
+    id: `notif-test-${Date.now()}`,
+    user_id: user ? user.id : null,
+    type: 'SYSTEM_ALERT',
+    title: 'Push Alerts Active',
+    body: 'You will now receive instant alerts when your order status or payment updates.',
+    is_read: false,
+    created_at: new Date().toISOString(),
+  };
+  notificationsList.unshift(notif);
+  savePersistentStore();
+  return res.status(201).json({ success: true, notification: notif });
+});
+
 app.patch('/api/notifications/read-all', async (req, res) => {
   if (UPSTREAM_BACKEND) {
     const upstream = await fetchUpstream('/notifications/read-all', {
@@ -1693,7 +1789,12 @@ app.patch('/api/notifications/read-all', async (req, res) => {
     });
     if (upstream) return res.status(upstream.status).json(upstream.json);
   }
-  for (const n of notificationsList) n.is_read = true;
+  const user = getAuthUser(req);
+  for (const n of notificationsList) {
+    if (!n.user_id || (user && n.user_id === user.id)) {
+      n.is_read = true;
+    }
+  }
   savePersistentStore();
   return res.json({ success: true });
 });

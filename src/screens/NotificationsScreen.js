@@ -10,20 +10,20 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '../navigation/Navigator';
-import {
-  getUserNotifications,
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
-} from '../api/client';
 import { NotificationContext } from '../context/NotificationContext';
+import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 
 const COLORS = {
   primary: '#00B14F',
+  primarySoft: '#ECFDF5',
+  primaryDark: '#047857',
   dark: '#0A2533',
   background: '#F5F7FA',
   white: '#FFFFFF',
-  gray: '#9CA3AF',
+  muted: '#64748B',
+  gray: '#94A3B8',
+  border: '#E2E8F0',
   orange: '#FF9800',
   blue: '#3B82F6',
 };
@@ -40,23 +40,33 @@ const formatDate = (dateStr) => {
 
 export default function NotificationsScreen() {
   const navigation = useNavigation();
-  const { setUnreadCount, refreshUnreadCount } = useContext(NotificationContext) || {};
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const notifCtx = useContext(NotificationContext) || {};
+  const {
+    notifications = [],
+    pushEnabled = false,
+    pushPermission = 'default',
+    refreshNotifications,
+    enablePushNotifications,
+    disablePushNotifications,
+    sendTestPush,
+    markAsRead,
+    markAllRead,
+  } = notifCtx;
+
+  const [loading, setLoading] = useState(notifications.length === 0);
   const [refreshing, setRefreshing] = useState(false);
+  const [testingPush, setTestingPush] = useState(false);
 
   const loadNotifications = useCallback(async () => {
     try {
-      const res = await getUserNotifications();
-      if (res && res.success) {
-        setNotifications(res.notifications || []);
-        if (setUnreadCount) setUnreadCount(res.unreadCount || 0);
+      if (refreshNotifications) {
+        await refreshNotifications();
       }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [setUnreadCount]);
+  }, [refreshNotifications]);
 
   useFocusEffect(
     useCallback(() => {
@@ -64,23 +74,38 @@ export default function NotificationsScreen() {
     }, [loadNotifications]),
   );
 
-  const handleMarkAsRead = async (item) => {
-    if (!item.is_read) {
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n)),
-      );
-      await markNotificationAsRead(item.id);
-      if (refreshUnreadCount) refreshUnreadCount();
+  const handleNotificationPress = async (item) => {
+    if (!item.is_read && markAsRead) {
+      await markAsRead(item.id);
     }
-    if (item.target_id && item.type === 'ORDER_UPDATE') {
+    if ((item.type === 'ORDER_UPDATE' || item.type === 'PAYOUT_UPDATE') && item.target_id) {
       navigation.navigate('TrackOrder', { orderId: item.target_id });
+    } else if (item.target_id && String(item.target_id).startsWith('TKT-')) {
+      navigation.navigate('Support');
+    } else if (item.type === 'PROMO') {
+      navigation.navigate('MainTabs', { screen: 'HomeTab' });
     }
   };
 
-  const handleMarkAll = async () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
-    await markAllNotificationsAsRead();
-    if (setUnreadCount) setUnreadCount(0);
+  const handleTogglePush = async () => {
+    if (pushEnabled) {
+      await disablePushNotifications?.();
+    } else {
+      await enablePushNotifications?.();
+    }
+  };
+
+  const handleSendTest = async () => {
+    if (testingPush) return;
+    setTestingPush(true);
+    try {
+      if (!pushEnabled) {
+        await enablePushNotifications?.();
+      }
+      await sendTestPush?.();
+    } finally {
+      setTestingPush(false);
+    }
   };
 
   const getIconConfig = (type) => {
@@ -103,7 +128,10 @@ export default function NotificationsScreen() {
           <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>
-        <TouchableOpacity onPress={handleMarkAll} style={styles.readAllBtn}>
+        <TouchableOpacity
+          onPress={() => markAllRead?.()}
+          style={styles.readAllBtn}
+        >
           <AppIcon name="check-all" size={20} color={COLORS.primary} />
         </TouchableOpacity>
       </View>
@@ -127,6 +155,62 @@ export default function NotificationsScreen() {
               colors={[COLORS.primary]}
             />
           }
+          ListHeaderComponent={
+            <View style={styles.pushCard}>
+              <View style={styles.pushTopRow}>
+                <View style={styles.pushIconWrap}>
+                  <AppIcon
+                    name="bell-ring-outline"
+                    size={20}
+                    color={pushEnabled ? COLORS.primaryDark : COLORS.dark}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.pushTitle}>
+                    {pushEnabled ? 'Push Notifications Active' : 'Enable Push Notifications'}
+                  </Text>
+                  <Text style={styles.pushSub}>
+                    {pushPermission === 'denied'
+                      ? 'Notifications are blocked in your browser settings.'
+                      : pushEnabled
+                        ? 'Instant alerts enabled for orders, payments & support.'
+                        : 'Get real-time alerts when your food status or payment updates.'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.pushBtnRow}>
+                <ScaleButton
+                  style={[
+                    styles.pushToggleBtn,
+                    pushEnabled ? styles.pushPauseBtn : styles.pushEnableBtn,
+                  ]}
+                  onPress={handleTogglePush}
+                >
+                  <Text
+                    style={[
+                      styles.pushToggleText,
+                      pushEnabled && { color: COLORS.dark },
+                    ]}
+                  >
+                    {pushEnabled ? 'Pause Alerts' : 'Turn On Push'}
+                  </Text>
+                </ScaleButton>
+
+                <TouchableOpacity
+                  style={styles.testPushBtn}
+                  onPress={handleSendTest}
+                  disabled={testingPush}
+                >
+                  {testingPush ? (
+                    <ActivityIndicator size="small" color={COLORS.dark} />
+                  ) : (
+                    <Text style={styles.testPushText}>Test Alert</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          }
           ListEmptyComponent={
             <View style={styles.emptyBox}>
               <AppIcon name="bell-sleep" size={64} color={COLORS.gray} />
@@ -141,7 +225,7 @@ export default function NotificationsScreen() {
             return (
               <TouchableOpacity
                 style={[styles.card, !item.is_read && styles.unreadCard]}
-                onPress={() => handleMarkAsRead(item)}
+                onPress={() => handleNotificationPress(item)}
               >
                 <View style={[styles.iconBox, { backgroundColor: iconCfg.bg }]}>
                   <AppIcon name={iconCfg.name} size={22} color={iconCfg.color} />
@@ -184,9 +268,55 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: { fontSize: 19, fontWeight: '900', color: COLORS.dark },
-  readAllBtn: { padding: 6 },
+  readAllBtn: { padding: 8 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyBox: { alignItems: 'center', paddingTop: 90, paddingHorizontal: 28 },
+  pushCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  pushTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+  },
+  pushIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pushTitle: { fontSize: 15, fontWeight: '900', color: COLORS.dark },
+  pushSub: { fontSize: 12, color: COLORS.muted, marginTop: 2, lineHeight: 17 },
+  pushBtnRow: { flexDirection: 'row', gap: 10 },
+  pushToggleBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pushEnableBtn: { backgroundColor: COLORS.primary },
+  pushPauseBtn: { backgroundColor: '#F1F5F9' },
+  pushToggleText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  testPushBtn: {
+    paddingHorizontal: 16,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  testPushText: { color: COLORS.dark, fontSize: 13, fontWeight: '800' },
+  emptyBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 28 },
   emptyTitle: { fontSize: 19, fontWeight: '800', color: COLORS.dark, marginTop: 14 },
   emptySub: { fontSize: 13, color: COLORS.gray, marginTop: 6, textAlign: 'center', lineHeight: 20 },
   card: {
@@ -195,12 +325,14 @@ const styles = StyleSheet.create({
     padding: 15,
     borderRadius: 16,
     marginBottom: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  unreadCard: { borderLeftWidth: 4, borderLeftColor: COLORS.primary, backgroundColor: '#F8FFF9' },
+  unreadCard: { borderColor: '#A7F3D0', backgroundColor: '#F6FEF9' },
   iconBox: {
     width: 46,
     height: 46,
-    borderRadius: 23,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,

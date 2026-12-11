@@ -14,6 +14,7 @@ import { useNavigation, useRoute, CommonActions } from '../navigation/Navigator'
 import { trackOrderStatus, advanceOrderStep } from '../api/client';
 import { CartContext } from '../context/CartContext';
 import { FeedbackContext } from '../context/FeedbackContext';
+import { NotificationContext } from '../context/NotificationContext';
 import ScaleButton from '../components/ScaleButton';
 import GradientBox from '../components/GradientBox';
 import AppIcon from '../components/AppIcon';
@@ -50,6 +51,8 @@ export default function TrackOrderScreen() {
   const { orderId: paramOrderId } = route.params || {};
   const { activeOrderId, clearActiveOrder } = useContext(CartContext);
   const feedback = useContext(FeedbackContext);
+  const { refreshNotifications } = useContext(NotificationContext) || {};
+  const lastStepRef = useRef(null);
 
   const effectiveOrderId = paramOrderId || activeOrderId;
 
@@ -80,6 +83,11 @@ export default function TrackOrderScreen() {
     const fetchStatus = async () => {
       const data = await trackOrderStatus(effectiveOrderId);
       if (isMounted && data?.order) {
+        const nextStep = data.order.currentStep;
+        if (lastStepRef.current !== null && nextStep !== lastStepRef.current) {
+          refreshNotifications?.();
+        }
+        lastStepRef.current = nextStep;
         setOrder(data.order);
         if (data.order.status === 'DELIVERED') {
           clearActiveOrder();
@@ -94,7 +102,7 @@ export default function TrackOrderScreen() {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [effectiveOrderId, clearActiveOrder]);
+  }, [effectiveOrderId, clearActiveOrder, refreshNotifications]);
 
   const handleAdvanceDemo = async () => {
     if (!effectiveOrderId || advancing) return;
@@ -102,7 +110,9 @@ export default function TrackOrderScreen() {
     try {
       const res = await advanceOrderStep(effectiveOrderId);
       if (res?.order) {
+        lastStepRef.current = res.order.currentStep;
         setOrder(res.order);
+        refreshNotifications?.();
         if (res.order.status === 'DELIVERED') {
           clearActiveOrder();
         }
@@ -126,7 +136,7 @@ export default function TrackOrderScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Syncing live order telemetry...</Text>
+        <Text style={styles.loadingText}>Loading live order status...</Text>
       </View>
     );
   }

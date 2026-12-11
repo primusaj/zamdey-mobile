@@ -13,6 +13,7 @@ import {
 import { useNavigation, useRoute } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
+import { NotificationContext } from '../context/NotificationContext';
 import {
   getSupportInfo,
   submitSupportTicket,
@@ -64,6 +65,7 @@ export default function SupportScreen() {
   const route = useRoute();
   const { user } = useContext(AuthContext);
   const feedback = useContext(FeedbackContext);
+  const { refreshNotifications } = useContext(NotificationContext) || {};
 
   const paramOrderId = route.params?.orderId || null;
   const paramTicket = route.params?.ticket || null;
@@ -193,6 +195,7 @@ export default function SupportScreen() {
       setLastSubmittedTicket(createdTicket);
       setTickets((prev) => [createdTicket, ...prev.filter((t) => t.id !== createdTicket.id)]);
       setMessage('');
+      refreshNotifications?.();
       feedback?.showToast?.('Complaint submitted to Zamdey Support.', 'success');
     } catch (error) {
       feedback?.showAlert?.('Submission Failed', error.message || 'Unable to submit complaint.');

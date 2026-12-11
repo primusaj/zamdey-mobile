@@ -16,6 +16,7 @@ import { useNavigation, useRoute } from '../navigation/Navigator';
 import { CartContext } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
+import { NotificationContext } from '../context/NotificationContext';
 import ScaleButton from '../components/ScaleButton';
 import GradientBox from '../components/GradientBox';
 import AppIcon from '../components/AppIcon';
@@ -44,6 +45,7 @@ export default function CheckoutScreen() {
   const feedback = useContext(FeedbackContext);
   const { user } = useContext(AuthContext);
   const { getTotalPrice, clearCart, cartItems, saveActiveOrder } = useContext(CartContext);
+  const { refreshNotifications } = useContext(NotificationContext) || {};
 
   const [loading, setLoading] = useState(false);
   const [paymentStage, setPaymentStage] = useState(null); // null | 'INITIATING' | 'WAITING_PIN' | 'FAILED'
@@ -168,6 +170,7 @@ export default function CheckoutScreen() {
         setPaymentStage(null);
         await saveActiveOrder(orderRecord.orderId);
         await clearCart();
+        refreshNotifications?.();
         navigation.replace('OrderSuccess', {
           orderId: orderRecord.orderId,
           verificationCode: orderRecord.verificationCode,
@@ -238,6 +241,7 @@ export default function CheckoutScreen() {
       if (paymentMethod === 'CASH_ON_DELIVERY') {
         await saveActiveOrder(orderRecord.orderId);
         await clearCart();
+        refreshNotifications?.();
         navigation.replace('OrderSuccess', {
           orderId: orderRecord.orderId,
           verificationCode: orderRecord.verificationCode,

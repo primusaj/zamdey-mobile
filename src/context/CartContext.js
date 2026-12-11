@@ -27,8 +27,26 @@ export const CartProvider = ({ children }) => {
           const validItems = Array.isArray(parsedCart)
             ? parsedCart.filter((i) => i && (i.menu_item_id || i.id))
             : [];
-          setCartItems(validItems);
-        } else if (!user) {
+          if (validItems.length > 0) {
+            setCartItems(validItems);
+            return;
+          }
+        }
+
+        if (user) {
+          const guestRaw = await AsyncStorage.getItem('cart_guest');
+          const guestItems = guestRaw ? JSON.parse(guestRaw) : [];
+          const validGuest = Array.isArray(guestItems)
+            ? guestItems.filter((i) => i && (i.menu_item_id || i.id))
+            : [];
+          if (validGuest.length > 0) {
+            setCartItems(validGuest);
+            await AsyncStorage.setItem(storageKey, JSON.stringify(validGuest));
+            await AsyncStorage.removeItem('cart_guest');
+          } else {
+            setCartItems([]);
+          }
+        } else {
           setCartItems([]);
         }
       } catch (error) {

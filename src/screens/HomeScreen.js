@@ -116,11 +116,14 @@ export default function HomeScreen() {
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
-      const [mealsData, restaurantsData, contentData] = await Promise.all([
+      const [mealsData, restaurantsData, contentData, activeZones] = await Promise.all([
         getMenu(),
         getRestaurants(),
         getHomeContent(),
+        getZones(),
       ]);
+
+      const zoneById = new Map((activeZones || []).map((z) => [String(z.id), z]));
 
       const approvedRestaurants = (restaurantsData || []).filter(isApprovedRestaurant);
       const approvedIds = new Set(approvedRestaurants.map((r) => String(r.id)));
@@ -154,19 +157,29 @@ export default function HomeScreen() {
         setDynamicPromos([]);
       }
 
-      const formattedRestaurants = approvedRestaurants.map((r) => ({
-        id: r.id,
-        name: r.name || r.restaurant_name,
-        image: formatImageUrl(r.cover_image || r.image || r.logo_url),
-        logo: formatImageUrl(r.logo_url || r.logo || r.cover_image),
-        slogan: r.slogan || '',
-        location: r.location || r.address || '',
-        rating: r.rating || 4.8,
-        time: r.time || r.prep_time || '20-40 min',
-        deliveryFee: r.deliveryFee || '',
-        tags: Array.isArray(r.tags) ? r.tags : [],
-        zone_id: r.zone_id ? String(r.zone_id) : null,
-      }));
+      const formattedRestaurants = approvedRestaurants.map((r) => {
+        const z = r.zone_id ? zoneById.get(String(r.zone_id)) : null;
+        const computedFee = r.deliveryFee
+          ? r.deliveryFee
+          : z
+            ? z.delivery_fee === 0
+              ? 'Free'
+              : `${Number(z.delivery_fee).toLocaleString()} XAF`
+            : '';
+        return {
+          id: r.id,
+          name: r.name || r.restaurant_name,
+          image: formatImageUrl(r.cover_image || r.image || r.logo_url),
+          logo: formatImageUrl(r.logo_url || r.logo || r.cover_image),
+          slogan: r.slogan || '',
+          location: r.location || r.address || z?.name || '',
+          rating: r.rating || 4.8,
+          time: r.time || r.prep_time || '20-40 min',
+          deliveryFee: computedFee,
+          tags: Array.isArray(r.tags) ? r.tags : [],
+          zone_id: r.zone_id ? String(r.zone_id) : null,
+        };
+      });
 
       const locals = userZoneId
         ? formattedRestaurants.filter((r) => r.zone_id === userZoneId)
@@ -294,7 +307,7 @@ export default function HomeScreen() {
         <ActiveOrderBanner />
 
         {dynamicPromos.length > 0 && (
-          <View style={{ marginBottom: 22 }}>
+          <View style={styles.promoSection}>
             <FlatList
               data={dynamicPromos}
               horizontal
@@ -303,7 +316,7 @@ export default function HomeScreen() {
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
                 <ScaleButton
-                  style={[styles.promoBanner, { backgroundColor: item.color || COLORS.primary }]}
+                  style={[styles.promoCard, { backgroundColor: item.color || COLORS.dark }]}
                   onPress={() => {
                     if (item.restaurant_id) {
                       navigation.navigate('RestaurantMenuScreen', {
@@ -313,14 +326,30 @@ export default function HomeScreen() {
                     }
                   }}
                 >
-                  <View style={{ flex: 1, paddingRight: 10 }}>
-                    <View style={styles.promoTag}>
-                      <Text style={styles.promoTagText}>PROMO</Text>
+                  <Image
+                    source={{ uri: formatImageUrl(item.image_url) }}
+                    style={styles.promoBgImage}
+                  />
+                  <View style={styles.promoScrim} />
+                  <View style={styles.promoContent}>
+                    <Text style={styles.promoKicker} numberOfLines={1}>
+                      {item.restaurant?.restaurant_name
+                        ? `${item.restaurant.restaurant_name} · Special`
+                        : 'Featured Offer'}
+                    </Text>
+                    <Text style={styles.promoTitle} numberOfLines={2}>
+                      {item.title}
+                    </Text>
+                    {item.subtitle ? (
+                      <Text style={styles.promoDesc} numberOfLines={2}>
+                        {item.subtitle}
+                      </Text>
+                    ) : null}
+                    <View style={styles.promoCtaRow}>
+                      <Text style={styles.promoCtaText}>Explore menu</Text>
+                      <AppIcon name="arrow-right" size={14} color="#FFFFFF" />
                     </View>
-                    <Text style={styles.promoTitle}>{item.title}</Text>
-                    {item.subtitle && <Text style={styles.promoDesc}>{item.subtitle}</Text>}
                   </View>
-                  <Image source={{ uri: formatImageUrl(item.image_url) }} style={styles.promoImg} />
                 </ScaleButton>
               )}
             />
@@ -328,30 +357,40 @@ export default function HomeScreen() {
         )}
 
         {dynamicCategories.length > 0 && (
-          <View style={{ marginBottom: 22 }}>
+          <View style={styles.categorySection}>
             <FlatList
               data={dynamicCategories}
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING }}
+              contentContainerStyle={styles.catScroll}
               keyExtractor={(item) => item.id.toString()}
               renderItem={({ item }) => {
                 const isSelected = activeFilter === item.name;
                 return (
-                  <ScaleButton style={styles.catItem} onPress={() => setActiveFilter(item.name)}>
+                  <ScaleButton
+                    style={[styles.catTile, isSelected && styles.catTileActive]}
+                    onPress={() => setActiveFilter(item.name)}
+                  >
                     <View
                       style={[
-                        styles.catCircle,
-                        { backgroundColor: isSelected ? COLORS.primary : item.color || '#FFFFFF' },
+                        styles.catIconTile,
+                        {
+                          backgroundColor: isSelected
+                            ? COLORS.primary
+                            : item.color || '#F1F5F9',
+                        },
                       ]}
                     >
                       <AppIcon
                         name={item.icon || 'food'}
-                        size={22}
+                        size={17}
                         color={isSelected ? '#FFFFFF' : item.icon_color || COLORS.dark}
                       />
                     </View>
-                    <Text style={[styles.catText, isSelected && styles.catTextActive]}>
+                    <Text
+                      style={[styles.catLabel, isSelected && styles.catLabelActive]}
+                      numberOfLines={1}
+                    >
                       {item.name}
                     </Text>
                   </ScaleButton>
@@ -597,38 +636,107 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   emptyCard: { padding: 20, alignItems: 'center' },
-  promoBanner: {
-    width: 300,
+  promoSection: { marginBottom: 18 },
+  promoCard: {
+    width: 312,
+    height: 152,
     marginRight: 14,
-    borderRadius: 20,
+    borderRadius: 22,
+    overflow: 'hidden',
+    position: 'relative',
+    justifyContent: 'space-between',
+  },
+  promoBgImage: {
+    position: 'absolute',
+    right: -10,
+    top: 0,
+    bottom: 0,
+    width: 158,
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  promoScrim: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(10, 37, 51, 0.52)',
+  },
+  promoContent: {
+    flex: 1,
     padding: 18,
+    paddingRight: 118,
+    justifyContent: 'space-between',
+  },
+  promoKicker: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.86)',
+    letterSpacing: 0.2,
+  },
+  promoTitle: {
+    fontSize: 19,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    lineHeight: 23,
+    marginTop: 4,
+  },
+  promoDesc: {
+    color: 'rgba(255,255,255,0.88)',
+    marginTop: 4,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  promoCtaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 132,
+    gap: 6,
+    marginTop: 8,
   },
-  promoTag: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 5,
-    marginBottom: 6,
+  promoCtaText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
   },
-  promoTagText: { color: '#FFFFFF', fontSize: 10, fontWeight: 'bold' },
-  promoTitle: { fontSize: 18, fontWeight: '900', color: '#FFFFFF', lineHeight: 22 },
-  promoDesc: { color: '#F1F5F9', marginTop: 4, fontSize: 12 },
-  promoImg: { width: 78, height: 78, borderRadius: 12, resizeMode: 'cover' },
-  catItem: { alignItems: 'center', marginRight: 18 },
-  catCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  categorySection: { marginBottom: 22 },
+  catScroll: {
+    paddingHorizontal: SCREEN_PADDING,
+    gap: 10,
+  },
+  catTile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingVertical: 8,
+    paddingLeft: 8,
+    paddingRight: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    minHeight: 48,
+    gap: 9,
+  },
+  catTileActive: {
+    backgroundColor: COLORS.dark,
+    borderColor: COLORS.dark,
+  },
+  catIconTile: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
   },
-  catText: { fontSize: 12, color: COLORS.gray, fontWeight: '600' },
-  catTextActive: { color: COLORS.dark, fontWeight: '800' },
+  catLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.dark,
+  },
+  catLabelActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
   mealCardWrapper: { width: 175 },
   cineMealCard: {
     width: '100%',

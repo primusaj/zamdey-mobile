@@ -419,8 +419,12 @@ export const getUserNotifications = async () => {
 
 export const markNotificationAsRead = async (notificationId) => {
   try {
+    const token = await AsyncStorage.getItem('token');
+    const headers = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
     const response = await fetch(`${BASE_URL}/notifications/${notificationId}/read`, {
       method: 'PATCH',
+      headers,
     });
     return response.ok;
   } catch {
@@ -430,11 +434,60 @@ export const markNotificationAsRead = async (notificationId) => {
 
 export const markAllNotificationsAsRead = async () => {
   try {
+    const token = await AsyncStorage.getItem('token');
+    const headers = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
     const response = await fetch(`${BASE_URL}/notifications/read-all`, {
       method: 'PATCH',
+      headers,
     });
     return response.ok;
   } catch {
     return false;
+  }
+};
+
+export const registerPushToken = async ({ token: pushToken, platform }) => {
+  try {
+    const authToken = await AsyncStorage.getItem('token');
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
+    const response = await fetch(`${BASE_URL}/notifications/push-token`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ token: pushToken, platform }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+};
+
+export const unregisterPushToken = async (pushToken) => {
+  try {
+    const response = await fetch(`${BASE_URL}/notifications/push-token`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: pushToken }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+};
+
+export const sendTestNotification = async () => {
+  try {
+    const token = await AsyncStorage.getItem('token');
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(`${BASE_URL}/notifications/test`, {
+      method: 'POST',
+      headers,
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
   }
 };
