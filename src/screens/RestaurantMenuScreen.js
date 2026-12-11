@@ -117,6 +117,15 @@ export default function RestaurantMenuScreen() {
           isOpen: targetRes.is_open !== false,
         });
 
+        const resPhone =
+          targetRes.phone ||
+          targetRes.restaurant_phone ||
+          targetRes.contact_phone ||
+          targetRes.phone_number ||
+          '';
+        const resLocation =
+          targetRes.location || targetRes.address || matchedZone?.name || 'Bamenda';
+
         const restaurantMenu = (allMenu || [])
           .filter((item) => String(item.restaurant_id || item.restaurantId) === String(restaurantId))
           .map((item) => ({
@@ -124,6 +133,8 @@ export default function RestaurantMenuScreen() {
             id: item.id || item.menu_item_id,
             restaurant_id: restaurantId,
             restaurant_name: resName,
+            restaurant_phone: resPhone,
+            restaurant_location: resLocation,
             name: item.name,
             description: item.description || 'Prepared fresh to order with local ingredients.',
             price: Number(item.price || 0),

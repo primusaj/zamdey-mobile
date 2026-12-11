@@ -189,10 +189,15 @@ export default function HomeScreen() {
         : formattedRestaurants;
       setAllRestaurants([...locals, ...others]);
 
+      const restaurantById = new Map(
+        approvedRestaurants.map((r) => [String(r.id), r]),
+      );
+
       const formattedMeals = (mealsData || [])
         .filter((item) => approvedIds.has(String(item.restaurant_id || item.restaurantId)))
         .map((item) => {
           const resId = item.restaurant_id || item.restaurantId;
+          const res = restaurantById.get(String(resId));
           return {
             menu_item_id: item.id || item.menu_item_id,
             name: item.name,
@@ -203,7 +208,15 @@ export default function HomeScreen() {
             prep_time: item.prep_time || '20-30 min',
             description: item.description || '',
             restaurant_id: resId,
-            restaurant_name: item.restaurant_name || restaurantNameById.get(String(resId)) || '',
+            restaurant_name:
+              item.restaurant_name ||
+              res?.name ||
+              res?.restaurant_name ||
+              restaurantNameById.get(String(resId)) ||
+              '',
+            restaurant_phone:
+              res?.phone || res?.restaurant_phone || res?.contact_phone || res?.phone_number || '',
+            restaurant_location: res?.location || res?.address || '',
             isAvailable: item.is_available !== false && item.is_available !== 0,
           };
         });

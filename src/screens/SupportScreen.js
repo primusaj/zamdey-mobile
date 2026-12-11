@@ -44,7 +44,7 @@ const COMPLAINT_CATEGORIES = [
 const FAQS = [
   {
     q: 'How does Mobile Money payment work?',
-    a: 'Enter your 9-digit MTN MoMo or Orange Money number at checkout. Approve the confirmation prompt on your phone, and your order is confirmed automatically.',
+    a: 'Enter your 9-digit MTN MoMo number at checkout. Approve the confirmation prompt on your phone, and your order is confirmed automatically.',
   },
   {
     q: 'What is the Delivery PIN used for?',

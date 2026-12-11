@@ -14,17 +14,14 @@ export function validateCameroonPhone(rawPhone) {
   if (!/^6\d{8}$/.test(national)) {
     return {
       valid: false,
-      error: 'Enter a valid 9-digit Cameroon number (e.g. 670 12 34 56 or 699 12 34 56).',
+      error: 'Enter a valid 9-digit Cameroon MTN MoMo number (e.g. 670 12 34 56).',
     };
   }
   return { valid: true, national, msisdn: `237${national}` };
 }
 
-export function detectProvider(rawPhone) {
-  const parsed = validateCameroonPhone(rawPhone);
-  const digits = parsed.valid ? parsed.national : String(rawPhone || '').replace(/\D/g, '');
-  const isOrange = /^(69|65[5-9]|68[5-9])/.test(digits);
-  return isOrange ? 'ORANGE_MONEY_CMR' : 'MTN_MOMO_CMR';
+export function detectProvider() {
+  return 'MTN_MOMO_CMR';
 }
 
 export function formatPhoneDisplay(rawPhone) {
@@ -47,7 +44,7 @@ export async function initiatePayment({ phone, amount, orderId, provider }) {
       phone: validation.msisdn,
       amount,
       orderId,
-      provider: provider || detectProvider(validation.national),
+      provider: provider || 'MTN_MOMO_CMR',
     }),
   });
 

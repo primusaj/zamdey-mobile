@@ -14,7 +14,7 @@ import { useNavigation } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { updateUserProfile } from '../api/client';
-import { validateCameroonPhone, detectProvider } from '../services/pawapay';
+import { validateCameroonPhone } from '../services/pawapay';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 
@@ -25,7 +25,6 @@ const COLORS = {
   white: '#FFFFFF',
   gray: '#9CA3AF',
   mtn: '#FFCC00',
-  orange: '#FF7900',
   red: '#FF4D4D',
 };
 
@@ -38,13 +37,16 @@ export default function PaymentMethodsScreen() {
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
 
-  const [provider, setProvider] = useState('MTN');
   const [phone, setPhone] = useState('');
   const [label, setLabel] = useState('');
 
   useEffect(() => {
     if (user?.payment_methods) {
-      setMethods(user.payment_methods);
+      setMethods(
+        user.payment_methods.filter(
+          (m) => String(m?.provider || 'MTN').toUpperCase() !== 'ORANGE',
+        ),
+      );
     }
   }, [user]);
 
@@ -66,12 +68,6 @@ export default function PaymentMethodsScreen() {
     }
   };
 
-  const handlePhoneInput = (val) => {
-    setPhone(val);
-    const detected = detectProvider(val);
-    setProvider(detected === 'ORANGE_MONEY_CMR' ? 'ORANGE' : 'MTN');
-  };
-
   const handleAddMethod = () => {
     const check = validateCameroonPhone(phone);
     if (!check.valid) {
@@ -80,8 +76,8 @@ export default function PaymentMethodsScreen() {
     }
     const newMethod = {
       id: `pm-${Date.now()}`,
-      label: label.trim() || (provider === 'MTN' ? 'MTN Mobile Money' : 'Orange Money'),
-      provider,
+      label: label.trim() || 'MTN Mobile Money',
+      provider: 'MTN',
       phone: phone.trim(),
       is_default: methods.length === 0,
     };
@@ -89,7 +85,7 @@ export default function PaymentMethodsScreen() {
     setPhone('');
     setLabel('');
     setModalVisible(false);
-    feedback?.showToast?.('Payment number saved');
+    feedback?.showToast?.('MTN MoMo number saved');
   };
 
   return (
@@ -111,28 +107,16 @@ export default function PaymentMethodsScreen() {
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <AppIcon name="wallet" size={60} color={COLORS.gray} />
-            <Text style={styles.emptyTitle}>No saved payment numbers</Text>
+            <Text style={styles.emptyTitle}>No saved MTN MoMo numbers</Text>
             <Text style={styles.emptySub}>
-              Save your MTN MoMo or Orange Money number for instant checkout.
+              Save your MTN Mobile Money number for faster checkout.
             </Text>
           </View>
         }
         renderItem={({ item }) => (
           <View style={styles.card}>
-            <View
-              style={[
-                styles.badgeBox,
-                { backgroundColor: item.provider === 'MTN' ? COLORS.mtn : COLORS.orange },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.badgeText,
-                  { color: item.provider === 'MTN' ? '#000000' : '#FFFFFF' },
-                ]}
-              >
-                {item.provider === 'MTN' ? 'MTN' : 'OM'}
-              </Text>
+            <View style={[styles.badgeBox, { backgroundColor: COLORS.mtn }]}>
+              <Text style={[styles.badgeText, { color: '#000000' }]}>MTN</Text>
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>{item.label}</Text>
@@ -151,38 +135,22 @@ export default function PaymentMethodsScreen() {
       <View style={styles.bottomBar}>
         <ScaleButton style={styles.addBtn} onPress={() => setModalVisible(true)}>
           <AppIcon name="plus" size={20} color="#FFFFFF" />
-          <Text style={styles.addBtnText}>Add Mobile Money Number</Text>
+          <Text style={styles.addBtnText}>Add MTN MoMo Number</Text>
         </ScaleButton>
       </View>
 
       <Modal visible={modalVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Add Mobile Money</Text>
-            <View style={styles.providerRow}>
-              <TouchableOpacity
-                style={[styles.providerChip, provider === 'MTN' && { backgroundColor: COLORS.mtn }]}
-                onPress={() => setProvider('MTN')}
-              >
-                <Text style={styles.providerText}>MTN MoMo</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.providerChip,
-                  provider === 'ORANGE' && { backgroundColor: COLORS.orange },
-                ]}
-                onPress={() => setProvider('ORANGE')}
-              >
-                <Text style={[styles.providerText, provider === 'ORANGE' && { color: '#FFFFFF' }]}>
-                  Orange Money
-                </Text>
-              </TouchableOpacity>
+            <Text style={styles.modalTitle}>Add MTN MoMo Number</Text>
+            <View style={styles.providerBadge}>
+              <Text style={styles.providerBadgeText}>MTN Mobile Money (CMR)</Text>
             </View>
             <TextInput
               style={styles.input}
-              placeholder="9-digit Cameroon number (e.g. 670 12 34 56)"
+              placeholder="9-digit MTN number (e.g. 670 12 34 56)"
               value={phone}
-              onChangeText={handlePhoneInput}
+              onChangeText={setPhone}
               keyboardType="phone-pad"
             />
             <TextInput
@@ -266,16 +234,16 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContent: { width: '100%', maxWidth: 360, backgroundColor: '#FFFFFF', borderRadius: 22, padding: 22 },
-  modalTitle: { fontSize: 18, fontWeight: '900', color: COLORS.dark, marginBottom: 14 },
-  providerRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  providerChip: {
-    flex: 1,
-    backgroundColor: '#F1F5F9',
+  modalTitle: { fontSize: 18, fontWeight: '900', color: COLORS.dark, marginBottom: 12 },
+  providerBadge: {
+    backgroundColor: COLORS.mtn,
     paddingVertical: 10,
+    paddingHorizontal: 14,
     borderRadius: 12,
     alignItems: 'center',
+    marginBottom: 12,
   },
-  providerText: { fontWeight: '800', fontSize: 13, color: COLORS.dark },
+  providerBadgeText: { fontWeight: '800', fontSize: 13, color: COLORS.dark },
   input: {
     backgroundColor: '#F1F5F9',
     borderRadius: 12,

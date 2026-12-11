@@ -15,7 +15,7 @@ const SLIDES = [
   {
     id: '2',
     title: 'Seamless MoMo Pay',
-    description: 'Pay effortlessly with MTN Mobile Money or Orange Money right from checkout.',
+    description: 'Pay effortlessly with MTN Mobile Money or Cash on Delivery right from checkout.',
     image: 'https://cdn-icons-png.flaticon.com/512/2972/2972185.png',
   },
   {

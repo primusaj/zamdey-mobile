@@ -48,7 +48,7 @@ const DEFAULT_RESTAURANTS = [
     deliveryFee: '1000 XAF',
     tags: ['Traditional', 'Local'],
     zone_id: '1',
-    phone: '+237 670 11 22 33',
+    phone: '+237 671 23 45 67',
     approval_status: 'APPROVED',
     is_approved: true,
     is_active: true,
@@ -400,7 +400,12 @@ function loadPersistentStore() {
       zonesList.splice(0, zonesList.length, ...raw.zones);
     }
     if (Array.isArray(raw.restaurants) && raw.restaurants.length > 0) {
-      restaurantsList.splice(0, restaurantsList.length, ...raw.restaurants);
+      const migrated = raw.restaurants.map((r: any) =>
+        String(r?.id) === 'res-1' && String(r?.phone || '').trim() === '+237 670 11 22 33'
+          ? { ...r, phone: '+237 671 23 45 67' }
+          : r,
+      );
+      restaurantsList.splice(0, restaurantsList.length, ...migrated);
     }
     if (Array.isArray(raw.users)) {
       for (const u of raw.users) {
@@ -537,7 +542,7 @@ async function fetchUpstream(endpoint: string, init?: RequestInit) {
   }
 }
 
-function parseCameroonPhone(rawPhone: string, forcedProvider?: string) {
+function parseCameroonPhone(rawPhone: string, _forcedProvider?: string) {
   const digits = String(rawPhone || '').replace(/\D/g, '');
   let national = digits;
   if (digits.startsWith('237') && digits.length === 12) {
@@ -547,23 +552,16 @@ function parseCameroonPhone(rawPhone: string, forcedProvider?: string) {
     return {
       valid: false as const,
       error:
-        'Please enter a valid 9-digit Cameroon mobile number starting with 6 (e.g. 670 12 34 56 or 699 12 34 56).',
+        'Please enter a valid 9-digit Cameroon MTN MoMo number starting with 6 (e.g. 670 12 34 56).',
     };
   }
   const msisdn = `237${national}`;
-  const isOrangePrefix = /^(69|65[5-9]|68[5-9])/.test(national);
-  let correspondent = isOrangePrefix ? 'ORANGE_MONEY_CMR' : 'MTN_MOMO_CMR';
-  if (forcedProvider === 'ORANGE_MONEY_CMR' || forcedProvider === 'ORANGE') {
-    correspondent = 'ORANGE_MONEY_CMR';
-  } else if (forcedProvider === 'MTN_MOMO_CMR' || forcedProvider === 'MTN') {
-    correspondent = 'MTN_MOMO_CMR';
-  }
   return {
     valid: true as const,
     msisdn,
     national,
-    correspondent,
-    providerLabel: correspondent === 'ORANGE_MONEY_CMR' ? 'Orange Money' : 'MTN Mobile Money',
+    correspondent: 'MTN_MOMO_CMR',
+    providerLabel: 'MTN Mobile Money',
   };
 }
 
@@ -859,8 +857,8 @@ app.post('/api/auth/register', async (req, res) => {
       ? [
           {
             id: `pm-${Date.now()}`,
-            label: parsedPhone.providerLabel,
-            provider: parsedPhone.correspondent === 'ORANGE_MONEY_CMR' ? 'ORANGE' : 'MTN',
+            label: 'MTN Mobile Money',
+            provider: 'MTN',
             phone: cleanPhone,
             is_default: true,
           },
@@ -1333,7 +1331,7 @@ app.post('/api/orders/:id/advance', (req, res) => {
 });
 
 // ==========================================
-// PAWAPAY PAYMENT PROXY (MTN MoMo & Orange Money)
+// PAWAPAY PAYMENT PROXY (MTN MoMo)
 // ==========================================
 app.post('/api/payments/initiate', async (req, res) => {
   const rawPhone = req.body?.phone ?? req.body?.phone_number;
@@ -1353,7 +1351,7 @@ app.post('/api/payments/initiate', async (req, res) => {
       body: JSON.stringify({
         order_id: rawOrderId,
         phone_number: parsedPhone.national,
-        momo_provider: parsedPhone.correspondent === 'ORANGE_MONEY_CMR' ? 'ORANGE' : 'MTN',
+        momo_provider: 'MTN',
         amount,
       }),
     });
