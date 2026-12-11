@@ -4,9 +4,10 @@ import { NavigationProvider, useNavState } from './src/navigation/Navigator';
 import { FeedbackProvider } from './src/context/FeedbackContext';
 import { AuthProvider } from './src/context/AuthContext';
 import { CartProvider, CartContext } from './src/context/CartContext';
-import { FavoritesProvider } from './src/context/FavoritesContext';
+import { FavoritesProvider, FavoritesContext } from './src/context/FavoritesContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import AnimatedCartBadge from './src/components/AnimatedCartBadge';
+import AnimatedFavoriteTabIcon from './src/components/AnimatedFavoriteTabIcon';
 import AppIcon from './src/components/AppIcon';
 
 import SplashScreen from './src/screens/SplashScreen';
@@ -33,7 +34,9 @@ import SupportScreen from './src/screens/SupportScreen';
 function MainTabs() {
   const { activeTab, setActiveTab, navigate } = useNavState();
   const { getTotalCount } = useContext(CartContext);
+  const { favorites = [] } = useContext(FavoritesContext) || {};
   const cartCount = getTotalCount();
+  const favCount = favorites.length;
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -72,13 +75,14 @@ function MainTabs() {
           onPress={() => setActiveTab('Favorites')}
           activeOpacity={0.8}
         >
-          <AppIcon
-            name={activeTab === 'Favorites' ? 'heart' : 'heart-outline'}
-            size={22}
-            color={activeTab === 'Favorites' ? '#00B14F' : '#9CA3AF'}
-            filled={activeTab === 'Favorites'}
-          />
-          <Text style={[styles.tabLabel, activeTab === 'Favorites' && styles.tabLabelActive]}>
+          <AnimatedFavoriteTabIcon count={favCount} active={activeTab === 'Favorites'} />
+          <Text
+            style={[
+              styles.tabLabel,
+              activeTab === 'Favorites' && styles.tabLabelActive,
+              activeTab !== 'Favorites' && favCount > 0 && styles.tabLabelFav,
+            ]}
+          >
             Saved
           </Text>
         </TouchableOpacity>
@@ -90,7 +94,11 @@ function MainTabs() {
         >
           <View style={styles.cartTabWrap}>
             <AppIcon name="cart-outline" size={22} color="#9CA3AF" />
-            {cartCount > 0 && <AnimatedCartBadge count={cartCount} />}
+            {cartCount > 0 && (
+              <View style={styles.floatingBadge}>
+                <AnimatedCartBadge count={cartCount} />
+              </View>
+            )}
           </View>
           <Text style={styles.tabLabel}>Cart</Text>
         </TouchableOpacity>
@@ -232,8 +240,19 @@ const styles = StyleSheet.create({
   tabLabelActive: {
     color: '#00B14F',
   },
+  tabLabelFav: {
+    color: '#EF4444',
+  },
   cartTabWrap: {
     position: 'relative',
     paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  floatingBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    zIndex: 10,
   },
 });

@@ -1,0 +1,82 @@
+import React, { useEffect, useRef } from 'react';
+import { Animated, View, Text, StyleSheet } from 'react-native';
+import AppIcon from './AppIcon';
+
+export default function AnimatedFavoriteTabIcon({ count = 0, active = false }) {
+  const iconScale = useRef(new Animated.Value(1)).current;
+  const badgeScale = useRef(new Animated.Value(1)).current;
+  const prevCountRef = useRef(count);
+
+  useEffect(() => {
+    if (count > prevCountRef.current) {
+      Animated.parallel([
+        Animated.sequence([
+          Animated.spring(iconScale, { toValue: 1.28, friction: 4, useNativeDriver: false }),
+          Animated.spring(iconScale, { toValue: 1, friction: 5, useNativeDriver: false }),
+        ]),
+        Animated.sequence([
+          Animated.spring(badgeScale, { toValue: 1.35, friction: 4, useNativeDriver: false }),
+          Animated.spring(badgeScale, { toValue: 1, friction: 5, useNativeDriver: false }),
+        ]),
+      ]).start();
+    } else if (count > 0 && prevCountRef.current === 0) {
+      Animated.sequence([
+        Animated.spring(badgeScale, { toValue: 1.3, friction: 4, useNativeDriver: false }),
+        Animated.spring(badgeScale, { toValue: 1, friction: 5, useNativeDriver: false }),
+      ]).start();
+    }
+    prevCountRef.current = count;
+  }, [count, iconScale, badgeScale]);
+
+  const hasFavorites = count > 0;
+  const iconColor = active ? '#00B14F' : hasFavorites ? '#EF4444' : '#9CA3AF';
+  const isFilled = active || hasFavorites;
+
+  return (
+    <View style={styles.wrap}>
+      <Animated.View style={{ transform: [{ scale: iconScale }] }}>
+        <AppIcon
+          name={isFilled ? 'heart' : 'heart-outline'}
+          size={22}
+          color={iconColor}
+          filled={isFilled}
+        />
+      </Animated.View>
+
+      {hasFavorites && (
+        <Animated.View style={[styles.badge, { transform: [{ scale: badgeScale }] }]}>
+          <Text style={styles.badgeText}>{count > 9 ? '9+' : count}</Text>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    position: 'relative',
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badge: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    zIndex: 10,
+  },
+  badgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+});
