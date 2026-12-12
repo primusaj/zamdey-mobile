@@ -192,13 +192,18 @@ export default function CheckoutScreen() {
 
       setPaymentStage('WAITING_PIN');
       const pollResult = await pollPaymentStatus(initResult.depositId, {
+        orderId: orderRecord.orderId,
         intervalMs: 900,
         maxAttempts: 12,
       });
 
       if (pollResult.success) {
         setPaymentStage(null);
-        await saveActiveOrder(orderRecord.orderId);
+        await saveActiveOrder(orderRecord.orderId, {
+          ticket: orderRecord.ticket || orderRecord.order?.ticket,
+          restaurantName: restaurantDetails?.name || cartItems[0]?.restaurant_name,
+          totalAmount: orderRecord.totalAmount || total,
+        });
         await clearCart();
         refreshNotifications?.();
         navigation.replace('OrderSuccess', {
@@ -269,7 +274,11 @@ export default function CheckoutScreen() {
       setLoading(false);
 
       if (paymentMethod === 'CASH_ON_DELIVERY') {
-        await saveActiveOrder(orderRecord.orderId);
+        await saveActiveOrder(orderRecord.orderId, {
+          ticket: orderRecord.ticket || orderRecord.order?.ticket,
+          restaurantName: restaurantDetails?.name || cartItems[0]?.restaurant_name,
+          totalAmount: orderRecord.totalAmount || total,
+        });
         await clearCart();
         refreshNotifications?.();
         navigation.replace('OrderSuccess', {

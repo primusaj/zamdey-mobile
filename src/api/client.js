@@ -138,10 +138,76 @@ export const getHomeContent = async () => {
   }
 };
 
-export const getOrderPreview = async (previewData) => {
+const GUEST_ORDERS_KEY = 'guest_order_ids';
+
+export const getGuestOrderRecords = async () => {
+  try {
+    const raw = await AsyncStorage.getItem(GUEST_ORDERS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((r) => r && r.orderId) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const saveGuestOrderRecord = async (orderId, meta = {}) => {
+  if (!orderId) return;
+  try {
+    const existing = await getGuestOrderRecords();
+    const idStr = String(orderId);
+    const filtered = existing.filter((r) => String(r.orderId) !== idStr);
+    const next = [
+      {
+        orderId: idStr,
+        ticket: meta.ticket || null,
+        restaurantName: meta.restaurantName || 'Zamdey Vendor',
+        totalAmount: meta.totalAmount || 0,
+        created_at: meta.created_at || new Date().toISOString(),
+      },
+      ...filtered,
+    ].slice(0, 25);
+    await AsyncStorage.setItem(GUEST_ORDERS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+export const linkAllGuestOrdersToUser = async (userId) => {
+  if (!userId) return;
+  try {
+    const activeId = await AsyncStorage.getItem('activeOrderId');
+    const records = await getGuestOrderRecords();
+    const uniqueIds = Array.from(
+      new Set([
+        ...(activeId ? [String(activeId)] : []),
+        ...records.map((r) => String(r.orderId)),
+      ]),
+    );
+    await Promise.all(uniqueIds.map((id) => linkOrderToUser(id, userId)));
+  } catch {
+    // ignore
+  }
+};
+
+const resolveUserZoneId = async (explicitZoneId) => {
+  if (explicitZoneId) return String(explicitZoneId);
   try {
     const locData = await AsyncStorage.getItem('userLocation');
-    const userZoneId = locData ? JSON.parse(locData).zone_id : null;
+    const savedId = locData ? JSON.parse(locData)?.zone_id : null;
+    if (savedId) return String(savedId);
+    const zones = await getZones();
+    if (Array.isArray(zones) && zones.length > 0) {
+      return String(zones[0].id);
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+};
+
+export const getOrderPreview = async (previewData) => {
+  try {
+    const userZoneId = await resolveUserZoneId(previewData?.user_zone_id);
     const response = await fetch(`${BASE_URL}/orders/preview`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -156,8 +222,7 @@ export const getOrderPreview = async (previewData) => {
 
 export const createOrder = async (orderData) => {
   try {
-    const locData = await AsyncStorage.getItem('userLocation');
-    const userZoneId = locData ? JSON.parse(locData).zone_id : null;
+    const userZoneId = await resolveUserZoneId(orderData?.user_zone_id);
     const token = await AsyncStorage.getItem('token');
 
     const headers = { 'Content-Type': 'application/json' };
@@ -200,6 +265,18 @@ export const trackOrderStatus = async (orderId) => {
   }
 };
 
+export const lookupOrderByReference = async (ref) => {
+  const cleanRef = String(ref || '').trim().replace(/^#/, '');
+  if (!cleanRef) return null;
+  try {
+    const response = await fetch(`${BASE_URL}/orders/lookup/${encodeURIComponent(cleanRef)}`);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+};
+
 export const advanceOrderStep = async (orderId) => {
   try {
     const response = await fetch(`${BASE_URL}/orders/${orderId}/advance`, {
@@ -212,10 +289,42 @@ export const advanceOrderStep = async (orderId) => {
   }
 };
 
+const fetchGuestTrackedOrders = async () => {
+  const records = await getGuestOrderRecords();
+  const activeId = await AsyncStorage.getItem('activeOrderId');
+  const mergedRefs = [...records];
+  if (activeId && !mergedRefs.some((r) => String(r.orderId) === String(activeId))) {
+    mergedRefs.unshift({
+      orderId: String(activeId),
+      created_at: new Date().toISOString(),
+    });
+  }
+  if (mergedRefs.length === 0) return [];
+
+  const tracked = await Promise.all(
+    mergedRefs.map(async (rec) => {
+      const data = await trackOrderStatus(rec.orderId);
+      if (data?.order) {
+        return {
+          ...data.order,
+          created_at: data.order.created_at || rec.created_at,
+        };
+      }
+      return null;
+    }),
+  );
+
+  return tracked.filter(Boolean);
+};
+
 export const getOrderHistory = async () => {
   try {
     const token = await AsyncStorage.getItem('token');
-    if (!token) return [];
+    const guestOrders = await fetchGuestTrackedOrders();
+
+    if (!token) {
+      return guestOrders;
+    }
 
     const response = await fetch(`${BASE_URL}/orders/history`, {
       method: 'GET',
@@ -224,9 +333,18 @@ export const getOrderHistory = async () => {
         Authorization: `Bearer ${token}`,
       },
     });
-    if (!response.ok) return [];
-    const data = await response.json();
-    return data.success && Array.isArray(data.history) ? data.history : [];
+    const data = response.ok ? await response.json() : null;
+    const accountOrders = data?.success && Array.isArray(data.history) ? data.history : [];
+
+    const seen = new Set(accountOrders.map((o) => String(o.id)));
+    const combined = [...accountOrders];
+    for (const g of guestOrders) {
+      if (!seen.has(String(g.id))) {
+        seen.add(String(g.id));
+        combined.push(g);
+      }
+    }
+    return combined;
   } catch {
     return [];
   }
@@ -409,7 +527,14 @@ export const getUserNotifications = async () => {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    const response = await fetch(`${BASE_URL}/notifications`, { method: 'GET', headers });
+    const guestRecords = await getGuestOrderRecords();
+    const orderIdsParam = guestRecords.map((r) => r.orderId).filter(Boolean).join(',');
+    const url =
+      !token && orderIdsParam
+        ? `${BASE_URL}/notifications?orderIds=${encodeURIComponent(orderIdsParam)}`
+        : `${BASE_URL}/notifications`;
+
+    const response = await fetch(url, { method: 'GET', headers });
     if (!response.ok) return { success: false, notifications: [], unreadCount: 0 };
     return await response.json();
   } catch {

@@ -21,6 +21,7 @@ import AppIcon from '../components/AppIcon';
 
 import { CartContext } from '../context/CartContext';
 import { NotificationContext } from '../context/NotificationContext';
+import { JAKARTA_FONT } from '../constants/typography';
 import {
   getMenu,
   getRestaurants,
@@ -49,6 +50,16 @@ const formatImageUrl = (url) => {
     return 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800';
   }
   return url;
+};
+
+const isLightHex = (hex) => {
+  if (!hex || typeof hex !== 'string') return false;
+  const clean = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 165;
 };
 
 export default function HomeScreen() {
@@ -327,44 +338,95 @@ export default function HomeScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING }}
               keyExtractor={(item) => item.id}
-              renderItem={({ item }) => (
-                <ScaleButton
-                  style={[styles.promoCard, { backgroundColor: item.color || COLORS.dark }]}
-                  onPress={() => {
-                    if (item.restaurant_id) {
-                      navigation.navigate('RestaurantMenuScreen', {
-                        restaurantId: item.restaurant_id,
-                        restaurantName: item.restaurant?.restaurant_name,
-                      });
-                    }
-                  }}
-                >
-                  <Image
-                    source={{ uri: formatImageUrl(item.image_url) }}
-                    style={styles.promoBgImage}
-                  />
-                  <View style={styles.promoScrim} />
-                  <View style={styles.promoContent}>
-                    <Text style={styles.promoKicker} numberOfLines={1}>
-                      {item.restaurant?.restaurant_name
-                        ? `${item.restaurant.restaurant_name} · Special`
-                        : 'Featured Offer'}
-                    </Text>
-                    <Text style={styles.promoTitle} numberOfLines={2}>
-                      {item.title}
-                    </Text>
-                    {item.subtitle ? (
-                      <Text style={styles.promoDesc} numberOfLines={2}>
-                        {item.subtitle}
-                      </Text>
-                    ) : null}
-                    <View style={styles.promoCtaRow}>
-                      <Text style={styles.promoCtaText}>Explore menu</Text>
-                      <AppIcon name="arrow-right" size={14} color="#FFFFFF" />
+              renderItem={({ item }) => {
+                const bg = item.color || COLORS.dark;
+                const lightSurface = isLightHex(bg);
+                const titleColor = lightSurface ? COLORS.dark : '#FFFFFF';
+                const kickerColor = lightSurface
+                  ? 'rgba(10, 37, 51, 0.72)'
+                  : 'rgba(255, 255, 255, 0.85)';
+                const subColor = lightSurface
+                  ? 'rgba(10, 37, 51, 0.82)'
+                  : 'rgba(255, 255, 255, 0.88)';
+                const ctaBg = lightSurface ? COLORS.dark : '#FFFFFF';
+                const ctaText = lightSurface ? '#FFFFFF' : COLORS.dark;
+
+                return (
+                  <ScaleButton
+                    style={[styles.promoCard, { backgroundColor: bg }]}
+                    onPress={() => {
+                      if (item.restaurant_id) {
+                        navigation.navigate('RestaurantMenuScreen', {
+                          restaurantId: item.restaurant_id,
+                          restaurantName: item.restaurant?.restaurant_name,
+                        });
+                      }
+                    }}
+                  >
+                    <View
+                      style={[
+                        styles.promoOrbOuter,
+                        {
+                          backgroundColor: lightSurface
+                            ? 'rgba(10, 37, 51, 0.06)'
+                            : 'rgba(255, 255, 255, 0.10)',
+                        },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.promoOrbInner,
+                        {
+                          backgroundColor: lightSurface
+                            ? 'rgba(10, 37, 51, 0.08)'
+                            : 'rgba(255, 255, 255, 0.12)',
+                        },
+                      ]}
+                    />
+
+                    <View style={styles.promoInnerRow}>
+                      <View style={styles.promoLeftCol}>
+                        <View>
+                          <Text style={[styles.promoKicker, { color: kickerColor }]} numberOfLines={1}>
+                            {item.restaurant?.restaurant_name
+                              ? `${item.restaurant.restaurant_name} · Special`
+                              : 'Featured Offer'}
+                          </Text>
+                          <Text style={[styles.promoTitle, { color: titleColor }]} numberOfLines={2}>
+                            {item.title}
+                          </Text>
+                          {item.subtitle ? (
+                            <Text style={[styles.promoDesc, { color: subColor }]} numberOfLines={2}>
+                              {item.subtitle}
+                            </Text>
+                          ) : null}
+                        </View>
+
+                        <View style={[styles.promoCtaBtn, { backgroundColor: ctaBg }]}>
+                          <Text style={[styles.promoCtaText, { color: ctaText }]}>Order now</Text>
+                          <AppIcon name="arrow-right" size={13} color={ctaText} />
+                        </View>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.promoMediaFrame,
+                          {
+                            borderColor: lightSurface
+                              ? 'rgba(10, 37, 51, 0.14)'
+                              : 'rgba(255, 255, 255, 0.34)',
+                          },
+                        ]}
+                      >
+                        <Image
+                          source={{ uri: formatImageUrl(item.image_url) }}
+                          style={styles.promoMediaImg}
+                        />
+                      </View>
                     </View>
-                  </View>
-                </ScaleButton>
-              )}
+                  </ScaleButton>
+                );
+              }}
             />
           </View>
         )}
@@ -652,65 +714,87 @@ const styles = StyleSheet.create({
   promoSection: { marginBottom: 18 },
   promoCard: {
     width: 312,
-    height: 152,
+    height: 158,
     marginRight: 14,
     borderRadius: 22,
     overflow: 'hidden',
     position: 'relative',
-    justifyContent: 'space-between',
   },
-  promoBgImage: {
+  promoOrbOuter: {
     position: 'absolute',
-    right: -10,
-    top: 0,
-    bottom: 0,
-    width: 158,
-    height: '100%',
-    resizeMode: 'cover',
+    right: -28,
+    top: -32,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
   },
-  promoScrim: {
+  promoOrbInner: {
     position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(10, 37, 51, 0.52)',
+    right: -12,
+    bottom: -44,
+    width: 132,
+    height: 132,
+    borderRadius: 66,
   },
-  promoContent: {
+  promoInnerRow: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     padding: 18,
-    paddingRight: 118,
+    gap: 14,
+  },
+  promoLeftCol: {
+    flex: 1,
+    height: '100%',
     justifyContent: 'space-between',
   },
   promoKicker: {
+    fontFamily: JAKARTA_FONT,
     fontSize: 11,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.86)',
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
   },
   promoTitle: {
-    fontSize: 19,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    lineHeight: 23,
+    fontFamily: JAKARTA_FONT,
+    fontSize: 17.5,
+    fontWeight: '800',
+    lineHeight: 21.5,
     marginTop: 4,
+    letterSpacing: -0.2,
   },
   promoDesc: {
-    color: 'rgba(255,255,255,0.88)',
+    fontFamily: JAKARTA_FONT,
     marginTop: 4,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 11.5,
+    lineHeight: 15.5,
+    fontWeight: '500',
   },
-  promoCtaRow: {
+  promoCtaBtn: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6.5,
+    borderRadius: 10,
   },
   promoCtaText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
+    fontFamily: JAKARTA_FONT,
+    fontSize: 12,
     fontWeight: '800',
+  },
+  promoMediaFrame: {
+    width: 98,
+    height: 98,
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: 2.5,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  promoMediaImg: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
   categorySection: { marginBottom: 22 },
   catScroll: {

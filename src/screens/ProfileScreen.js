@@ -144,6 +144,14 @@ export default function ProfileScreen() {
           </ScaleButton>
 
           <TouchableOpacity
+            style={styles.guestTrackBtn}
+            onPress={() => navigation.navigate('OrderHistory')}
+          >
+            <AppIcon name="moped" size={17} color={COLORS.dark} />
+            <Text style={styles.guestTrackText}>Track My Orders</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={styles.guestSupportBtn}
             onPress={() => navigation.navigate('Support')}
           >
@@ -338,9 +346,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     paddingVertical: 15,
     borderRadius: 28,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   loginBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  guestTrackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 16,
+    marginBottom: 12,
+  },
+  guestTrackText: { color: COLORS.dark, fontWeight: '800', fontSize: 14 },
   guestSupportBtn: { paddingVertical: 8 },
   guestSupportText: { color: '#64748B', fontWeight: '700', fontSize: 13 },
   headerCard: {

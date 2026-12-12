@@ -55,8 +55,9 @@ export async function initiatePayment({ phone, amount, orderId, provider }) {
   return data;
 }
 
-export async function getPaymentStatus(depositId) {
-  const response = await fetch(`${API_BASE}/payments/status/${depositId}`);
+export async function getPaymentStatus(depositId, orderId = null) {
+  const qs = orderId ? `?orderId=${encodeURIComponent(orderId)}` : '';
+  const response = await fetch(`${API_BASE}/payments/status/${depositId}${qs}`);
   const data = await response.json();
   if (!response.ok || !data.success) {
     throw new Error(data.error || 'Could not verify payment status.');
@@ -66,10 +67,10 @@ export async function getPaymentStatus(depositId) {
 
 export async function pollPaymentStatus(
   depositId,
-  { onStatus, intervalMs = 1000, maxAttempts = 12 } = {},
+  { orderId = null, onStatus, intervalMs = 1000, maxAttempts = 12 } = {},
 ) {
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const result = await getPaymentStatus(depositId);
+    const result = await getPaymentStatus(depositId, orderId);
     if (onStatus) onStatus(result);
 
     if (result.status === 'COMPLETED') {

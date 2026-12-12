@@ -2,6 +2,7 @@ import React, { createContext, useState, useEffect, useContext } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthContext } from './AuthContext';
 import { FeedbackContext } from './FeedbackContext';
+import { saveGuestOrderRecord } from '../api/client';
 
 export const CartContext = createContext(null);
 
@@ -160,9 +161,11 @@ export const CartProvider = ({ children }) => {
     await AsyncStorage.removeItem(storageKey);
   };
 
-  const saveActiveOrder = async (orderId) => {
-    setActiveOrderId(orderId);
-    await AsyncStorage.setItem('activeOrderId', orderId.toString());
+  const saveActiveOrder = async (orderId, meta = {}) => {
+    const idStr = orderId.toString();
+    setActiveOrderId(idStr);
+    await AsyncStorage.setItem('activeOrderId', idStr);
+    await saveGuestOrderRecord(idStr, meta);
   };
 
   const clearActiveOrder = async () => {

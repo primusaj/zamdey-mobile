@@ -17,7 +17,7 @@ export const AuthProvider = ({ children }) => {
   const clearLocalSession = useCallback(async (userId) => {
     setUser(null);
     setToken(null);
-    const keysToRemove = ['user', 'token', 'activeOrderId', 'post_login_redirect'];
+    const keysToRemove = ['user', 'token', 'activeOrderId', 'guest_order_ids', 'post_login_redirect'];
     if (userId) {
       keysToRemove.push(`cart_${userId}`, `favorites_${userId}`);
     }
@@ -76,7 +76,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const login = async (email, password) => {
-    const response = await loginUser({ email, password });
+    const pushToken = await AsyncStorage.getItem('zamdey_push_token').catch(() => null);
+    const response = await loginUser({
+      email,
+      password,
+      ...(pushToken ? { push_token: pushToken } : {}),
+    });
     const userData = extractUser(response);
     const authToken = response.token;
 
@@ -88,16 +93,25 @@ export const AuthProvider = ({ children }) => {
   };
 
   const register = async (name, email, phone, password) => {
+    const pushToken = await AsyncStorage.getItem('zamdey_push_token').catch(() => null);
     const response = await registerUser({
       full_name: name,
+      name,
       email,
       phone,
       password,
       role: 'CUSTOMER',
+      ...(pushToken ? { push_token: pushToken } : {}),
     });
 
     if (response.token || response.user) {
-      const newUser = extractUser(response);
+      const extracted = extractUser(response);
+      const newUser = {
+        ...extracted,
+        full_name: extracted.full_name || name,
+        name: extracted.name || name,
+        phone: extracted.phone || phone || '',
+      };
       const authToken = response.token;
       setUser(newUser);
       setToken(authToken);

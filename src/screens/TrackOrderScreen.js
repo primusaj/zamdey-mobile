@@ -308,21 +308,29 @@ export default function TrackOrderScreen() {
         {/* Receipt Summary */}
         <View style={styles.receiptCard}>
           <Text style={styles.sectionTitle}>Order Summary</Text>
-          {(order.items || []).map((it, i) => (
-            <View key={i} style={styles.receiptRow}>
-              <Text style={styles.receiptItem}>
-                {it.quantity}x {it.name}
-              </Text>
-              <Text style={styles.receiptPrice}>
-                {(Number(it.price) * Number(it.quantity)).toLocaleString()} XAF
-              </Text>
-            </View>
-          ))}
+          {(order.items || []).map((it, i) => {
+            const isString = typeof it === 'string';
+            const qty = isString ? 1 : Number(it.quantity || 1);
+            const label = isString ? it : `${qty}x ${it.name || it.menu_item?.name || 'Meal'}`;
+            const unitPrice = !isString && it.price !== null && it.price !== undefined ? Number(it.price) : null;
+            return (
+              <View key={i} style={styles.receiptRow}>
+                <Text style={styles.receiptItem}>{label}</Text>
+                {unitPrice !== null && Number.isFinite(unitPrice) ? (
+                  <Text style={styles.receiptPrice}>
+                    {(unitPrice * qty).toLocaleString()} XAF
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })}
           <View style={styles.receiptDivider} />
           <View style={styles.receiptRow}>
-            <Text style={styles.receiptTotalLabel}>Total ({order.payment_method})</Text>
+            <Text style={styles.receiptTotalLabel}>
+              Total ({order.payment_method || (order.payment_status === 'CASH_DUE' ? 'Cash' : 'MTN MoMo')})
+            </Text>
             <Text style={styles.receiptTotalValue}>
-              {Number(order.total_amount || 0).toLocaleString()} XAF
+              {Number(order.total_amount ?? order.total ?? 0).toLocaleString()} XAF
             </Text>
           </View>
         </View>

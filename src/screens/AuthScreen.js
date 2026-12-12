@@ -13,7 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, CommonActions } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
-import { linkOrderToUser } from '../api/client';
+import { linkAllGuestOrdersToUser } from '../api/client';
 import { validateCameroonPhone } from '../services/pawapay';
 import { JAKARTA_FONT } from '../constants/typography';
 import ScaleButton from '../components/ScaleButton';
@@ -86,10 +86,9 @@ export default function AuthScreen() {
         authData = await register(name.trim(), cleanEmail, phone.trim(), password);
       }
 
-      const activeOrderId = await AsyncStorage.getItem('activeOrderId');
       const userId = authData?.user?.id || authData?.id;
-      if (activeOrderId && userId) {
-        await linkOrderToUser(activeOrderId, userId);
+      if (userId) {
+        await linkAllGuestOrdersToUser(userId);
       }
 
       const pendingRedirect = await AsyncStorage.getItem('post_login_redirect');
