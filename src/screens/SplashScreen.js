@@ -1,11 +1,17 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Animated } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Animated, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { getZones } from '../api/client';
-import AppIcon from '../components/AppIcon';
+import ZamdeyLogo from '../components/ZamdeyLogo';
 
-const COLORS = { primary: '#00B14F', white: '#FFFFFF' };
+const COLORS = {
+  primary: '#00B14F',
+  accent: '#A3FF2E',
+  dark: '#0A2533',
+  deepDark: '#071A24',
+  white: '#FFFFFF',
+};
 
 export default function SplashScreen() {
   const navigation = useNavigation();
@@ -77,19 +83,23 @@ export default function SplashScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.ambientGlowOuter} />
+      <View style={styles.ambientGlowInner} />
+
       <Animated.View
         style={[
           styles.logoContainer,
           { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
         ]}
       >
-        <AppIcon name="chef-hat" size={76} color={COLORS.white} />
-        <Text style={styles.title}>Zamdey</Text>
-        <Text style={styles.subtitle}>Food Delivery</Text>
+        <ZamdeyLogo variant="full-light" width={186} />
+        <View style={styles.taglinePill}>
+          <Text style={styles.subtitle}>Food Delivery</Text>
+        </View>
       </Animated.View>
 
       <View style={styles.loader}>
-        <ActivityIndicator size="small" color={COLORS.white} />
+        <ActivityIndicator size="small" color={COLORS.primary} />
       </View>
     </View>
   );
@@ -98,25 +108,47 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.dark,
     justifyContent: 'center',
     alignItems: 'center',
     minHeight: 600,
+    overflow: 'hidden',
+    ...(Platform.OS === 'web'
+      ? {
+          backgroundImage: 'radial-gradient(circle at 50% 42%, #0F3547 0%, #0A2533 55%, #061822 100%)',
+        }
+      : {}),
+  },
+  ambientGlowOuter: {
+    position: 'absolute',
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: 'rgba(0, 177, 79, 0.12)',
+  },
+  ambientGlowInner: {
+    position: 'absolute',
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: 'rgba(163, 255, 46, 0.07)',
   },
   logoContainer: { alignItems: 'center' },
-  title: {
-    fontSize: 42,
-    fontWeight: '900',
-    color: COLORS.white,
-    marginTop: 10,
-    letterSpacing: 1,
+  taglinePill: {
+    marginTop: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0, 177, 79, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 209, 79, 0.28)',
   },
   subtitle: {
-    fontSize: 15,
-    color: 'rgba(255,255,255,0.85)',
-    letterSpacing: 2,
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'rgba(236, 253, 245, 0.92)',
+    letterSpacing: 2.6,
     textTransform: 'uppercase',
-    marginTop: 4,
   },
   loader: { position: 'absolute', bottom: 48 },
 });

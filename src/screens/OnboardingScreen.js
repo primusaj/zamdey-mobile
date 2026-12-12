@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, SafeAreaView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
+import { ZamdeyBadge } from '../components/ZamdeyLogo';
 
 const COLORS = { primary: '#00B14F', dark: '#0A2533', white: '#FFFFFF', gray: '#64748B' };
 
@@ -48,6 +49,10 @@ export default function OnboardingScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
+        <View style={styles.brandRow}>
+          <ZamdeyBadge size={32} />
+          <Text style={styles.brandName}>Zamdey</Text>
+        </View>
         <TouchableOpacity onPress={() => finishOnboarding('MainTabs')}>
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
@@ -84,7 +89,16 @@ export default function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFFFFF', justifyContent: 'space-between' },
-  header: { alignItems: 'flex-end', padding: 20 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 12,
+  },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brandName: { fontSize: 17, fontWeight: '800', color: COLORS.dark, letterSpacing: -0.3 },
   skipText: { fontSize: 15, color: COLORS.gray, fontWeight: '700' },
   slideBody: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
   imageContainer: {

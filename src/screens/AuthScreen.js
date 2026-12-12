@@ -18,6 +18,7 @@ import { validateCameroonPhone } from '../services/pawapay';
 import { JAKARTA_FONT } from '../constants/typography';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
+import { ZamdeyBadge } from '../components/ZamdeyLogo';
 
 const COLORS = {
   primary: '#00B14F',
@@ -133,9 +134,7 @@ export default function AuthScreen() {
             <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
           </TouchableOpacity>
           <View style={styles.brandRow}>
-            <View style={styles.brandMark}>
-              <AppIcon name="silverware-fork-knife" size={16} color="#FFFFFF" />
-            </View>
+            <ZamdeyBadge size={34} />
             <Text style={styles.brandText}>Zamdey</Text>
           </View>
           <View style={{ width: 40 }} />
@@ -362,22 +361,14 @@ const styles = StyleSheet.create({
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  brandMark: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 9,
   },
   brandText: {
     fontFamily: JAKARTA_FONT,
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '800',
     color: COLORS.dark,
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
   },
   heroBlock: {
     marginBottom: 20,

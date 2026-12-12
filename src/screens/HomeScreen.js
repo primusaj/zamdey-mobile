@@ -18,6 +18,7 @@ import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import ActiveOrderBanner from '../components/ActiveOrderBanner';
 import AppIcon from '../components/AppIcon';
+import { ZamdeyBadge } from '../components/ZamdeyLogo';
 
 import { CartContext } from '../context/CartContext';
 import { NotificationContext } from '../context/NotificationContext';
@@ -286,17 +287,20 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.deliverLabel}>Delivering to</Text>
-          <ScaleButton
-            style={styles.locRow}
-            onPress={() => navigation.navigate('LocationPermission')}
-          >
-            <Text style={styles.locText} numberOfLines={1}>
-              {locationName}
-            </Text>
-            <AppIcon name="chevron-down" size={18} color={COLORS.primary} />
-          </ScaleButton>
+        <View style={styles.headerLeft}>
+          <ZamdeyBadge size={38} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.deliverLabel}>Delivering to</Text>
+            <ScaleButton
+              style={styles.locRow}
+              onPress={() => navigation.navigate('LocationPermission')}
+            >
+              <Text style={styles.locText} numberOfLines={1}>
+                {locationName}
+              </Text>
+              <AppIcon name="chevron-down" size={18} color={COLORS.primary} />
+            </ScaleButton>
+          </View>
         </View>
 
         <ScaleButton style={styles.bellBtn} onPress={() => navigation.navigate('Notifications')}>
@@ -658,10 +662,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 12,
     paddingBottom: 8,
+    gap: 10,
+  },
+  headerLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   deliverLabel: { fontSize: 12, color: COLORS.gray, fontWeight: '600', marginBottom: 2 },
   locRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  locText: { fontSize: 15, fontWeight: '800', color: COLORS.dark, maxWidth: 260 },
+  locText: { fontSize: 15, fontWeight: '800', color: COLORS.dark, maxWidth: 230 },
   bellBtn: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,

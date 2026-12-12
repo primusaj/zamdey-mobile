@@ -19,6 +19,7 @@ import { FeedbackContext } from '../context/FeedbackContext';
 import { updateUserProfile } from '../api/client';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
+import ZamdeyLogo from '../components/ZamdeyLogo';
 
 const COLORS = {
   primary: '#00B14F',
@@ -125,7 +126,9 @@ export default function ProfileScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.guestContainer}>
-          <AppIcon name="account-circle-outline" size={86} color={COLORS.primary} />
+          <View style={styles.guestLogoFrame}>
+            <ZamdeyLogo variant="full-light" width={88} />
+          </View>
           <Text style={styles.guestTitle}>Join Zamdey Food</Text>
           <Text style={styles.guestSub}>
             Sign in to save your addresses, view order history, and manage Mobile Money numbers.
@@ -339,6 +342,16 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   guestContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+  guestLogoFrame: {
+    width: 124,
+    height: 124,
+    borderRadius: 34,
+    backgroundColor: COLORS.dark,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(0, 209, 79, 0.32)',
+  },
   guestTitle: { fontSize: 24, fontWeight: '900', color: COLORS.dark, marginTop: 18, marginBottom: 8 },
   guestSub: { fontSize: 14, color: COLORS.gray, textAlign: 'center', lineHeight: 21, marginBottom: 28 },
   loginBtn: {
