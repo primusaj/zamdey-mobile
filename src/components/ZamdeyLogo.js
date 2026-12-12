@@ -1,24 +1,28 @@
 import React from 'react';
-import { View, Image, StyleSheet, Platform } from 'react-native';
+import { View, Image, StyleSheet } from 'react-native';
+import fullLightLogo from '../../assets/images/zamdey-logo.png';
+import fullDarkLogo from '../../assets/images/zamdey-logo-dark.png';
+import markLightLogo from '../../assets/images/zamdey-mark.png';
+import markDarkLogo from '../../assets/images/zamdey-mark-dark.png';
 
 const FULL_LOGO_ASPECT = 523 / 613;
 
-const ASSET_MAP = {
-  'full-light': '/assets/zamdey-logo.png',
-  'full-dark': '/assets/zamdey-logo-dark.png',
-  'mark-light': '/assets/zamdey-mark.png',
-  'mark-dark': '/assets/zamdey-mark-dark.png',
+const NATIVE_ASSET_MAP = {
+  'full-light': fullLightLogo,
+  'full-dark': fullDarkLogo,
+  'mark-light': markLightLogo,
+  'mark-dark': markDarkLogo,
 };
 
 export function ZamdeyLogo({ variant = 'full-light', width = 140, height, style }) {
   const isMark = variant.startsWith('mark');
   const resolvedHeight =
     height || Math.round(width / (isMark ? 1 : FULL_LOGO_ASPECT));
-  const uri = ASSET_MAP[variant] || ASSET_MAP['full-light'];
+  const source = NATIVE_ASSET_MAP[variant] || NATIVE_ASSET_MAP['full-light'];
 
   return (
     <Image
-      source={{ uri }}
+      source={source}
       style={[{ width, height: resolvedHeight }, style]}
       resizeMode="contain"
       accessibilityLabel="Zamdey Logo"
@@ -58,9 +62,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     overflow: 'hidden',
-    ...(Platform.OS === 'web'
-      ? { boxShadow: '0 4px 12px rgba(10, 37, 51, 0.14)' }
-      : {}),
+    shadowColor: '#0A2533',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    elevation: 4,
   },
 });
 

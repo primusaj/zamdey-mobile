@@ -254,13 +254,13 @@ export default function TrackOrderScreen() {
             </View>
             <TouchableOpacity
               style={[styles.contactIconBtn, { backgroundColor: '#DCFCE7' }]}
-              onPress={() => Linking.openURL(`tel:${order.rider.phone}`)}
+              onPress={() => Linking.openURL(`tel:${order.rider.phone}`).catch(() => {})}
             >
               <AppIcon name="phone" size={18} color={COLORS.primary} />
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.contactIconBtn, { backgroundColor: '#E0F2FE', marginLeft: 8 }]}
-              onPress={() => Linking.openURL(order.rider.whatsapp)}
+              onPress={() => Linking.openURL(order.rider.whatsapp).catch(() => {})}
             >
               <AppIcon name="whatsapp" size={18} color="#0284C7" />
             </TouchableOpacity>

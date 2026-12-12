@@ -1,6 +1,8 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, SafeAreaView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import AppStatusBar from './src/components/AppStatusBar';
 import { NavigationProvider, useNavState } from './src/navigation/Navigator';
 import { FeedbackProvider } from './src/context/FeedbackContext';
 import { AuthProvider } from './src/context/AuthContext';
@@ -176,7 +178,12 @@ function ScreenRouter() {
     }
   };
 
-  return <View style={styles.screenShell}>{renderScreen()}</View>;
+  return (
+    <View style={styles.screenShell}>
+      <AppStatusBar style={current?.name === 'Splash' ? 'light' : 'dark'} />
+      {renderScreen()}
+    </View>
+  );
 }
 
 function resolveInitialRouteFromEntries(entries) {
@@ -239,25 +246,27 @@ export default function App() {
   }, [initialRoute]);
 
   return (
-    <SafeAreaView style={styles.portalBackdrop}>
-      <View style={styles.mobileFrame}>
-        {initialRoute ? (
-          <FeedbackProvider>
-            <AuthProvider>
-              <FavoritesProvider>
-                <CartProvider>
-                  <NotificationProvider>
-                    <NavigationProvider initialRouteName={initialRoute}>
-                      <ScreenRouter />
-                    </NavigationProvider>
-                  </NotificationProvider>
-                </CartProvider>
-              </FavoritesProvider>
-            </AuthProvider>
-          </FeedbackProvider>
-        ) : null}
-      </View>
-    </SafeAreaView>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.portalBackdrop} edges={['top', 'bottom']}>
+        <View style={styles.mobileFrame}>
+          {initialRoute ? (
+            <FeedbackProvider>
+              <AuthProvider>
+                <FavoritesProvider>
+                  <CartProvider>
+                    <NotificationProvider>
+                      <NavigationProvider initialRouteName={initialRoute}>
+                        <ScreenRouter />
+                      </NavigationProvider>
+                    </NotificationProvider>
+                  </CartProvider>
+                </FavoritesProvider>
+              </AuthProvider>
+            </FeedbackProvider>
+          ) : null}
+        </View>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 

@@ -131,7 +131,9 @@ export default function SupportScreen() {
       feedback?.showToast?.('WhatsApp contact is currently unavailable.', 'error');
       return;
     }
-    Linking.openURL(`https://wa.me/${digits}`);
+    Linking.openURL(`https://wa.me/${digits}`).catch(() => {
+      feedback?.showToast?.('Could not open WhatsApp on this device.', 'error');
+    });
   };
 
   const handleCallSupport = () => {
@@ -140,7 +142,9 @@ export default function SupportScreen() {
       feedback?.showToast?.('Support phone number is currently unavailable.', 'error');
       return;
     }
-    Linking.openURL(`tel:${tel}`);
+    Linking.openURL(`tel:${tel}`).catch(() => {
+      feedback?.showToast?.('Could not open phone dialer on this device.', 'error');
+    });
   };
 
   const handleSelectCategory = (cat) => {

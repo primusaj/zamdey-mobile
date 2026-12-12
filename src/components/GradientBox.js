@@ -1,11 +1,16 @@
 import React from 'react';
-import { View, Platform } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
-export default function GradientBox({ colors = ['#00B14F', '#009640'], style, children }) {
-  const webBg =
-    Platform.OS === 'web'
-      ? { backgroundImage: `linear-gradient(135deg, ${colors[0]}, ${colors[1] || colors[0]})` }
-      : { backgroundColor: colors[0] };
-
-  return <View style={[{ backgroundColor: colors[0] }, webBg, style]}>{children}</View>;
+export default function GradientBox({
+  colors = ['#00B14F', '#009640'],
+  start = { x: 0, y: 0 },
+  end = { x: 1, y: 1 },
+  style,
+  children,
+}) {
+  return (
+    <LinearGradient colors={colors} start={start} end={end} style={style}>
+      {children}
+    </LinearGradient>
+  );
 }

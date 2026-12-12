@@ -1,9 +1,4 @@
-import { Platform } from 'react-native';
-
-const API_BASE =
-  Platform.OS === 'web'
-    ? '/api'
-    : process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api';
+import { API_BASE_URL as API_BASE } from '../config/api';
 
 export function validateCameroonPhone(rawPhone) {
   const digits = String(rawPhone || '').replace(/\D/g, '');

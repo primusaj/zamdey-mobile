@@ -680,7 +680,7 @@ export default function RestaurantMenuScreen() {
               {restaurant.phone ? (
                 <TouchableOpacity
                   style={styles.infoItem}
-                  onPress={() => Linking.openURL(`tel:${restaurant.phone}`)}
+                  onPress={() => Linking.openURL(`tel:${restaurant.phone}`).catch(() => {})}
                 >
                   <AppIcon name="phone-outline" size={18} color={COLORS.primary} />
                   <View style={{ flex: 1 }}>

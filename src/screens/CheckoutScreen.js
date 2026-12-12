@@ -381,7 +381,7 @@ export default function CheckoutScreen() {
                 </View>
                 <TouchableOpacity
                   style={styles.callVendorBtn}
-                  onPress={() => Linking.openURL(`tel:${displayRestaurantPhone}`)}
+                  onPress={() => Linking.openURL(`tel:${displayRestaurantPhone}`).catch(() => {})}
                   activeOpacity={0.85}
                 >
                   <AppIcon name="phone" size={14} color="#FFFFFF" />

@@ -1,10 +1,5 @@
-import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const BASE_URL =
-  Platform.OS === 'web'
-    ? '/api'
-    : process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api';
+import { API_BASE_URL as BASE_URL } from '../config/api';
 
 const handleNetworkError = (error) => {
   if (error.message && error.message.includes('Network request failed')) {
