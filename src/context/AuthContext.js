@@ -84,13 +84,20 @@ export const AuthProvider = ({ children }) => {
       password,
       ...(pushToken ? { push_token: pushToken } : {}),
     });
+    const authToken = response?.token;
+    if (!authToken) {
+      throw new Error(response?.message || response?.error || 'Could not sign in. Please try again.');
+    }
     const userData = extractUser(response);
-    const authToken = response.token;
 
     setUser(userData);
     setToken(authToken);
-    await AsyncStorage.setItem('user', JSON.stringify(userData));
-    await AsyncStorage.setItem('token', authToken);
+    await AsyncStorage.multiSet([
+      ['user', JSON.stringify(userData)],
+      ['token', authToken],
+      ['hasOpenedApp', 'true'],
+      ['hasSeenOnboarding', 'true'],
+    ]);
     return response;
   };
 
@@ -108,20 +115,33 @@ export const AuthProvider = ({ children }) => {
       ...(pushToken ? { push_token: pushToken } : {}),
     });
 
-    if (response.token || response.user) {
-      const extracted = extractUser(response);
-      const newUser = {
-        ...extracted,
-        full_name: extracted.full_name || name,
-        name: extracted.name || name,
-        phone: extracted.phone || phone || '',
-      };
-      const authToken = response.token;
-      setUser(newUser);
-      setToken(authToken);
-      await AsyncStorage.setItem('user', JSON.stringify(newUser));
-      await AsyncStorage.setItem('token', authToken);
+    const extracted = extractUser(response);
+    const hasAccount = Boolean(response?.token || extracted?.id);
+    if (!hasAccount) {
+      throw new Error(response?.message || response?.error || 'Registration failed. Please try again.');
     }
+
+    const newUser = {
+      ...extracted,
+      full_name: extracted.full_name || name,
+      name: extracted.name || name,
+      email: extracted.email || email,
+      phone: extracted.phone || phone || '',
+      role: extracted.role || 'CUSTOMER',
+    };
+    const authToken = response?.token || null;
+
+    setUser(newUser);
+    if (authToken) setToken(authToken);
+
+    const pairs = [
+      ['user', JSON.stringify(newUser)],
+      ['hasOpenedApp', 'true'],
+      ['hasSeenOnboarding', 'true'],
+    ];
+    if (authToken) pairs.push(['token', authToken]);
+    await AsyncStorage.multiSet(pairs);
+
     return response;
   };
 

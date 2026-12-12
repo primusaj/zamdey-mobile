@@ -86,6 +86,7 @@ export function useNavigation() {
     navigate: ctx.navigate,
     replace: ctx.replace,
     goBack: ctx.goBack,
+    canGoBack: () => ctx.stack.length > 1,
     dispatch: ctx.dispatch,
     setOptions: ctx.setOptions,
   };

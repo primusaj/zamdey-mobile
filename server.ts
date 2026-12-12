@@ -11,7 +11,12 @@ app.use(express.json());
 const DATA_DIR = path.join(__dirname, '.data');
 const LEGACY_TMP_STORE = path.join('/tmp', 'zamdey-persistent-store.json');
 const STORE_FILE = process.env.ZAMDEY_STORE_FILE || path.join(DATA_DIR, 'zamdey-store.json');
-const RAW_UPSTREAM_BACKEND = (process.env.ZAMDEY_BACKEND_URL || '').replace(/\/+$/, '');
+const envApiUrl =
+  process.env.EXPO_PUBLIC_API_URL &&
+  !/localhost:3000|127\.0\.0\.1:3000/i.test(process.env.EXPO_PUBLIC_API_URL)
+    ? process.env.EXPO_PUBLIC_API_URL
+    : '';
+const RAW_UPSTREAM_BACKEND = (process.env.ZAMDEY_BACKEND_URL || envApiUrl || '').replace(/\/+$/, '');
 const UPSTREAM_BACKEND = RAW_UPSTREAM_BACKEND
   ? RAW_UPSTREAM_BACKEND.endsWith('/api')
     ? RAW_UPSTREAM_BACKEND
@@ -383,6 +388,8 @@ interface UserRecord {
   name: string;
   email: string;
   phone: string;
+  role?: string;
+  status?: string;
   password_hash: string;
   password_salt: string;
   created_at: string;
@@ -587,7 +594,8 @@ async function fetchUpstream(endpoint: string, init?: RequestInit) {
       json = null;
     }
     return { status: res.status, ok: res.ok, json };
-  } catch {
+  } catch (err) {
+    console.error(`Upstream fetch failed (${endpoint}):`, err instanceof Error ? err.message : String(err));
     return null;
   }
 }
@@ -636,6 +644,7 @@ function getAuthUser(req: express.Request): UserRecord | null {
 }
 
 function requireAdmin(req: express.Request): boolean {
+  if (UPSTREAM_BACKEND && req.headers.authorization) return true;
   const configured = process.env.ZAMDEY_ADMIN_TOKEN;
   if (!configured) return true;
   const auth = (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
@@ -781,6 +790,7 @@ app.get('/api/admin/customers', async (req, res) => {
       headers: { Authorization: req.headers.authorization || '' },
     });
     if (upstream) return res.status(upstream.status).json(upstream.json);
+    return res.status(502).json({ error: 'Unable to fetch customers from backend.' });
   }
 
   const allOrders = Array.from(ordersById.values());
@@ -821,6 +831,7 @@ app.get('/api/admin/orders', async (req, res) => {
       headers: { Authorization: req.headers.authorization || '' },
     });
     if (upstream) return res.status(upstream.status).json(upstream.json);
+    return res.status(502).json({ error: 'Unable to fetch orders from backend.' });
   }
 
   const orders = Array.from(ordersById.values())
@@ -1042,31 +1053,6 @@ app.post('/api/auth/register', async (req, res) => {
   const cleanPhone = String(phone || '').trim();
   const cleanPassword = String(password || '');
 
-  if (UPSTREAM_BACKEND) {
-    const upstreamPayload = {
-      ...(req.body || {}),
-      full_name: displayName,
-      email: cleanEmail,
-      phone: cleanPhone || undefined,
-      password: cleanPassword,
-      role: 'CUSTOMER',
-      ...(push_token ? { push_token } : {}),
-    };
-    const upstream = await fetchUpstream('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(upstreamPayload),
-    });
-    if (upstream) {
-      return res
-        .status(upstream.status)
-        .json(
-          upstream.ok
-            ? normalizeAuthPayload(upstream.json, { phone: cleanPhone, full_name: displayName })
-            : upstream.json,
-        );
-    }
-  }
-
   if (!displayName || displayName.length < 2) {
     return res.status(400).json({ error: 'Please enter your full name.' });
   }
@@ -1086,6 +1072,36 @@ app.post('/api/auth/register', async (req, res) => {
     parsedPhone = check;
   }
 
+  if (UPSTREAM_BACKEND) {
+    const upstreamPayload = {
+      ...(req.body || {}),
+      full_name: displayName,
+      name: displayName,
+      email: cleanEmail,
+      phone: cleanPhone || undefined,
+      password: cleanPassword,
+      role: 'CUSTOMER',
+      ...(push_token ? { push_token } : {}),
+    };
+    const upstream = await fetchUpstream('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(upstreamPayload),
+    });
+    if (!upstream) {
+      return res.status(502).json({
+        success: false,
+        error: 'Unable to reach Zamdey backend server to create your account. Please try again.',
+      });
+    }
+    return res
+      .status(upstream.status)
+      .json(
+        upstream.ok
+          ? normalizeAuthPayload(upstream.json, { phone: cleanPhone, full_name: displayName })
+          : upstream.json,
+      );
+  }
+
   for (const existing of usersById.values()) {
     if (existing.email === cleanEmail) {
       return res.status(409).json({ error: 'An account with this email already exists.' });
@@ -1102,6 +1118,8 @@ app.post('/api/auth/register', async (req, res) => {
     name: displayName,
     email: cleanEmail,
     phone: cleanPhone,
+    role: 'CUSTOMER',
+    status: 'ACTIVE',
     password_hash: hash,
     password_salt: salt,
     created_at: new Date().toISOString(),
@@ -1127,22 +1145,30 @@ app.post('/api/auth/register', async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
-  if (UPSTREAM_BACKEND) {
-    const upstream = await fetchUpstream('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(req.body || {}),
-    });
-    if (upstream) {
-      return res.status(upstream.status).json(upstream.ok ? normalizeAuthPayload(upstream.json) : upstream.json);
-    }
-  }
-
   const { email, password } = req.body || {};
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPassword = String(password || '');
 
   if (!cleanEmail || !cleanPassword) {
     return res.status(400).json({ error: 'Email and password are required.' });
+  }
+
+  if (UPSTREAM_BACKEND) {
+    const upstream = await fetchUpstream('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(req.body || {}),
+        email: cleanEmail,
+        password: cleanPassword,
+      }),
+    });
+    if (!upstream) {
+      return res.status(502).json({
+        success: false,
+        error: 'Unable to reach Zamdey backend server to sign in. Please try again.',
+      });
+    }
+    return res.status(upstream.status).json(upstream.ok ? normalizeAuthPayload(upstream.json) : upstream.json);
   }
 
   let matchedUser: UserRecord | undefined;
@@ -1169,9 +1195,10 @@ app.get('/api/auth/profile', async (req, res) => {
     const upstream = await fetchUpstream('/auth/profile', {
       headers: { Authorization: req.headers.authorization || '' },
     });
-    if (upstream) {
-      return res.status(upstream.status).json(upstream.ok ? normalizeAuthPayload(upstream.json) : upstream.json);
+    if (!upstream) {
+      return res.status(502).json({ success: false, error: 'Unable to reach Zamdey backend server.' });
     }
+    return res.status(upstream.status).json(upstream.ok ? normalizeAuthPayload(upstream.json) : upstream.json);
   }
 
   const user = getAuthUser(req);
@@ -1201,21 +1228,22 @@ app.patch('/api/auth/profile', async (req, res) => {
       headers: { Authorization: req.headers.authorization || '' },
       body: JSON.stringify(upstreamBody),
     });
-    if (upstream) {
-      if (!upstream.ok) {
-        return res.status(upstream.status).json(upstream.json);
-      }
-      const normalized = normalizeAuthPayload(upstream.json);
-      if (normalized?.user) {
-        if (body.addresses !== undefined && (!Array.isArray(normalized.user.addresses) || normalized.user.addresses.length === 0)) {
-          normalized.user.addresses = parseAddressesField(body.addresses);
-        }
-        if (body.payment_methods !== undefined && normalized.user.payment_methods === undefined) {
-          normalized.user.payment_methods = body.payment_methods;
-        }
-      }
-      return res.status(upstream.status).json(normalized);
+    if (!upstream) {
+      return res.status(502).json({ success: false, error: 'Unable to reach Zamdey backend server.' });
     }
+    if (!upstream.ok) {
+      return res.status(upstream.status).json(upstream.json);
+    }
+    const normalized = normalizeAuthPayload(upstream.json);
+    if (normalized?.user) {
+      if (body.addresses !== undefined && (!Array.isArray(normalized.user.addresses) || normalized.user.addresses.length === 0)) {
+        normalized.user.addresses = parseAddressesField(body.addresses);
+      }
+      if (body.payment_methods !== undefined && normalized.user.payment_methods === undefined) {
+        normalized.user.payment_methods = body.payment_methods;
+      }
+    }
+    return res.status(upstream.status).json(normalized);
   }
 
   const user = getAuthUser(req);

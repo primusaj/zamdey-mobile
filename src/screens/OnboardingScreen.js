@@ -32,8 +32,17 @@ export default function OnboardingScreen() {
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const finishOnboarding = async (nextScreen = 'LocationPermission') => {
-    await AsyncStorage.setItem('hasSeenOnboarding', 'true');
+    const pairs = [['hasSeenOnboarding', 'true']];
+    if (nextScreen === 'MainTabs') {
+      pairs.push(['hasOpenedApp', 'true']);
+    }
+    await AsyncStorage.multiSet(pairs);
     navigation.replace(nextScreen);
+  };
+
+  const handleExistingAccount = async () => {
+    await AsyncStorage.setItem('hasSeenOnboarding', 'true');
+    navigation.navigate('Auth');
   };
 
   const goNext = () => {
@@ -80,6 +89,16 @@ export default function OnboardingScreen() {
         <TouchableOpacity style={styles.btn} onPress={goNext} activeOpacity={0.85}>
           <Text style={styles.btnText}>
             {currentIndex === SLIDES.length - 1 ? 'Get Started' : 'Next'}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.signInLinkRow}
+          onPress={handleExistingAccount}
+          activeOpacity={0.75}
+        >
+          <Text style={styles.signInPromptText}>
+            Already have an account? <Text style={styles.signInPromptAction}>Sign In</Text>
           </Text>
         </TouchableOpacity>
       </View>
@@ -135,4 +154,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   btnText: { color: COLORS.white, fontSize: 17, fontWeight: '800' },
+  signInLinkRow: { marginTop: 14, alignItems: 'center', paddingVertical: 4 },
+  signInPromptText: { fontSize: 13.5, color: COLORS.gray, fontWeight: '600' },
+  signInPromptAction: { color: COLORS.dark, fontWeight: '800' },
 });

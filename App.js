@@ -1,5 +1,6 @@
-import React, { useContext } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, SafeAreaView } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationProvider, useNavState } from './src/navigation/Navigator';
 import { FeedbackProvider } from './src/context/FeedbackContext';
 import { AuthProvider } from './src/context/AuthContext';
@@ -37,6 +38,13 @@ function MainTabs() {
   const { favorites = [] } = useContext(FavoritesContext) || {};
   const cartCount = getTotalCount();
   const favCount = favorites.length;
+
+  useEffect(() => {
+    AsyncStorage.multiSet([
+      ['hasOpenedApp', 'true'],
+      ['hasSeenOnboarding', 'true'],
+    ]).catch(() => {});
+  }, []);
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -171,23 +179,83 @@ function ScreenRouter() {
   return <View style={styles.screenShell}>{renderScreen()}</View>;
 }
 
+function resolveInitialRouteFromEntries(entries) {
+  const map = Object.fromEntries(entries || []);
+  const hasUser = Boolean(map.user && map.token);
+  const hasOpened = map.hasOpenedApp === 'true';
+  const hasLocation = Boolean(map.userLocation);
+  const hasOnboarded = map.hasSeenOnboarding === 'true';
+
+  if (hasUser || hasOpened || hasLocation) {
+    return 'MainTabs';
+  }
+  if (hasOnboarded) {
+    return 'LocationPermission';
+  }
+  return 'Splash';
+}
+
+function resolveInitialRouteSync() {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.localStorage) {
+    return null;
+  }
+  try {
+    return resolveInitialRouteFromEntries([
+      ['user', window.localStorage.getItem('user')],
+      ['token', window.localStorage.getItem('token')],
+      ['hasOpenedApp', window.localStorage.getItem('hasOpenedApp')],
+      ['hasSeenOnboarding', window.localStorage.getItem('hasSeenOnboarding')],
+      ['userLocation', window.localStorage.getItem('userLocation')],
+    ]);
+  } catch {
+    return 'Splash';
+  }
+}
+
 export default function App() {
+  const [initialRoute, setInitialRoute] = useState(() => resolveInitialRouteSync());
+
+  useEffect(() => {
+    if (initialRoute) return;
+    let mounted = true;
+    AsyncStorage.multiGet([
+      'user',
+      'token',
+      'hasOpenedApp',
+      'hasSeenOnboarding',
+      'userLocation',
+    ])
+      .then((entries) => {
+        if (mounted) {
+          setInitialRoute(resolveInitialRouteFromEntries(entries));
+        }
+      })
+      .catch(() => {
+        if (mounted) setInitialRoute('Splash');
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [initialRoute]);
+
   return (
     <SafeAreaView style={styles.portalBackdrop}>
       <View style={styles.mobileFrame}>
-        <FeedbackProvider>
-          <AuthProvider>
-            <FavoritesProvider>
-              <CartProvider>
-                <NotificationProvider>
-                  <NavigationProvider initialRouteName="Splash">
-                    <ScreenRouter />
-                  </NavigationProvider>
-                </NotificationProvider>
-              </CartProvider>
-            </FavoritesProvider>
-          </AuthProvider>
-        </FeedbackProvider>
+        {initialRoute ? (
+          <FeedbackProvider>
+            <AuthProvider>
+              <FavoritesProvider>
+                <CartProvider>
+                  <NotificationProvider>
+                    <NavigationProvider initialRouteName={initialRoute}>
+                      <ScreenRouter />
+                    </NavigationProvider>
+                  </NotificationProvider>
+                </CartProvider>
+              </FavoritesProvider>
+            </AuthProvider>
+          </FeedbackProvider>
+        ) : null}
       </View>
     </SafeAreaView>
   );

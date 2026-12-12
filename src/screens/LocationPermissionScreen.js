@@ -93,20 +93,36 @@ export default function LocationPermissionScreen() {
   const handleSelectZone = async (zone) => {
     setShowModal(false);
     setLoading(true);
-    await AsyncStorage.setItem(
-      'userLocation',
-      JSON.stringify({ address: zone.name, zone_id: String(zone.id), delivery_fee: zone.delivery_fee }),
-    );
+    await AsyncStorage.multiSet([
+      [
+        'userLocation',
+        JSON.stringify({ address: zone.name, zone_id: String(zone.id), delivery_fee: zone.delivery_fee }),
+      ],
+      ['hasOpenedApp', 'true'],
+      ['hasSeenOnboarding', 'true'],
+    ]);
     setTimeout(() => {
       setLoading(false);
       navigation.replace('MainTabs');
     }, 300);
   };
 
+  const handleBackToPortal = async () => {
+    await AsyncStorage.multiSet([
+      ['hasOpenedApp', 'true'],
+      ['hasSeenOnboarding', 'true'],
+    ]);
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.replace('MainTabs');
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topRow}>
-        <TouchableOpacity onPress={() => navigation.replace('MainTabs')} style={styles.backBtn}>
+        <TouchableOpacity onPress={handleBackToPortal} style={styles.backBtn}>
           <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
         </TouchableOpacity>
       </View>

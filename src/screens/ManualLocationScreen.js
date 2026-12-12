@@ -43,7 +43,11 @@ export default function ManualLocationScreen() {
       zone_id: String(zone.id),
       delivery_fee: zone.delivery_fee,
     };
-    await AsyncStorage.setItem('userLocation', JSON.stringify(locObj));
+    await AsyncStorage.multiSet([
+      ['userLocation', JSON.stringify(locObj)],
+      ['hasOpenedApp', 'true'],
+      ['hasSeenOnboarding', 'true'],
+    ]);
     navigation.replace('MainTabs');
   };
 

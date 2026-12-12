@@ -130,7 +130,10 @@ export default function AuthScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.topNav}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <TouchableOpacity
+            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('MainTabs'))}
+            style={styles.backBtn}
+          >
             <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
           </TouchableOpacity>
           <View style={styles.brandRow}>

@@ -25,12 +25,13 @@ export default function SplashScreen() {
     ]).start();
 
     const init = async () => {
-      const [hasSeenOnboarding, savedLocRaw, userString, backendZones] = await Promise.all([
+      const [hasOpenedApp, hasSeenOnboarding, savedLocRaw, userString, backendZones] = await Promise.all([
+        AsyncStorage.getItem('hasOpenedApp'),
         AsyncStorage.getItem('hasSeenOnboarding'),
         AsyncStorage.getItem('userLocation'),
         AsyncStorage.getItem('user'),
         getZones(),
-        new Promise((resolve) => setTimeout(resolve, 600)),
+        new Promise((resolve) => setTimeout(resolve, 650)),
       ]);
 
       let hasValidZone = false;
@@ -58,7 +59,7 @@ export default function SplashScreen() {
         }
       }
 
-      if (!hasValidZone && Array.isArray(backendZones) && backendZones.length > 0 && (userString || hasSeenOnboarding)) {
+      if (!hasValidZone && Array.isArray(backendZones) && backendZones.length > 0 && (userString || hasOpenedApp === 'true' || hasSeenOnboarding)) {
         const defaultZone = backendZones[0];
         await AsyncStorage.setItem(
           'userLocation',
@@ -71,7 +72,9 @@ export default function SplashScreen() {
         hasValidZone = true;
       }
 
-      if (userString || hasSeenOnboarding) {
+      if (userString || hasOpenedApp === 'true') {
+        navigation.replace('MainTabs');
+      } else if (hasSeenOnboarding) {
         navigation.replace(hasValidZone ? 'MainTabs' : 'LocationPermission');
       } else {
         navigation.replace('Onboarding');
