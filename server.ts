@@ -17,6 +17,38 @@ const UPSTREAM_BACKEND = RAW_UPSTREAM_BACKEND
     ? RAW_UPSTREAM_BACKEND
     : `${RAW_UPSTREAM_BACKEND}/api`
   : '';
+const UPSTREAM_ORIGIN = RAW_UPSTREAM_BACKEND.replace(/\/api$/, '');
+
+function resolveUpstreamMediaUrl(url: any): any {
+  if (!url || typeof url !== 'string') return url;
+  const trimmed = url.trim();
+  if (!trimmed || /^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:')) return trimmed;
+  if (UPSTREAM_ORIGIN) {
+    const cleanPath = trimmed.replace(/^\/+/, '');
+    if (cleanPath.startsWith('uploads/')) {
+      return `/${cleanPath}`;
+    }
+  }
+  return trimmed;
+}
+
+if (UPSTREAM_ORIGIN) {
+  app.get('/uploads/{*splat}', async (req, res) => {
+    try {
+      const targetUrl = `${UPSTREAM_ORIGIN}${req.originalUrl}`;
+      const upstream = await fetch(targetUrl);
+      if (!upstream.ok) {
+        return res.status(upstream.status).end();
+      }
+      const contentType = upstream.headers.get('content-type');
+      if (contentType) res.setHeader('Content-Type', contentType);
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      return res.send(buf);
+    } catch {
+      return res.status(502).end();
+    }
+  });
+}
 
 // ==========================================
 // SEED CATALOG DATA (Acts as local backend + admin state when ZAMDEY_BACKEND_URL is unset)
@@ -560,7 +592,7 @@ async function fetchUpstream(endpoint: string, init?: RequestInit) {
   }
 }
 
-function parseCameroonPhone(rawPhone: string, _forcedProvider?: string) {
+function parseCameroonPhone(rawPhone: string, forcedProvider?: string) {
   const digits = String(rawPhone || '').replace(/\D/g, '');
   let national = digits;
   if (digits.startsWith('237') && digits.length === 12) {
@@ -570,16 +602,23 @@ function parseCameroonPhone(rawPhone: string, _forcedProvider?: string) {
     return {
       valid: false as const,
       error:
-        'Please enter a valid 9-digit Cameroon MTN MoMo number starting with 6 (e.g. 670 12 34 56).',
+        'Please enter a valid 9-digit Cameroon Mobile Money number starting with 6 (e.g. 670 12 34 56).',
     };
   }
   const msisdn = `237${national}`;
+  const forced = String(forcedProvider || '').trim().toUpperCase();
+  const isOrange =
+    forced === 'ORANGE' ||
+    forced === 'ORANGE_MOMO_CMR' ||
+    (!forced && /^(69|65[5-9])/.test(national));
+
   return {
     valid: true as const,
     msisdn,
     national,
-    correspondent: 'MTN_MOMO_CMR',
-    providerLabel: 'MTN Mobile Money',
+    momoProvider: isOrange ? ('ORANGE' as const) : ('MTN' as const),
+    correspondent: isOrange ? ('ORANGE_MOMO_CMR' as const) : ('MTN_MOMO_CMR' as const),
+    providerLabel: isOrange ? 'Orange Money' : 'MTN Mobile Money',
   };
 }
 
@@ -606,13 +645,30 @@ function requireAdmin(req: express.Request): boolean {
 // ==========================================
 // ADMIN DASHBOARD SYNC ROUTES
 // ==========================================
-app.get('/api/admin/zones', (req, res) => {
+app.get('/api/admin/zones', async (req, res) => {
   if (!requireAdmin(req)) return res.status(403).json({ error: 'Admin token required' });
+  if (UPSTREAM_BACKEND) {
+    const upstream = await fetchUpstream('/zones', {
+      headers: { Authorization: req.headers.authorization || '' },
+    });
+    if (upstream?.ok) {
+      const list = Array.isArray(upstream.json) ? upstream.json : upstream.json?.zones || [];
+      return res.json({ success: true, zones: list });
+    }
+  }
   return res.json({ success: true, zones: zonesList });
 });
 
-app.post('/api/admin/zones', (req, res) => {
+app.post('/api/admin/zones', async (req, res) => {
   if (!requireAdmin(req)) return res.status(403).json({ error: 'Admin token required' });
+  if (UPSTREAM_BACKEND) {
+    const upstream = await fetchUpstream('/zones', {
+      method: 'POST',
+      headers: { Authorization: req.headers.authorization || '' },
+      body: JSON.stringify(req.body || {}),
+    });
+    if (upstream) return res.status(upstream.status).json(upstream.json);
+  }
   const { name, base_price, delivery_fee, is_active = true } = req.body || {};
   const cleanName = String(name || '').trim();
   if (!cleanName) return res.status(400).json({ error: 'Zone name is required.' });
@@ -630,8 +686,16 @@ app.post('/api/admin/zones', (req, res) => {
   return res.json({ success: true, zone });
 });
 
-app.patch('/api/admin/zones/:id', (req, res) => {
+const handleAdminUpdateZone = async (req: express.Request, res: express.Response) => {
   if (!requireAdmin(req)) return res.status(403).json({ error: 'Admin token required' });
+  if (UPSTREAM_BACKEND) {
+    const upstream = await fetchUpstream(`/zones/${req.params.id}`, {
+      method: 'PUT',
+      headers: { Authorization: req.headers.authorization || '' },
+      body: JSON.stringify(req.body || {}),
+    });
+    if (upstream) return res.status(upstream.status).json(upstream.json);
+  }
   const zone = zonesList.find((z) => String(z.id) === String(req.params.id));
   if (!zone) return res.status(404).json({ error: 'Zone not found' });
   const { name, base_price, delivery_fee, is_active } = req.body || {};
@@ -645,10 +709,20 @@ app.patch('/api/admin/zones/:id', (req, res) => {
   if (is_active !== undefined) zone.is_active = Boolean(is_active);
   savePersistentStore();
   return res.json({ success: true, zone });
-});
+};
 
-app.delete('/api/admin/zones/:id', (req, res) => {
+app.patch('/api/admin/zones/:id', handleAdminUpdateZone);
+app.put('/api/admin/zones/:id', handleAdminUpdateZone);
+
+app.delete('/api/admin/zones/:id', async (req, res) => {
   if (!requireAdmin(req)) return res.status(403).json({ error: 'Admin token required' });
+  if (UPSTREAM_BACKEND) {
+    const upstream = await fetchUpstream(`/zones/${req.params.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: req.headers.authorization || '' },
+    });
+    if (upstream) return res.status(upstream.status).json(upstream.json);
+  }
   const idx = zonesList.findIndex((z) => String(z.id) === String(req.params.id));
   if (idx === -1) return res.status(404).json({ error: 'Zone not found' });
   zonesList.splice(idx, 1);
@@ -656,13 +730,33 @@ app.delete('/api/admin/zones/:id', (req, res) => {
   return res.json({ success: true });
 });
 
-app.get('/api/admin/restaurants', (req, res) => {
+app.get('/api/admin/restaurants', async (req, res) => {
   if (!requireAdmin(req)) return res.status(403).json({ error: 'Admin token required' });
+  if (UPSTREAM_BACKEND) {
+    const upstream = await fetchUpstream('/admin/restaurants', {
+      headers: { Authorization: req.headers.authorization || '' },
+    });
+    if (upstream?.ok) {
+      const list = Array.isArray(upstream.json) ? upstream.json : upstream.json?.restaurants || [];
+      return res.json({ success: true, restaurants: list });
+    }
+  }
   return res.json({ success: true, restaurants: restaurantsList });
 });
 
-app.patch('/api/admin/restaurants/:id/approval', (req, res) => {
+app.patch('/api/admin/restaurants/:id/approval', async (req, res) => {
   if (!requireAdmin(req)) return res.status(403).json({ error: 'Admin token required' });
+  if (UPSTREAM_BACKEND) {
+    const { approval_status, account_status } = req.body || {};
+    const upper = String(approval_status || account_status || '').toUpperCase();
+    const endpoint = upper === 'SUSPENDED' ? '/admin/approvals/suspend' : '/admin/approvals/approve';
+    const upstream = await fetchUpstream(endpoint, {
+      method: 'POST',
+      headers: { Authorization: req.headers.authorization || '' },
+      body: JSON.stringify({ restaurantId: req.params.id, id: req.params.id, ...(req.body || {}) }),
+    });
+    if (upstream) return res.status(upstream.status).json(upstream.json);
+  }
   const rest = restaurantsList.find((r) => String(r.id) === String(req.params.id));
   if (!rest) return res.status(404).json({ error: 'Restaurant not found' });
   const { approval_status, account_status, is_active } = req.body || {};
@@ -777,11 +871,46 @@ app.get('/api/restaurant', async (_req, res) => {
         : Array.isArray(upstream.json?.restaurants)
           ? upstream.json.restaurants
           : [];
-      return res.json(rawList.filter(isApprovedRestaurant));
+      return res.json(
+        rawList.filter(isApprovedRestaurant).map((r: any) => ({
+          ...r,
+          image: resolveUpstreamMediaUrl(r.image || r.cover_image),
+          cover_image: resolveUpstreamMediaUrl(r.cover_image || r.image),
+          logo: resolveUpstreamMediaUrl(r.logo || r.logo_url),
+          logo_url: resolveUpstreamMediaUrl(r.logo_url || r.logo),
+        })),
+      );
     }
     return res.status(502).json({ error: 'Unable to fetch approved restaurants from backend.' });
   }
   return res.json(restaurantsList.filter(isApprovedRestaurant));
+});
+
+app.get('/api/restaurant/:id/menu', async (req, res) => {
+  if (UPSTREAM_BACKEND) {
+    const upstream = await fetchUpstream(`/restaurant/${encodeURIComponent(req.params.id)}/menu`);
+    if (upstream?.ok) {
+      const rawMenu = Array.isArray(upstream.json) ? upstream.json : upstream.json?.items || [];
+      return res.json(
+        rawMenu
+          .filter((m: any) => String(m.restaurant_id || m.restaurantId) === String(req.params.id))
+          .map((m: any) => ({
+            ...m,
+            image_url: resolveUpstreamMediaUrl(m.image_url || m.image),
+          })),
+      );
+    }
+    return res.status(upstream?.status || 502).json({ error: 'Unable to fetch restaurant menu.' });
+  }
+  const approvedIds = new Set(restaurantsList.filter(isApprovedRestaurant).map((r) => String(r.id)));
+  if (!approvedIds.has(String(req.params.id))) {
+    return res.json([]);
+  }
+  return res.json(
+    MENU_ITEMS.filter(
+      (m) => String(m.restaurant_id) === String(req.params.id) && isValidMenuItem(m, approvedIds),
+    ),
+  );
 });
 
 app.get('/api/menu', async (_req, res) => {
@@ -794,7 +923,20 @@ app.get('/api/menu', async (_req, res) => {
       const rests = Array.isArray(restRes.json) ? restRes.json : restRes.json?.restaurants || [];
       const approvedIds = new Set(rests.filter(isApprovedRestaurant).map((r: any) => String(r.id)));
       const rawMenu = Array.isArray(menuRes.json) ? menuRes.json : menuRes.json?.items || [];
-      return res.json(rawMenu.filter((m: any) => isValidMenuItem(m, approvedIds)));
+      return res.json(
+        rawMenu
+          .filter((m: any) => isValidMenuItem(m, approvedIds))
+          .map((m: any) => ({
+            ...m,
+            image_url: resolveUpstreamMediaUrl(m.image_url || m.image),
+            restaurant: m.restaurant
+              ? {
+                  ...m.restaurant,
+                  logo_url: resolveUpstreamMediaUrl(m.restaurant.logo_url || m.restaurant.logo),
+                }
+              : m.restaurant,
+          })),
+      );
     }
     return res.status(502).json({ error: 'Unable to fetch menu from backend.' });
   }
@@ -816,9 +958,12 @@ app.get('/api/content/home', async (_req, res) => {
           : restRes.json?.restaurants || []
         : [];
       const approvedIds = new Set(rests.filter(isApprovedRestaurant).map((r: any) => String(r.id)));
-      const promos = (contentRes.json?.promotions || []).filter(
-        (p: any) => !p.restaurant_id || approvedIds.has(String(p.restaurant_id)),
-      );
+      const promos = (contentRes.json?.promotions || [])
+        .filter((p: any) => !p.restaurant_id || approvedIds.has(String(p.restaurant_id)))
+        .map((p: any) => ({
+          ...p,
+          image_url: resolveUpstreamMediaUrl(p.image_url || p.image),
+        }));
       return res.json({
         success: true,
         categories: contentRes.json?.categories || [],
@@ -1036,13 +1181,40 @@ app.get('/api/auth/profile', async (req, res) => {
 
 app.patch('/api/auth/profile', async (req, res) => {
   if (UPSTREAM_BACKEND) {
+    const body = req.body || {};
+    const upstreamBody: Record<string, any> = {
+      ...body,
+      ...(body.name !== undefined || body.full_name !== undefined
+        ? { name: body.name ?? body.full_name }
+        : {}),
+      ...(body.addresses !== undefined
+        ? {
+            addresses:
+              typeof body.addresses === 'string'
+                ? body.addresses
+                : JSON.stringify(body.addresses),
+          }
+        : {}),
+    };
     const upstream = await fetchUpstream('/auth/profile', {
       method: 'PATCH',
       headers: { Authorization: req.headers.authorization || '' },
-      body: JSON.stringify(req.body || {}),
+      body: JSON.stringify(upstreamBody),
     });
     if (upstream) {
-      return res.status(upstream.status).json(upstream.ok ? normalizeAuthPayload(upstream.json) : upstream.json);
+      if (!upstream.ok) {
+        return res.status(upstream.status).json(upstream.json);
+      }
+      const normalized = normalizeAuthPayload(upstream.json);
+      if (normalized?.user) {
+        if (body.addresses !== undefined && (!Array.isArray(normalized.user.addresses) || normalized.user.addresses.length === 0)) {
+          normalized.user.addresses = parseAddressesField(body.addresses);
+        }
+        if (body.payment_methods !== undefined && normalized.user.payment_methods === undefined) {
+          normalized.user.payment_methods = body.payment_methods;
+        }
+      }
+      return res.status(upstream.status).json(normalized);
     }
   }
 
@@ -1155,7 +1327,29 @@ app.delete('/api/customer/account', handleDeleteAccount);
 // ==========================================
 // ORDER PREVIEW & ORDERS
 // ==========================================
+function calculateDeliveryFeeLocal(restaurantId: any, userZoneId: any): number {
+  const activeZones = zonesList.filter(isValidZone).map(normalizeZone);
+  const restaurant = restaurantsList.find((r) => String(r.id) === String(restaurantId));
+  const restZone = restaurant
+    ? activeZones.find((z) => String(z.id) === String(restaurant.zone_id))
+    : null;
+  const userZone = activeZones.find((z) => String(z.id) === String(userZoneId));
+
+  if (!restZone || !userZone) {
+    return userZone ? userZone.base_price : restZone ? restZone.base_price : 1000;
+  }
+  if (restZone.id === userZone.id) {
+    return userZone.base_price;
+  }
+  return restZone.base_price + userZone.base_price;
+}
+
 app.post('/api/orders/preview', async (req, res) => {
+  const { restaurant_id, user_zone_id, delivery_mode, items = [] } = req.body || {};
+  if (delivery_mode === 'pickup') {
+    return res.json({ success: true, delivery_fee: 0, discount: 0 });
+  }
+
   if (UPSTREAM_BACKEND) {
     const upstream = await fetchUpstream('/orders/preview', {
       method: 'POST',
@@ -1165,19 +1359,18 @@ app.post('/api/orders/preview', async (req, res) => {
     if (upstream) return res.status(upstream.status).json(upstream.json);
   }
 
-  const { user_zone_id, delivery_mode, items = [] } = req.body || {};
-  if (delivery_mode === 'pickup') {
-    return res.json({ delivery_fee: 0, discount: 0 });
-  }
   const subtotal = (Array.isArray(items) ? items : []).reduce(
-    (s, i) => s + Number(i.price || 0) * Number(i.quantity || 1),
+    (s, i) => s + Number(i.price || i.price_at_time || 0) * Number(i.quantity || 1),
     0,
   );
-  const activeZones = zonesList.filter(isValidZone).map(normalizeZone);
-  const zone = activeZones.find((z) => String(z.id) === String(user_zone_id));
-  const baseFee = zone ? zone.delivery_fee : activeZones[0] ? activeZones[0].delivery_fee : 1000;
-  const deliveryFee = subtotal >= 15000 ? 0 : baseFee;
-  return res.json({ delivery_fee: deliveryFee, subtotal });
+  const deliveryFee = calculateDeliveryFeeLocal(restaurant_id, user_zone_id);
+  return res.json({
+    success: true,
+    delivery_fee: deliveryFee,
+    food_total: subtotal,
+    subtotal,
+    total_amount: subtotal + deliveryFee,
+  });
 });
 
 function normalizeTrackedOrder(raw: any) {
@@ -1314,16 +1507,8 @@ app.post('/api/orders', async (req, res) => {
   });
 
   const subtotal = enrichedItems.reduce((s, i) => s + i.price * i.quantity, 0);
-  const activeZones = zonesList.filter(isValidZone).map(normalizeZone);
-  const zone = activeZones.find((z) => String(z.id) === String(user_zone_id));
   const deliveryFee =
-    delivery_mode === 'pickup'
-      ? 0
-      : subtotal >= 15000
-        ? 0
-        : zone
-          ? zone.delivery_fee
-          : 1000;
+    delivery_mode === 'pickup' ? 0 : calculateDeliveryFeeLocal(restaurant_id, user_zone_id);
   const totalAmount = subtotal + deliveryFee;
 
   const orderId = `ORD-${Date.now().toString(36).toUpperCase()}`;
@@ -1459,8 +1644,8 @@ app.get('/api/orders/history', async (req, res) => {
 const STEP_LABELS: Record<number, { status: string; label: string }> = {
   1: { status: 'PENDING', label: 'Order Received' },
   2: { status: 'PREPARING', label: 'Kitchen Preparing' },
-  3: { status: 'FINDING_RIDER', label: 'Locating Rider' },
-  4: { status: 'ACCEPTED', label: 'Rider Assigned' },
+  3: { status: 'READY_FOR_PICKUP', label: 'Locating Rider' },
+  4: { status: 'RIDER_ASSIGNED', label: 'Rider Assigned' },
   5: { status: 'ON_THE_WAY', label: 'Out for Delivery' },
   6: { status: 'DELIVERED', label: 'Order Delivered' },
 };
@@ -1521,12 +1706,36 @@ app.get('/api/orders/lookup/:ref', async (req, res) => {
   }
 
   if (UPSTREAM_BACKEND) {
-    const upstream = await fetchUpstream(`/orders/${encodeURIComponent(cleanRef)}/track`);
+    const authHeaders = req.headers.authorization ? { Authorization: req.headers.authorization } : {};
+    const upstream = await fetchUpstream(`/orders/${encodeURIComponent(cleanRef)}/track`, {
+      headers: authHeaders,
+    });
     if (upstream?.ok && upstream.json?.order) {
       return res.status(upstream.status).json({
         ...upstream.json,
         order: normalizeTrackedOrder(upstream.json.order),
       });
+    }
+    if (req.headers.authorization) {
+      const historyRes = await fetchUpstream('/orders/history', { headers: authHeaders });
+      const historyList = Array.isArray(historyRes?.json?.history) ? historyRes.json.history : [];
+      const match = historyList.find(
+        (h: any) =>
+          String(h.id || '').toUpperCase() === cleanRef.toUpperCase() ||
+          String(h.ticket || '') === cleanRef ||
+          String(h.ticket_number || '') === cleanRef,
+      );
+      if (match?.id) {
+        const trackedMatch = await fetchUpstream(`/orders/${encodeURIComponent(match.id)}/track`, {
+          headers: authHeaders,
+        });
+        if (trackedMatch?.ok && trackedMatch.json?.order) {
+          return res.status(trackedMatch.status).json({
+            ...trackedMatch.json,
+            order: normalizeTrackedOrder(trackedMatch.json.order),
+          });
+        }
+      }
     }
     return res.status(upstream?.status || 404).json({
       success: false,
@@ -1596,7 +1805,7 @@ app.post('/api/payments/initiate', async (req, res) => {
       body: JSON.stringify({
         order_id: rawOrderId,
         phone_number: parsedPhone.national,
-        momo_provider: 'MTN',
+        momo_provider: parsedPhone.momoProvider,
         amount,
       }),
     });
@@ -1752,14 +1961,39 @@ app.get('/api/payments/status/:depositId', async (req, res) => {
 
     if (queryOrderId) {
       const tracked = await fetchUpstream(`/orders/${queryOrderId}/track`);
-      if (tracked?.ok && tracked.json?.order?.status === 'CANCELLED') {
-        return res.json({
-          success: true,
-          depositId,
-          status: 'FAILED',
-          failureReason: 'Mobile Money transaction failed or was cancelled.',
-          providerLabel: deposit?.providerLabel || 'MTN Mobile Money',
-        });
+      const trackedOrder = tracked?.ok ? tracked.json?.order : null;
+      if (trackedOrder) {
+        if (trackedOrder.status === 'CANCELLED' || trackedOrder.payment_status === 'FAILED') {
+          return res.json({
+            success: true,
+            depositId,
+            status: 'FAILED',
+            failureReason: 'Mobile Money transaction failed or was cancelled.',
+            providerLabel: deposit?.providerLabel || 'MTN Mobile Money',
+          });
+        }
+        if (
+          trackedOrder.payment_status === 'IN_ESCROW' ||
+          trackedOrder.payment_status === 'SETTLED' ||
+          [
+            'CONFIRMED',
+            'PREPARING',
+            'READY_FOR_PICKUP',
+            'RIDER_ASSIGNED',
+            'ACCEPTED',
+            'PICKED_UP',
+            'ON_THE_WAY',
+            'DELIVERED',
+          ].includes(trackedOrder.status)
+        ) {
+          return res.json({
+            success: true,
+            depositId,
+            status: 'COMPLETED',
+            providerLabel: deposit?.providerLabel || 'MTN Mobile Money',
+            amount: deposit?.amount ?? trackedOrder.total,
+          });
+        }
       }
     }
 
@@ -2001,7 +2235,11 @@ app.get('/api/support/tickets', async (req, res) => {
 // NOTIFICATIONS ROUTES
 // ==========================================
 app.get('/api/notifications', async (req, res) => {
+  const hasAuth = Boolean((req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim());
   if (UPSTREAM_BACKEND) {
+    if (!hasAuth) {
+      return res.json({ success: true, notifications: [], unreadCount: 0 });
+    }
     const upstream = await fetchUpstream('/notifications', {
       headers: { Authorization: req.headers.authorization || '' },
     });
@@ -2030,7 +2268,9 @@ app.get('/api/notifications', async (req, res) => {
 });
 
 app.patch('/api/notifications/:id/read', async (req, res) => {
+  const hasAuth = Boolean((req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim());
   if (UPSTREAM_BACKEND) {
+    if (!hasAuth) return res.json({ success: true });
     const upstream = await fetchUpstream(`/notifications/${req.params.id}/read`, {
       method: 'PATCH',
       headers: { Authorization: req.headers.authorization || '' },
@@ -2107,7 +2347,9 @@ app.post('/api/notifications/test', (req, res) => {
 });
 
 app.patch('/api/notifications/read-all', async (req, res) => {
+  const hasAuth = Boolean((req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim());
   if (UPSTREAM_BACKEND) {
+    if (!hasAuth) return res.json({ success: true });
     const upstream = await fetchUpstream('/notifications/read-all', {
       method: 'PATCH',
       headers: { Authorization: req.headers.authorization || '' },

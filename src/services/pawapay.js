@@ -20,7 +20,12 @@ export function validateCameroonPhone(rawPhone) {
   return { valid: true, national, msisdn: `237${national}` };
 }
 
-export function detectProvider() {
+export function detectProvider(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  const msisdn = digits.startsWith('237') && digits.length === 12 ? digits : `237${digits}`;
+  if (/^237(69|65[5-9])/.test(msisdn)) {
+    return 'ORANGE_MOMO_CMR';
+  }
   return 'MTN_MOMO_CMR';
 }
 
@@ -44,7 +49,7 @@ export async function initiatePayment({ phone, amount, orderId, provider }) {
       phone: validation.msisdn,
       amount,
       orderId,
-      provider: provider || 'MTN_MOMO_CMR',
+      provider: provider || detectProvider(validation.msisdn),
     }),
   });
 

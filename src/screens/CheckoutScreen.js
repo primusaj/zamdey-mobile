@@ -21,7 +21,7 @@ import { JAKARTA_FONT } from '../constants/typography';
 import ScaleButton from '../components/ScaleButton';
 import GradientBox from '../components/GradientBox';
 import AppIcon from '../components/AppIcon';
-import { createOrder, getOrderPreview, getRestaurants } from '../api/client';
+import { createOrder, getOrderPreview, getRestaurants, trackOrderStatus } from '../api/client';
 import {
   initiatePayment,
   pollPaymentStatus,
@@ -198,9 +198,12 @@ export default function CheckoutScreen() {
       });
 
       if (pollResult.success) {
+        const tracked = await trackOrderStatus(orderRecord.orderId).catch(() => null);
+        const verificationCode = tracked?.order?.delivery_otp || orderRecord.verificationCode;
+        const ticket = tracked?.order?.ticket || orderRecord.ticket || orderRecord.order?.ticket;
         setPaymentStage(null);
         await saveActiveOrder(orderRecord.orderId, {
-          ticket: orderRecord.ticket || orderRecord.order?.ticket,
+          ticket,
           restaurantName: restaurantDetails?.name || cartItems[0]?.restaurant_name,
           totalAmount: orderRecord.totalAmount || total,
         });
@@ -208,7 +211,7 @@ export default function CheckoutScreen() {
         refreshNotifications?.();
         navigation.replace('OrderSuccess', {
           orderId: orderRecord.orderId,
-          verificationCode: orderRecord.verificationCode,
+          verificationCode,
           totalPrice: orderRecord.totalAmount || total,
           paymentMethodLabel: 'MTN Mobile Money',
           paymentStatus: 'PAID',

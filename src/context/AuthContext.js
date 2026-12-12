@@ -76,7 +76,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const login = async (email, password) => {
-    const pushToken = await AsyncStorage.getItem('zamdey_push_token').catch(() => null);
+    const pushToken =
+      (await AsyncStorage.getItem('device_push_token').catch(() => null)) ||
+      (await AsyncStorage.getItem('zamdey_push_token').catch(() => null));
     const response = await loginUser({
       email,
       password,
@@ -93,7 +95,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const register = async (name, email, phone, password) => {
-    const pushToken = await AsyncStorage.getItem('zamdey_push_token').catch(() => null);
+    const pushToken =
+      (await AsyncStorage.getItem('device_push_token').catch(() => null)) ||
+      (await AsyncStorage.getItem('zamdey_push_token').catch(() => null));
     const response = await registerUser({
       full_name: name,
       name,
