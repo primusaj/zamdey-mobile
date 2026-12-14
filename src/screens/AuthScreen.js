@@ -15,24 +15,10 @@ import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { linkAllGuestOrdersToUser } from '../api/client';
 import { validateCameroonPhone } from '../services/pawapay';
-import { JAKARTA_FONT } from '../constants/typography';
+import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import { ZamdeyBadge } from '../components/ZamdeyLogo';
-
-const COLORS = {
-  primary: '#00B14F',
-  primaryDark: '#047857',
-  primarySoft: '#ECFDF5',
-  dark: '#0A2533',
-  background: '#F5F7FA',
-  card: '#FFFFFF',
-  muted: '#64748B',
-  gray: '#94A3B8',
-  border: '#E2E8F0',
-  inputBg: '#F8FAFC',
-  danger: '#DC2626',
-};
 
 export default function AuthScreen() {
   const navigation = useNavigation();
@@ -133,14 +119,19 @@ export default function AuthScreen() {
           <TouchableOpacity
             onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('MainTabs'))}
             style={styles.backBtn}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
           >
-            <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
+            <AppIcon name="arrow-left" size={20} color={THEME.colors.ink} />
           </TouchableOpacity>
+
           <View style={styles.brandRow}>
-            <ZamdeyBadge size={34} />
+            <ZamdeyBadge size={32} />
             <Text style={styles.brandText}>Zamdey</Text>
           </View>
-          <View style={{ width: 40 }} />
+
+          <View style={styles.navSpacer} />
         </View>
 
         <View style={styles.heroBlock}>
@@ -179,7 +170,7 @@ export default function AuthScreen() {
 
           {formError ? (
             <View style={styles.errorBanner}>
-              <AppIcon name="alert-circle-outline" size={16} color={COLORS.danger} />
+              <AppIcon name="alert-circle-outline" size={16} color={THEME.colors.danger} />
               <Text style={styles.errorBannerText}>{formError}</Text>
             </View>
           ) : null}
@@ -196,12 +187,12 @@ export default function AuthScreen() {
                 <AppIcon
                   name="account-outline"
                   size={18}
-                  color={focusedField === 'name' ? COLORS.primary : COLORS.gray}
+                  color={focusedField === 'name' ? THEME.colors.primary : THEME.colors.inkSubtle}
                 />
                 <TextInput
                   style={styles.input}
                   placeholder="e.g. Amina Ndi"
-                  placeholderTextColor={COLORS.gray}
+                  placeholderTextColor={THEME.colors.inkSubtle}
                   value={name}
                   onChangeText={setName}
                   onFocus={() => setFocusedField('name')}
@@ -222,12 +213,12 @@ export default function AuthScreen() {
               <AppIcon
                 name="email-outline"
                 size={18}
-                color={focusedField === 'email' ? COLORS.primary : COLORS.gray}
+                color={focusedField === 'email' ? THEME.colors.primary : THEME.colors.inkSubtle}
               />
               <TextInput
                 style={styles.input}
                 placeholder="you@example.com"
-                placeholderTextColor={COLORS.gray}
+                placeholderTextColor={THEME.colors.inkSubtle}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={email}
@@ -251,9 +242,9 @@ export default function AuthScreen() {
                   <Text style={styles.prefixText}>+237</Text>
                 </View>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, TABULAR_NUMS]}
                   placeholder="670 12 34 56"
-                  placeholderTextColor={COLORS.gray}
+                  placeholderTextColor={THEME.colors.inkSubtle}
                   keyboardType="phone-pad"
                   value={phone}
                   onChangeText={setPhone}
@@ -278,12 +269,12 @@ export default function AuthScreen() {
               <AppIcon
                 name="lock-outline"
                 size={18}
-                color={focusedField === 'password' ? COLORS.primary : COLORS.gray}
+                color={focusedField === 'password' ? THEME.colors.primary : THEME.colors.inkSubtle}
               />
               <TextInput
                 style={styles.input}
                 placeholder={isLogin ? 'Enter your password' : 'Minimum 6 characters'}
-                placeholderTextColor={COLORS.gray}
+                placeholderTextColor={THEME.colors.inkSubtle}
                 secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={setPassword}
@@ -293,12 +284,13 @@ export default function AuthScreen() {
               <TouchableOpacity
                 onPress={() => setShowPassword((v) => !v)}
                 style={styles.eyeBtn}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
               >
                 <AppIcon
                   name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                   size={18}
-                  color={COLORS.muted}
+                  color={THEME.colors.inkMuted}
                 />
               </TouchableOpacity>
             </View>
@@ -310,13 +302,13 @@ export default function AuthScreen() {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={THEME.colors.white} />
             ) : (
               <View style={styles.submitRow}>
                 <Text style={styles.submitBtnText}>
                   {isLogin ? 'Sign In' : 'Create Account'}
                 </Text>
-                <AppIcon name="arrow-right" size={18} color="#FFFFFF" />
+                <AppIcon name="arrow-right" size={18} color={THEME.colors.white} />
               </View>
             )}
           </ScaleButton>
@@ -326,7 +318,10 @@ export default function AuthScreen() {
           <Text style={styles.footerSwitchLabel}>
             {isLogin ? "Don't have an account?" : 'Already have an account?'}
           </Text>
-          <TouchableOpacity onPress={() => switchMode(!isLogin)}>
+          <TouchableOpacity
+            onPress={() => switchMode(!isLogin)}
+            style={styles.footerSwitchBtn}
+          >
             <Text style={styles.footerSwitchAction}>
               {isLogin ? 'Create one' : 'Sign in'}
             </Text>
@@ -338,7 +333,7 @@ export default function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 20,
@@ -352,25 +347,29 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: COLORS.card,
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  navSpacer: {
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 8,
   },
   brandText: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     fontSize: 18,
     fontWeight: '800',
-    color: COLORS.dark,
+    color: THEME.colors.ink,
     letterSpacing: -0.4,
   },
   heroBlock: {
@@ -378,134 +377,141 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   heroTitle: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 27,
+    fontFamily: THEME.font,
+    fontSize: 26,
     fontWeight: '800',
-    color: COLORS.dark,
-    letterSpacing: -0.5,
+    color: THEME.colors.ink,
+    letterSpacing: -0.6,
     marginBottom: 6,
   },
   heroSub: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     fontSize: 14,
-    color: COLORS.muted,
+    color: THEME.colors.inkMuted,
     lineHeight: 20,
     fontWeight: '500',
   },
   card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 24,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.xl,
     padding: 20,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: THEME.colors.border,
+    ...CARD_SHADOW,
   },
   segmentedWrap: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 14,
+    backgroundColor: THEME.colors.canvasAlt,
+    borderRadius: THEME.radius.md,
     padding: 4,
     marginBottom: 20,
   },
   segmentBtn: {
     flex: 1,
-    paddingVertical: 11,
-    borderRadius: 11,
+    minHeight: 42,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   segmentBtnActive: {
-    backgroundColor: COLORS.card,
+    backgroundColor: THEME.colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: THEME.colors.border,
+    ...CARD_SHADOW,
   },
   segmentText: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     fontSize: 13.5,
-    fontWeight: '700',
-    color: COLORS.muted,
+    fontWeight: '600',
+    color: THEME.colors.inkMuted,
   },
   segmentTextActive: {
-    color: COLORS.dark,
-    fontWeight: '800',
+    color: THEME.colors.ink,
+    fontWeight: '700',
   },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: THEME.colors.dangerSoft,
     borderWidth: 1,
-    borderColor: '#FECACA',
-    borderRadius: 12,
+    borderColor: THEME.colors.dangerBorder,
+    borderRadius: THEME.radius.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 16,
   },
   errorBannerText: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     flex: 1,
     fontSize: 12.5,
     fontWeight: '600',
-    color: COLORS.danger,
+    color: THEME.colors.danger,
     lineHeight: 17,
   },
   fieldBlock: {
     marginBottom: 16,
   },
   fieldLabel: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     fontSize: 12.5,
     fontWeight: '700',
-    color: COLORS.dark,
+    color: THEME.colors.ink,
     marginBottom: 7,
     marginLeft: 2,
   },
   inputShell: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.inputBg,
-    borderRadius: 14,
-    paddingHorizontal: 14,
+    backgroundColor: THEME.colors.surfaceSubtle,
+    borderRadius: THEME.radius.md,
+    paddingLeft: 14,
+    paddingRight: 6,
     height: 52,
     borderWidth: 1.5,
-    borderColor: COLORS.border,
+    borderColor: THEME.colors.border,
     gap: 10,
   },
   inputShellFocused: {
-    backgroundColor: '#FFFFFF',
-    borderColor: COLORS.primary,
+    backgroundColor: THEME.colors.surface,
+    borderColor: THEME.colors.primary,
   },
   prefixTag: {
     paddingRight: 10,
     borderRightWidth: 1,
-    borderRightColor: COLORS.border,
+    borderRightColor: THEME.colors.border,
   },
   prefixText: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     fontSize: 13.5,
     fontWeight: '700',
-    color: COLORS.dark,
+    color: THEME.colors.ink,
+    ...TABULAR_NUMS,
   },
   input: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     flex: 1,
     fontSize: 14.5,
     fontWeight: '600',
-    color: COLORS.dark,
+    color: THEME.colors.ink,
   },
   eyeBtn: {
-    padding: 4,
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   fieldHint: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     fontSize: 11.5,
-    color: COLORS.muted,
+    color: THEME.colors.inkMuted,
     marginTop: 6,
     marginLeft: 2,
   },
   submitBtn: {
-    backgroundColor: COLORS.primary,
-    height: 54,
-    borderRadius: 16,
+    backgroundColor: THEME.colors.primary,
+    height: 52,
+    borderRadius: THEME.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 6,
@@ -516,28 +522,33 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   submitBtnText: {
-    fontFamily: JAKARTA_FONT,
-    color: '#FFFFFF',
+    fontFamily: THEME.font,
+    color: THEME.colors.white,
     fontSize: 15.5,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   footerSwitchRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 22,
+    gap: 4,
+    marginTop: 20,
   },
   footerSwitchLabel: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     fontSize: 13.5,
-    color: COLORS.muted,
+    color: THEME.colors.inkMuted,
     fontWeight: '500',
   },
+  footerSwitchBtn: {
+    minHeight: THEME.hitTarget,
+    paddingHorizontal: 6,
+    justifyContent: 'center',
+  },
   footerSwitchAction: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     fontSize: 13.5,
-    color: COLORS.primaryDark,
-    fontWeight: '800',
+    color: THEME.colors.primaryDark,
+    fontWeight: '700',
   },
 });

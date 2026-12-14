@@ -14,15 +14,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { getZones } from '../api/client';
 import AppIcon from '../components/AppIcon';
-
-const COLORS = {
-  primary: '#00B14F',
-  dark: '#0A2533',
-  background: '#FFFFFF',
-  gray: '#64748B',
-  lightGray: '#F1F5F9',
-  accent: '#D1FAE5',
-};
+import ScaleButton from '../components/ScaleButton';
+import { THEME, TABULAR_NUMS } from '../constants/theme';
 
 const LiveLocationIllustration = () => {
   const pulse = useRef(new Animated.Value(0)).current;
@@ -30,12 +23,12 @@ const LiveLocationIllustration = () => {
 
   useEffect(() => {
     const pLoop = Animated.loop(
-      Animated.timing(pulse, { toValue: 1, duration: 2000, useNativeDriver: false }),
+      Animated.timing(pulse, { toValue: 1, duration: 2200, useNativeDriver: false }),
     );
     const bLoop = Animated.loop(
       Animated.sequence([
-        Animated.timing(bounce, { toValue: -10, duration: 900, useNativeDriver: false }),
-        Animated.timing(bounce, { toValue: 0, duration: 900, useNativeDriver: false }),
+        Animated.timing(bounce, { toValue: -8, duration: 950, useNativeDriver: false }),
+        Animated.timing(bounce, { toValue: 0, duration: 950, useNativeDriver: false }),
       ]),
     );
     pLoop.start();
@@ -46,8 +39,8 @@ const LiveLocationIllustration = () => {
     };
   }, [pulse, bounce]);
 
-  const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.9] });
-  const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] });
+  const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.8] });
+  const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0] });
 
   return (
     <View style={illStyles.container}>
@@ -58,11 +51,11 @@ const LiveLocationIllustration = () => {
         ]}
       />
       <View style={illStyles.baseCircle}>
-        <AppIcon name="map" size={30} color={COLORS.primary} />
+        <AppIcon name="map" size={28} color={THEME.colors.primaryDark} />
       </View>
       <Animated.View style={[illStyles.pinContainer, { transform: [{ translateY: bounce }] }]}>
         <View style={illStyles.pinHead}>
-          <AppIcon name="silverware-fork-knife" size={22} color="#FFFFFF" />
+          <AppIcon name="silverware-fork-knife" size={20} color="#FFFFFF" />
         </View>
       </Animated.View>
     </View>
@@ -96,7 +89,11 @@ export default function LocationPermissionScreen() {
     await AsyncStorage.multiSet([
       [
         'userLocation',
-        JSON.stringify({ address: zone.name, zone_id: String(zone.id), delivery_fee: zone.delivery_fee }),
+        JSON.stringify({
+          address: zone.name,
+          zone_id: String(zone.id),
+          delivery_fee: zone.delivery_fee,
+        }),
       ],
       ['hasOpenedApp', 'true'],
       ['hasSeenOnboarding', 'true'],
@@ -104,7 +101,7 @@ export default function LocationPermissionScreen() {
     setTimeout(() => {
       setLoading(false);
       navigation.replace('MainTabs');
-    }, 300);
+    }, 260);
   };
 
   const handleBackToPortal = async () => {
@@ -122,8 +119,12 @@ export default function LocationPermissionScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topRow}>
-        <TouchableOpacity onPress={handleBackToPortal} style={styles.backBtn}>
-          <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
+        <TouchableOpacity
+          onPress={handleBackToPortal}
+          style={styles.backBtn}
+          activeOpacity={0.75}
+        >
+          <AppIcon name="arrow-left" size={20} color={THEME.colors.ink} />
         </TouchableOpacity>
       </View>
 
@@ -133,40 +134,38 @@ export default function LocationPermissionScreen() {
         </View>
 
         <View style={styles.textBlock}>
-          <Text style={styles.title}>Select Your Delivery Zone</Text>
+          <Text style={styles.title}>Select your delivery zone</Text>
           <Text style={styles.subText}>
-            Pick an active quarter configured in our delivery network to browse approved local kitchens.
+            Choose your quarter so we can show approved kitchens and exact delivery fees near you.
           </Text>
         </View>
 
         <View style={styles.btnContainer}>
-          <TouchableOpacity
+          <ScaleButton
             style={styles.mainBtn}
             onPress={() => {
               fetchZones();
               setShowModal(true);
             }}
-            activeOpacity={0.85}
           >
-            <AppIcon name="map-marker-radius" size={20} color="#FFFFFF" />
+            <AppIcon name="map-marker-radius" size={19} color="#FFFFFF" />
             <Text style={styles.mainBtnText}>
-              {zones.length > 0 ? `Choose From ${zones.length} Active Zones` : 'Select My Zone'}
+              {zones.length > 0 ? `Choose from ${zones.length} active zones` : 'Select my zone'}
             </Text>
-          </TouchableOpacity>
+          </ScaleButton>
 
           <TouchableOpacity
             style={styles.secondaryBtn}
             onPress={() => navigation.navigate('ManualLocation')}
+            activeOpacity={0.75}
           >
-            <Text style={styles.secondaryBtnText}>Search Zones Manually</Text>
+            <Text style={styles.secondaryBtnText}>Search zones manually</Text>
           </TouchableOpacity>
 
           {loading && (
-            <View style={{ marginTop: 18, alignItems: 'center' }}>
-              <ActivityIndicator color={COLORS.primary} />
-              <Text style={{ color: COLORS.gray, fontSize: 12, marginTop: 6 }}>
-                Loading approved kitchens...
-              </Text>
+            <View style={{ marginTop: 16, alignItems: 'center' }}>
+              <ActivityIndicator color={THEME.colors.primary} />
+              <Text style={styles.loadingHint}>Updating delivery zone...</Text>
             </View>
           )}
         </View>
@@ -175,46 +174,59 @@ export default function LocationPermissionScreen() {
       <Modal visible={showModal} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <View style={styles.modalHandle} />
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Active Delivery Zones</Text>
-              <TouchableOpacity onPress={() => setShowModal(false)}>
-                <AppIcon name="close" size={24} color={COLORS.dark} />
+              <Text style={styles.modalTitle}>Active delivery zones</Text>
+              <TouchableOpacity
+                onPress={() => setShowModal(false)}
+                style={styles.modalCloseBtn}
+                activeOpacity={0.75}
+              >
+                <AppIcon name="close" size={20} color={THEME.colors.ink} />
               </TouchableOpacity>
             </View>
 
             {zonesLoading ? (
-              <View style={{ padding: 36, alignItems: 'center' }}>
-                <ActivityIndicator color={COLORS.primary} size="large" />
+              <View style={{ padding: 40, alignItems: 'center' }}>
+                <ActivityIndicator color={THEME.colors.primary} size="large" />
               </View>
             ) : zones.length === 0 ? (
               <View style={{ padding: 36, alignItems: 'center' }}>
-                <AppIcon name="wifi-off" size={40} color={COLORS.gray} />
-                <Text style={{ color: COLORS.gray, textAlign: 'center', marginTop: 10 }}>
-                  No active zones returned from the backend right now.
+                <AppIcon name="wifi-off" size={38} color={THEME.colors.inkSubtle} />
+                <Text style={styles.emptyModalText}>
+                  No active zones returned right now.
                 </Text>
-                <TouchableOpacity onPress={fetchZones} style={{ marginTop: 14 }}>
-                  <Text style={{ color: COLORS.primary, fontWeight: '800' }}>Retry</Text>
+                <TouchableOpacity onPress={fetchZones} style={styles.retryBtn}>
+                  <Text style={styles.retryText}>Retry</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <FlatList
                 data={zones}
                 keyExtractor={(item) => item.id.toString()}
-                renderItem={({ item }) => (
+                showsVerticalScrollIndicator={false}
+                renderItem={({ item, index }) => (
                   <TouchableOpacity
-                    style={styles.zoneItem}
+                    style={[
+                      styles.zoneItem,
+                      index === zones.length - 1 && { borderBottomWidth: 0 },
+                    ]}
                     onPress={() => handleSelectZone(item)}
+                    activeOpacity={0.75}
                   >
                     <View style={styles.zoneIcon}>
-                      <AppIcon name="map-marker" size={20} color={COLORS.primary} />
+                      <AppIcon name="map-marker" size={19} color={THEME.colors.primaryDark} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.zoneName}>{item.name}</Text>
                       <Text style={styles.zoneFee}>
-                        Delivery: {Number(item.delivery_fee || 0).toLocaleString()} XAF
+                        Delivery ·{' '}
+                        {Number(item.delivery_fee || 0) === 0
+                          ? 'Free'
+                          : `${Number(item.delivery_fee || 0).toLocaleString()} XAF`}
                       </Text>
                     </View>
-                    <AppIcon name="chevron-right" size={20} color={COLORS.gray} />
+                    <AppIcon name="chevron-right" size={18} color={THEME.colors.inkSubtle} />
                   </TouchableOpacity>
                 )}
               />
@@ -227,29 +239,31 @@ export default function LocationPermissionScreen() {
 }
 
 const illStyles = StyleSheet.create({
-  container: { width: 180, height: 180, alignItems: 'center', justifyContent: 'center' },
+  container: { width: 170, height: 170, alignItems: 'center', justifyContent: 'center' },
   baseCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.accent,
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    backgroundColor: THEME.colors.primarySoft,
+    borderWidth: 1,
+    borderColor: THEME.colors.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ring: {
     position: 'absolute',
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    borderWidth: 1.5,
+    borderColor: THEME.colors.primary,
   },
-  pinContainer: { position: 'absolute', top: 20, alignItems: 'center' },
+  pinContainer: { position: 'absolute', top: 18, alignItems: 'center' },
   pinHead: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.primary,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 3,
@@ -258,82 +272,166 @@ const illStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  topRow: { paddingHorizontal: 20, paddingTop: 14 },
+  container: { flex: 1, backgroundColor: THEME.colors.surface },
+  topRow: { paddingHorizontal: 16, paddingTop: 12 },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: COLORS.lightGray,
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.canvas,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  content: { flex: 1, padding: 28, alignItems: 'center', justifyContent: 'center' },
-  illustrationWrapper: { marginBottom: 24 },
-  textBlock: { alignItems: 'center', marginBottom: 36 },
+  content: { flex: 1, paddingHorizontal: 28, alignItems: 'center', justifyContent: 'center' },
+  illustrationWrapper: { marginBottom: 20 },
+  textBlock: { alignItems: 'center', marginBottom: 32 },
   title: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: COLORS.dark,
+    fontFamily: THEME.font,
+    fontSize: 25,
+    fontWeight: '800',
+    color: THEME.colors.ink,
     marginBottom: 10,
     textAlign: 'center',
+    letterSpacing: -0.5,
   },
-  subText: { fontSize: 15, color: COLORS.gray, textAlign: 'center', lineHeight: 22 },
+  subText: {
+    fontFamily: THEME.font,
+    fontSize: 15,
+    color: THEME.colors.inkMuted,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
   btnContainer: { width: '100%' },
   mainBtn: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: THEME.colors.primary,
     height: 54,
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  mainBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  secondaryBtn: { paddingVertical: 12, alignItems: 'center' },
-  secondaryBtnText: { color: COLORS.dark, fontSize: 14, fontWeight: '700' },
+  mainBtnText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
+  secondaryBtn: {
+    minHeight: THEME.hitTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.ink,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  loadingHint: {
+    fontFamily: THEME.font,
+    color: THEME.colors.inkMuted,
+    fontSize: 12.5,
+    marginTop: 6,
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(10, 37, 51, 0.52)',
     justifyContent: 'flex-end',
     alignItems: 'center',
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 25,
-    borderTopRightRadius: 25,
+    backgroundColor: THEME.colors.surface,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     width: '100%',
     maxWidth: 440,
     maxHeight: '72%',
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 24,
+  },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: THEME.colors.border,
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.lightGray,
-    paddingBottom: 14,
+    borderBottomColor: THEME.colors.hairline,
+    paddingBottom: 12,
   },
-  modalTitle: { fontSize: 19, fontWeight: '800', color: COLORS.dark },
+  modalTitle: {
+    fontFamily: THEME.font,
+    fontSize: 18,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+  },
+  modalCloseBtn: {
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyModalText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.inkMuted,
+    textAlign: 'center',
+    marginTop: 10,
+    fontSize: 14,
+  },
+  retryBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    marginTop: 8,
+  },
+  retryText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.primaryDark,
+    fontWeight: '700',
+    fontSize: 14,
+  },
   zoneItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    minHeight: 62,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: THEME.colors.hairline,
   },
   zoneIcon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F0FDF4',
+    borderRadius: 12,
+    backgroundColor: THEME.colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
   },
-  zoneName: { fontSize: 15, fontWeight: '700', color: COLORS.dark },
-  zoneFee: { fontSize: 12, color: COLORS.gray, marginTop: 2 },
+  zoneName: {
+    fontFamily: THEME.font,
+    fontSize: 15,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+  },
+  zoneFee: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 2,
+    ...TABULAR_NUMS,
+  },
 });

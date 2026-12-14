@@ -11,22 +11,10 @@ import {
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '../navigation/Navigator';
 import { NotificationContext } from '../context/NotificationContext';
+import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import ScreenHeader from '../components/ScreenHeader';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
-
-const COLORS = {
-  primary: '#00B14F',
-  primarySoft: '#ECFDF5',
-  primaryDark: '#047857',
-  dark: '#0A2533',
-  background: '#F5F7FA',
-  white: '#FFFFFF',
-  muted: '#64748B',
-  gray: '#94A3B8',
-  border: '#E2E8F0',
-  orange: '#FF9800',
-  blue: '#3B82F6',
-};
 
 const formatDate = (dateStr) => {
   if (!dateStr) return 'Just now';
@@ -111,40 +99,43 @@ export default function NotificationsScreen() {
   const getIconConfig = (type) => {
     switch (type) {
       case 'ORDER_UPDATE':
-        return { name: 'moped', color: COLORS.primary, bg: '#E8F5E9' };
+        return { name: 'moped', color: THEME.colors.primaryDark, bg: THEME.colors.primarySoft };
       case 'PROMO':
-        return { name: 'tag', color: COLORS.orange, bg: '#FFF3E0' };
+        return { name: 'tag', color: THEME.colors.warning, bg: THEME.colors.warningSoft };
       case 'PAYOUT_UPDATE':
-        return { name: 'wallet', color: COLORS.blue, bg: '#E3F2FD' };
+        return { name: 'wallet', color: THEME.colors.info, bg: THEME.colors.infoSoft };
       default:
-        return { name: 'bell-ring-outline', color: COLORS.dark, bg: '#F1F5F9' };
+        return { name: 'bell-ring-outline', color: THEME.colors.ink, bg: THEME.colors.canvasAlt };
     }
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        <TouchableOpacity
-          onPress={() => markAllRead?.()}
-          style={styles.readAllBtn}
-        >
-          <AppIcon name="check-all" size={20} color={COLORS.primary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="Notifications"
+        onBack={() => navigation.goBack()}
+        rightAction={
+          <TouchableOpacity
+            onPress={() => markAllRead?.()}
+            style={styles.readAllBtn}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Mark all notifications as read"
+          >
+            <AppIcon name="check-all" size={19} color={THEME.colors.primaryDark} />
+          </TouchableOpacity>
+        }
+      />
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={THEME.colors.primary} />
         </View>
       ) : (
         <FlatList
           data={notifications}
           keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          contentContainerStyle={styles.listContent}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -152,7 +143,7 @@ export default function NotificationsScreen() {
                 setRefreshing(true);
                 loadNotifications();
               }}
-              colors={[COLORS.primary]}
+              colors={[THEME.colors.primary]}
             />
           }
           ListHeaderComponent={
@@ -162,7 +153,7 @@ export default function NotificationsScreen() {
                   <AppIcon
                     name="bell-ring-outline"
                     size={20}
-                    color={pushEnabled ? COLORS.primaryDark : COLORS.dark}
+                    color={pushEnabled ? THEME.colors.primaryDark : THEME.colors.ink}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -190,7 +181,7 @@ export default function NotificationsScreen() {
                   <Text
                     style={[
                       styles.pushToggleText,
-                      pushEnabled && { color: COLORS.dark },
+                      pushEnabled && { color: THEME.colors.ink },
                     ]}
                   >
                     {pushEnabled ? 'Pause Alerts' : 'Turn On Push'}
@@ -201,9 +192,10 @@ export default function NotificationsScreen() {
                   style={styles.testPushBtn}
                   onPress={handleSendTest}
                   disabled={testingPush}
+                  activeOpacity={0.75}
                 >
                   {testingPush ? (
-                    <ActivityIndicator size="small" color={COLORS.dark} />
+                    <ActivityIndicator size="small" color={THEME.colors.ink} />
                   ) : (
                     <Text style={styles.testPushText}>Test Alert</Text>
                   )}
@@ -213,32 +205,36 @@ export default function NotificationsScreen() {
           }
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <AppIcon name="bell-sleep" size={64} color={COLORS.gray} />
+              <View style={styles.emptyIconFrame}>
+                <AppIcon name="bell-sleep" size={32} color={THEME.colors.inkMuted} />
+              </View>
               <Text style={styles.emptyTitle}>No Notifications</Text>
               <Text style={styles.emptySub}>
-                When you place an order or get a promo, it will show up here.
+                When you place an order or receive a promo, updates will appear here.
               </Text>
             </View>
           }
           renderItem={({ item }) => {
             const iconCfg = getIconConfig(item.type);
+            const isUnread = !item.is_read;
             return (
               <TouchableOpacity
-                style={[styles.card, !item.is_read && styles.unreadCard]}
+                style={[styles.card, isUnread && styles.unreadCard]}
                 onPress={() => handleNotificationPress(item)}
+                activeOpacity={0.8}
               >
                 <View style={[styles.iconBox, { backgroundColor: iconCfg.bg }]}>
-                  <AppIcon name={iconCfg.name} size={22} color={iconCfg.color} />
+                  <AppIcon name={iconCfg.name} size={20} color={iconCfg.color} />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={styles.cardBody}>
                   <View style={styles.titleRow}>
-                    <Text style={styles.title} numberOfLines={1}>
+                    <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={1}>
                       {item.title}
                     </Text>
-                    {!item.is_read && <View style={styles.unreadDot} />}
+                    <Text style={styles.timeText}>{formatDate(item.created_at)}</Text>
                   </View>
                   <Text style={styles.body}>{item.body}</Text>
-                  <Text style={styles.timeText}>{formatDate(item.created_at)}</Text>
+                  {isUnread ? <Text style={styles.unreadLabel}>New</Text> : null}
                 </View>
               </TouchableOpacity>
             );
@@ -250,33 +246,25 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
+  readAllBtn: {
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontSize: 19, fontWeight: '900', color: COLORS.dark },
-  readAllBtn: { padding: 8 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  listContent: { padding: 16, paddingBottom: 40 },
   pushCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.lg,
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: THEME.colors.border,
+    ...CARD_SHADOW,
   },
   pushTopRow: {
     flexDirection: 'row',
@@ -287,59 +275,144 @@ const styles = StyleSheet.create({
   pushIconWrap: {
     width: 42,
     height: 42,
-    borderRadius: 14,
-    backgroundColor: COLORS.primarySoft,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pushTitle: { fontSize: 15, fontWeight: '900', color: COLORS.dark },
-  pushSub: { fontSize: 12, color: COLORS.muted, marginTop: 2, lineHeight: 17 },
+  pushTitle: {
+    fontFamily: THEME.font,
+    fontSize: 15,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+  },
+  pushSub: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 2,
+    lineHeight: 18,
+  },
   pushBtnRow: { flexDirection: 'row', gap: 10 },
   pushToggleBtn: {
     flex: 1,
-    height: 42,
-    borderRadius: 12,
+    height: 44,
+    borderRadius: THEME.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pushEnableBtn: { backgroundColor: COLORS.primary },
-  pushPauseBtn: { backgroundColor: '#F1F5F9' },
-  pushToggleText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  pushEnableBtn: { backgroundColor: THEME.colors.primary },
+  pushPauseBtn: { backgroundColor: THEME.colors.canvasAlt },
+  pushToggleText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.white,
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
   testPushBtn: {
     paddingHorizontal: 16,
-    height: 42,
-    borderRadius: 12,
+    height: 44,
+    borderRadius: THEME.radius.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: THEME.colors.surface,
   },
-  testPushText: { color: COLORS.dark, fontSize: 13, fontWeight: '800' },
-  emptyBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 28 },
-  emptyTitle: { fontSize: 19, fontWeight: '800', color: COLORS.dark, marginTop: 14 },
-  emptySub: { fontSize: 13, color: COLORS.gray, marginTop: 6, textAlign: 'center', lineHeight: 20 },
+  testPushText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.ink,
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  emptyBox: { alignItems: 'center', paddingTop: 64, paddingHorizontal: 28 },
+  emptyIconFrame: {
+    width: 72,
+    height: 72,
+    borderRadius: 22,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...CARD_SHADOW,
+  },
+  emptyTitle: {
+    fontFamily: THEME.font,
+    fontSize: 17,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    marginTop: 16,
+  },
+  emptySub: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 6,
+    textAlign: 'center',
+    lineHeight: 20,
+    maxWidth: 280,
+  },
   card: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    padding: 15,
-    borderRadius: 16,
+    backgroundColor: THEME.colors.surface,
+    padding: 14,
+    borderRadius: THEME.radius.lg,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: THEME.colors.border,
+    ...CARD_SHADOW,
   },
-  unreadCard: { borderColor: '#A7F3D0', backgroundColor: '#F6FEF9' },
+  unreadCard: {
+    borderColor: THEME.colors.primaryBorder,
+    backgroundColor: '#F6FEF9',
+  },
   iconBox: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  title: { fontSize: 15, fontWeight: '800', color: COLORS.dark, flex: 1 },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary, marginLeft: 8 },
-  body: { fontSize: 13, color: '#4B5563', lineHeight: 19, marginBottom: 6 },
-  timeText: { fontSize: 11, color: COLORS.gray, fontWeight: '600' },
+  cardBody: { flex: 1 },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  title: {
+    fontFamily: THEME.font,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    flex: 1,
+  },
+  titleUnread: {
+    fontWeight: '800',
+  },
+  body: {
+    fontFamily: THEME.font,
+    fontSize: 13,
+    color: THEME.colors.inkSecondary,
+    lineHeight: 19,
+  },
+  timeText: {
+    fontFamily: THEME.font,
+    fontSize: 11.5,
+    color: THEME.colors.inkSubtle,
+    fontWeight: '600',
+    ...TABULAR_NUMS,
+  },
+  unreadLabel: {
+    fontFamily: THEME.font,
+    fontSize: 11,
+    fontWeight: '700',
+    color: THEME.colors.primaryDark,
+    marginTop: 6,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
 });

@@ -1,5 +1,6 @@
 import React, { createContext, useState, useCallback, useEffect } from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { THEME, ELEVATED_SHADOW } from '../constants/theme';
 
 export const FeedbackContext = createContext(null);
 
@@ -13,8 +14,8 @@ export function FeedbackProvider({ children }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const showToast = useCallback((message) => {
-    setToast(message);
+  const showToast = useCallback((message, type = 'default') => {
+    setToast({ message, type });
   }, []);
 
   const showAlert = useCallback((title, message = '', buttons) => {
@@ -33,15 +34,21 @@ export function FeedbackProvider({ children }) {
 
       {toast && (
         <View style={styles.toastWrapper} pointerEvents="none">
-          <View style={styles.toastBox}>
-            <Text style={styles.toastText}>{toast}</Text>
+          <View
+            style={[
+              styles.toastBox,
+              ELEVATED_SHADOW,
+              toast.type === 'error' && styles.toastBoxError,
+            ]}
+          >
+            <Text style={styles.toastText}>{toast.message}</Text>
           </View>
         </View>
       )}
 
       <Modal visible={Boolean(dialog)} transparent animationType="fade" onRequestClose={closeDialog}>
         <View style={styles.overlay}>
-          <View style={styles.card}>
+          <View style={[styles.card, ELEVATED_SHADOW]}>
             <Text style={styles.title}>{dialog?.title}</Text>
             {dialog?.message ? <Text style={styles.message}>{dialog.message}</Text> : null}
             <View style={styles.actions}>
@@ -60,6 +67,7 @@ export function FeedbackProvider({ children }) {
                       closeDialog();
                       if (typeof btn.onPress === 'function') btn.onPress();
                     }}
+                    activeOpacity={0.8}
                   >
                     <Text
                       style={[
@@ -91,19 +99,24 @@ const styles = StyleSheet.create({
     zIndex: 9999,
   },
   toastBox: {
-    backgroundColor: '#0A2533',
+    backgroundColor: THEME.colors.ink,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 24,
+    paddingVertical: 11,
+    borderRadius: 14,
+  },
+  toastBoxError: {
+    backgroundColor: THEME.colors.danger,
   },
   toastText: {
+    fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(10, 37, 51, 0.55)',
+    backgroundColor: 'rgba(10, 37, 51, 0.52)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -111,20 +124,25 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 340,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.xl,
     padding: 22,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
   },
   title: {
+    fontFamily: THEME.font,
     fontSize: 18,
-    fontWeight: '800',
-    color: '#0A2533',
+    fontWeight: '700',
+    color: THEME.colors.ink,
     marginBottom: 8,
+    letterSpacing: -0.3,
   },
   message: {
+    fontFamily: THEME.font,
     fontSize: 14,
-    color: '#64748B',
-    lineHeight: 20,
+    color: THEME.colors.inkMuted,
+    lineHeight: 21,
     marginBottom: 20,
   },
   actions: {
@@ -133,24 +151,28 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   btn: {
+    minHeight: 44,
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 12,
-    backgroundColor: '#00B14F',
+    backgroundColor: THEME.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   btnCancel: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: THEME.colors.canvasAlt,
   },
   btnDestructive: {
-    backgroundColor: '#FF4D4D',
+    backgroundColor: THEME.colors.danger,
   },
   btnText: {
+    fontFamily: THEME.font,
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 14,
   },
   btnCancelText: {
-    color: '#475569',
+    color: THEME.colors.inkSecondary,
   },
   btnDestructiveText: {
     color: '#FFFFFF',

@@ -5,9 +5,8 @@ import { useNavigation } from '../navigation/Navigator';
 import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
+import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 import { normalizeMediaUrl } from '../api/client';
-
-const COLORS = { primary: '#00B14F', dark: '#0A2533', background: '#F5F7FA', gray: '#97A1A7' };
 
 export default function FavoritesScreen() {
   const navigation = useNavigation();
@@ -16,47 +15,58 @@ export default function FavoritesScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>My Favorites</Text>
-        <View style={styles.countBadge}>
-          <Text style={styles.countText}>{favorites.length} Items</Text>
-        </View>
+        <Text style={styles.title}>Saved dishes</Text>
+        <Text style={styles.countText}>
+          {favorites.length} {favorites.length === 1 ? 'item' : 'items'}
+        </Text>
       </View>
 
       {favorites.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <AppIcon name="heart-broken" size={72} color="#D1D5DB" />
-          <Text style={styles.emptyText}>No favorites yet.</Text>
-          <Text style={styles.emptySub}>Like food to see it here!</Text>
+          <View style={styles.emptyIconBox}>
+            <AppIcon name="heart-outline" size={34} color={THEME.colors.inkSubtle} />
+          </View>
+          <Text style={styles.emptyText}>No saved dishes yet</Text>
+          <Text style={styles.emptySub}>
+            Tap the heart on any meal to save it here for quick reordering.
+          </Text>
         </View>
       ) : (
         <FlatList
           data={favorites}
           keyExtractor={(item) => (item.menu_item_id || item.id).toString()}
-          contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
+          contentContainerStyle={{ padding: 20, paddingBottom: 96 }}
           showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => (
-            <ScaleButton
-              activeScale={0.98}
-              onPress={() => navigation.navigate('MealDetails', { meal: item })}
-              style={styles.cardWrapper}
-            >
-              <View style={styles.card}>
-                <Image source={{ uri: normalizeMediaUrl(item.image || item.image_url) }} style={styles.image} />
-                <View style={styles.content}>
-                  <Text style={styles.name} numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                  <Text style={styles.desc} numberOfLines={1}>
-                    {item.category} • {item.rating} ★
-                  </Text>
-                  <Text style={styles.price}>{Number(item.price).toLocaleString()} XAF</Text>
+          renderItem={({ item }) => {
+            const media = normalizeMediaUrl(item.image || item.image_url, null);
+            return (
+              <ScaleButton
+                activeScale={0.98}
+                onPress={() => navigation.navigate('MealDetails', { meal: item })}
+                style={styles.cardWrapper}
+              >
+                <View style={[styles.card, CARD_SHADOW]}>
+                  {media ? (
+                    <Image source={{ uri: media }} style={styles.image} />
+                  ) : (
+                    <View style={styles.imageFallback}>
+                      <AppIcon name="food" size={24} color={THEME.colors.inkSubtle} />
+                    </View>
+                  )}
+                  <View style={styles.content}>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <Text style={styles.desc} numberOfLines={1}>
+                      {item.category || 'Meal'} · ★ {item.rating || 4.5}
+                    </Text>
+                    <Text style={styles.price}>{Number(item.price).toLocaleString()} XAF</Text>
+                  </View>
+                  <AnimatedHeart item={item} size={18} />
                 </View>
-                <View style={styles.actionBtn}>
-                  <AnimatedHeart item={item} size={22} />
-                </View>
-              </View>
-            </ScaleButton>
-          )}
+              </ScaleButton>
+            );
+          }}
         />
       )}
     </SafeAreaView>
@@ -64,38 +74,106 @@ export default function FavoritesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 15,
-    backgroundColor: '#FFFFFF',
+    minHeight: 60,
+    backgroundColor: THEME.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.hairline,
   },
-  title: { fontSize: 22, fontWeight: '900', color: COLORS.dark },
-  countBadge: {
-    backgroundColor: '#E8F5E9',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
+  title: {
+    fontFamily: THEME.font,
+    fontSize: 20,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    letterSpacing: -0.3,
   },
-  countText: { color: COLORS.primary, fontWeight: 'bold', fontSize: 12 },
-  cardWrapper: { marginBottom: 14 },
+  countText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.inkMuted,
+    fontWeight: '600',
+    fontSize: 13,
+    ...TABULAR_NUMS,
+  },
+  cardWrapper: { marginBottom: 12 },
   card: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 10,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.lg,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    padding: 12,
     alignItems: 'center',
   },
-  image: { width: 78, height: 78, borderRadius: 12, backgroundColor: '#EEEEEE' },
-  content: { flex: 1, marginLeft: 14, justifyContent: 'center' },
-  name: { fontSize: 16, fontWeight: '800', color: COLORS.dark, marginBottom: 4 },
-  desc: { fontSize: 13, color: COLORS.gray, marginBottom: 6 },
-  price: { fontSize: 15, fontWeight: '800', color: COLORS.primary },
-  actionBtn: { padding: 8 },
-  emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 100 },
-  emptyText: { fontSize: 18, fontWeight: 'bold', color: COLORS.gray, marginTop: 14 },
-  emptySub: { fontSize: 14, color: '#9CA3AF', marginTop: 4 },
+  image: {
+    width: 74,
+    height: 74,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.surfaceSubtle,
+  },
+  imageFallback: {
+    width: 74,
+    height: 74,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  content: { flex: 1, marginLeft: 14, marginRight: 8, justifyContent: 'center' },
+  name: {
+    fontFamily: THEME.font,
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginBottom: 3,
+  },
+  desc: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+    marginBottom: 6,
+  },
+  price: {
+    fontFamily: THEME.font,
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: THEME.colors.primaryDark,
+    ...TABULAR_NUMS,
+  },
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 36,
+    paddingBottom: 80,
+  },
+  emptyIconBox: {
+    width: 68,
+    height: 68,
+    borderRadius: 22,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  emptyText: {
+    fontFamily: THEME.font,
+    fontSize: 17,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+  },
+  emptySub: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 6,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
 });

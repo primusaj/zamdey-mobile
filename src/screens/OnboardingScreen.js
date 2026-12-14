@@ -1,29 +1,51 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { ZamdeyBadge } from '../components/ZamdeyLogo';
-
-const COLORS = { primary: '#00B14F', dark: '#0A2533', white: '#FFFFFF', gray: '#64748B' };
+import AppIcon from '../components/AppIcon';
+import ScaleButton from '../components/ScaleButton';
+import { THEME } from '../constants/theme';
 
 const SLIDES = [
   {
     id: '1',
-    title: 'Delicious Local Food',
-    description: 'Order Achu, Eru, Ndole, Suya, and fresh bowls from top Bamenda & Bambilli kitchens.',
-    image: 'https://cdn-icons-png.flaticon.com/512/3081/3081840.png',
+    kicker: 'Local kitchens',
+    title: 'Fresh Cameroonian dishes, brought to you',
+    description:
+      'Order Achu, Eru, Ndole, Suya, and daily specials from approved restaurants in Bamenda and Bambili.',
+    mainIcon: 'silverware-fork-knife',
+    accentIcon: 'star',
+    accentBg: '#FEF3C7',
+    accentColor: '#D97706',
+    sceneBg: '#ECFDF5',
+    sceneColor: THEME.colors.primaryDark,
   },
   {
     id: '2',
-    title: 'Seamless MoMo Pay',
-    description: 'Pay effortlessly with MTN Mobile Money or Cash on Delivery right from checkout.',
-    image: 'https://cdn-icons-png.flaticon.com/512/2972/2972185.png',
+    kicker: 'Flexible payments',
+    title: 'Pay smoothly with MTN MoMo or Cash',
+    description:
+      'Complete checkout in seconds with MTN Mobile Money prompts or pay in cash when your rider arrives.',
+    mainIcon: 'wallet',
+    accentIcon: 'check-circle',
+    accentBg: '#FEF9C3',
+    accentColor: '#CA8A04',
+    sceneBg: '#F0F9FF',
+    sceneColor: '#0369A1',
   },
   {
     id: '3',
-    title: 'Live Order Tracking',
-    description: 'Follow your meal from the kitchen to your doorstep with secure PIN verification.',
-    image: 'https://cdn-icons-png.flaticon.com/512/854/854878.png',
+    kicker: 'Secure handoff',
+    title: 'Follow every step with live PIN handoff',
+    description:
+      'Track kitchen preparation, rider dispatch, and confirm safe delivery with your 4-digit security PIN.',
+    mainIcon: 'moped',
+    accentIcon: 'shield-check',
+    accentBg: '#DCFCE7',
+    accentColor: THEME.colors.primaryDark,
+    sceneBg: '#ECFDF5',
+    sceneColor: THEME.colors.primaryDark,
   },
 ];
 
@@ -54,23 +76,35 @@ export default function OnboardingScreen() {
   };
 
   const slide = SLIDES[currentIndex];
+  const isLast = currentIndex === SLIDES.length - 1;
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <View style={styles.brandRow}>
-          <ZamdeyBadge size={32} />
+          <ZamdeyBadge size={34} />
           <Text style={styles.brandName}>Zamdey</Text>
         </View>
-        <TouchableOpacity onPress={() => finishOnboarding('MainTabs')}>
+        <TouchableOpacity
+          style={styles.skipBtn}
+          onPress={() => finishOnboarding('MainTabs')}
+          activeOpacity={0.75}
+        >
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.slideBody}>
-        <View style={styles.imageContainer}>
-          <Image source={{ uri: slide.image }} style={styles.image} resizeMode="contain" />
+        <View style={[styles.sceneFrame, { backgroundColor: slide.sceneBg }]}>
+          <View style={styles.sceneInnerCard}>
+            <AppIcon name={slide.mainIcon} size={52} color={slide.sceneColor} />
+          </View>
+          <View style={[styles.sceneBadge, { backgroundColor: slide.accentBg }]}>
+            <AppIcon name={slide.accentIcon} size={20} color={slide.accentColor} filled />
+          </View>
         </View>
+
+        <Text style={styles.kicker}>{slide.kicker}</Text>
         <Text style={styles.title}>{slide.title}</Text>
         <Text style={styles.desc}>{slide.description}</Text>
       </View>
@@ -81,16 +115,19 @@ export default function OnboardingScreen() {
             <TouchableOpacity
               key={index}
               onPress={() => setCurrentIndex(index)}
-              style={[styles.dot, currentIndex === index && styles.activeDot]}
-            />
+              style={styles.dotHitTarget}
+              activeOpacity={0.75}
+              accessibilityLabel={`Slide ${index + 1}`}
+            >
+              <View style={[styles.dot, currentIndex === index && styles.activeDot]} />
+            </TouchableOpacity>
           ))}
         </View>
 
-        <TouchableOpacity style={styles.btn} onPress={goNext} activeOpacity={0.85}>
-          <Text style={styles.btnText}>
-            {currentIndex === SLIDES.length - 1 ? 'Get Started' : 'Next'}
-          </Text>
-        </TouchableOpacity>
+        <ScaleButton style={styles.btn} onPress={goNext}>
+          <Text style={styles.btnText}>{isLast ? 'Choose Delivery Zone' : 'Continue'}</Text>
+          <AppIcon name="arrow-right" size={18} color="#FFFFFF" />
+        </ScaleButton>
 
         <TouchableOpacity
           style={styles.signInLinkRow}
@@ -107,54 +144,159 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF', justifyContent: 'space-between' },
+  container: {
+    flex: 1,
+    backgroundColor: THEME.colors.surface,
+    justifyContent: 'space-between',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 12,
+    paddingTop: 14,
+    paddingBottom: 10,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brandName: { fontSize: 17, fontWeight: '800', color: COLORS.dark, letterSpacing: -0.3 },
-  skipText: { fontSize: 15, color: COLORS.gray, fontWeight: '700' },
-  slideBody: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
-  imageContainer: {
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: '#F0FDF4',
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  brandName: {
+    fontFamily: THEME.font,
+    fontSize: 18,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    letterSpacing: -0.4,
+  },
+  skipBtn: {
+    minWidth: 56,
+    minHeight: THEME.hitTarget,
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 32,
+    paddingHorizontal: 4,
   },
-  image: { width: 150, height: 150 },
+  skipText: {
+    fontFamily: THEME.font,
+    fontSize: 14.5,
+    color: THEME.colors.inkMuted,
+    fontWeight: '600',
+  },
+  slideBody: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+  },
+  sceneFrame: {
+    width: 196,
+    height: 196,
+    borderRadius: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 32,
+    position: 'relative',
+  },
+  sceneInnerCard: {
+    width: 112,
+    height: 112,
+    borderRadius: 32,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sceneBadge: {
+    position: 'absolute',
+    right: 22,
+    bottom: 22,
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    borderWidth: 3,
+    borderColor: THEME.colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kicker: {
+    fontFamily: THEME.font,
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.primaryDark,
+    marginBottom: 8,
+  },
   title: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: COLORS.dark,
+    fontFamily: THEME.font,
+    fontSize: 25,
+    fontWeight: '800',
+    color: THEME.colors.ink,
     textAlign: 'center',
+    lineHeight: 31,
+    letterSpacing: -0.5,
     marginBottom: 12,
   },
   desc: {
+    fontFamily: THEME.font,
     fontSize: 15,
-    color: COLORS.gray,
+    color: THEME.colors.inkMuted,
     textAlign: 'center',
     lineHeight: 23,
+    fontWeight: '400',
   },
-  footer: { paddingHorizontal: 24, paddingBottom: 34, paddingTop: 16 },
-  dotsContainer: { flexDirection: 'row', justifyContent: 'center', marginBottom: 24 },
-  dot: { height: 8, width: 8, borderRadius: 4, backgroundColor: '#E2E8F0', marginHorizontal: 4 },
-  activeDot: { backgroundColor: COLORS.primary, width: 24 },
-  btn: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 14,
+  footer: {
+    paddingHorizontal: 24,
+    paddingBottom: 28,
+    paddingTop: 12,
+  },
+  dotsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
+    marginBottom: 20,
+    gap: 4,
   },
-  btnText: { color: COLORS.white, fontSize: 17, fontWeight: '800' },
-  signInLinkRow: { marginTop: 14, alignItems: 'center', paddingVertical: 4 },
-  signInPromptText: { fontSize: 13.5, color: COLORS.gray, fontWeight: '600' },
-  signInPromptAction: { color: COLORS.dark, fontWeight: '800' },
+  dotHitTarget: {
+    minWidth: 32,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dot: {
+    height: 7,
+    width: 7,
+    borderRadius: 4,
+    backgroundColor: THEME.colors.border,
+  },
+  activeDot: {
+    backgroundColor: THEME.colors.primary,
+    width: 24,
+  },
+  btn: {
+    backgroundColor: THEME.colors.primary,
+    height: 54,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  btnText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  signInLinkRow: {
+    marginTop: 12,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signInPromptText: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    color: THEME.colors.inkMuted,
+    fontWeight: '500',
+  },
+  signInPromptAction: {
+    color: THEME.colors.ink,
+    fontWeight: '700',
+  },
 });

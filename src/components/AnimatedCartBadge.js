@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Text, StyleSheet } from 'react-native';
+import { THEME, TABULAR_NUMS } from '../constants/theme';
 
 export default function AnimatedCartBadge({ count = 0 }) {
   const scale = useRef(new Animated.Value(1)).current;
@@ -7,8 +8,8 @@ export default function AnimatedCartBadge({ count = 0 }) {
   useEffect(() => {
     if (count > 0) {
       Animated.sequence([
-        Animated.spring(scale, { toValue: 1.35, useNativeDriver: false }),
-        Animated.spring(scale, { toValue: 1, useNativeDriver: false }),
+        Animated.spring(scale, { toValue: 1.25, friction: 5, useNativeDriver: false }),
+        Animated.spring(scale, { toValue: 1, friction: 6, useNativeDriver: false }),
       ]).start();
     }
   }, [count, scale]);
@@ -24,17 +25,21 @@ export default function AnimatedCartBadge({ count = 0 }) {
 
 const styles = StyleSheet.create({
   badge: {
-    minWidth: 18,
-    height: 18,
+    minWidth: 17,
+    height: 17,
     borderRadius: 9,
-    backgroundColor: '#FF4D4D',
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
   },
   text: {
+    fontFamily: THEME.font,
     color: '#FFFFFF',
     fontSize: 10,
-    fontWeight: 'bold',
+    fontWeight: '700',
+    ...TABULAR_NUMS,
   },
 });

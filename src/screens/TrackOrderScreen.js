@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Linking,
-  Animated,
   SafeAreaView,
 } from 'react-native';
 import { useNavigation, useRoute, CommonActions } from '../navigation/Navigator';
@@ -16,33 +15,23 @@ import { CartContext } from '../context/CartContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { NotificationContext } from '../context/NotificationContext';
 import ScaleButton from '../components/ScaleButton';
-import GradientBox from '../components/GradientBox';
 import AppIcon from '../components/AppIcon';
-
-const COLORS = {
-  primary: '#00B14F',
-  dark: '#0A2533',
-  background: '#F5F7FA',
-  white: '#FFFFFF',
-  gray: '#9CA3AF',
-  orange: '#FF7900',
-  neonGreen: '#00FF66',
-};
+import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 
 const DELIVERY_STEPS = [
-  { step: 1, title: 'Order Received', desc: 'Waiting for restaurant confirmation', icon: 'receipt' },
-  { step: 2, title: 'Kitchen Preparing', desc: 'Your meal is being cooked fresh', icon: 'chef-hat' },
-  { step: 3, title: 'Locating Rider', desc: 'Connecting with nearest available rider', icon: 'radar' },
-  { step: 4, title: 'Rider Assigned', desc: 'Rider heading to pickup location', icon: 'account-tie' },
-  { step: 5, title: 'Out for Delivery', desc: 'Food is on the way to your doorstep', icon: 'moped' },
-  { step: 6, title: 'Order Delivered', desc: 'Enjoy your meal!', icon: 'check-circle' },
+  { step: 1, title: 'Order received', desc: 'Waiting for kitchen confirmation', icon: 'receipt' },
+  { step: 2, title: 'Kitchen preparing', desc: 'Your meal is being cooked fresh', icon: 'chef-hat' },
+  { step: 3, title: 'Locating rider', desc: 'Matching with nearest available rider', icon: 'radar' },
+  { step: 4, title: 'Rider assigned', desc: 'Rider heading to kitchen pickup', icon: 'account-tie' },
+  { step: 5, title: 'Out for delivery', desc: 'Meal is on the way to you', icon: 'moped' },
+  { step: 6, title: 'Order delivered', desc: 'Enjoy your meal', icon: 'check-circle' },
 ];
 
 const PICKUP_STEPS = [
-  { step: 1, title: 'Order Received', desc: 'Restaurant received your pickup order', icon: 'receipt' },
-  { step: 2, title: 'Kitchen Preparing', desc: 'Your meal is being prepared fresh', icon: 'chef-hat' },
-  { step: 5, title: 'Ready for Pick Up', desc: 'Head to the restaurant counter', icon: 'store' },
-  { step: 6, title: 'Picked Up', desc: 'Order completed. Enjoy your meal!', icon: 'check-circle' },
+  { step: 1, title: 'Order received', desc: 'Kitchen received your pickup order', icon: 'receipt' },
+  { step: 2, title: 'Kitchen preparing', desc: 'Your meal is being prepared fresh', icon: 'chef-hat' },
+  { step: 5, title: 'Ready for pick up', desc: 'Head to the kitchen counter', icon: 'store' },
+  { step: 6, title: 'Picked up', desc: 'Order completed', icon: 'check-circle' },
 ];
 
 export default function TrackOrderScreen() {
@@ -59,19 +48,6 @@ export default function TrackOrderScreen() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [advancing, setAdvancing] = useState(false);
-
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.08, duration: 900, useNativeDriver: false }),
-        Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: false }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulseAnim]);
 
   useEffect(() => {
     if (!effectiveOrderId) {
@@ -138,20 +114,18 @@ export default function TrackOrderScreen() {
 
   if (loading && !order) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
+      <SafeAreaView style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={THEME.colors.primary} />
         <Text style={styles.loadingText}>Loading live order status...</Text>
-      </View>
+      </SafeAreaView>
     );
   }
 
   if (!order) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <AppIcon name="moped" size={56} color={COLORS.gray} />
-        <Text style={{ fontSize: 18, fontWeight: '800', color: COLORS.dark, marginTop: 14 }}>
-          No active order found
-        </Text>
+        <AppIcon name="moped" size={50} color={THEME.colors.inkSubtle} />
+        <Text style={styles.emptyTitle}>No active order found</Text>
         <ScaleButton style={[styles.doneBtn, { marginTop: 20, width: 220 }]} onPress={handleDone}>
           <Text style={styles.doneBtnText}>Back to Home</Text>
         </ScaleButton>
@@ -165,124 +139,134 @@ export default function TrackOrderScreen() {
   const isDelivered = order.status === 'DELIVERED' || currentStep >= 6;
   const showPin = currentStep >= 5;
 
-  const getHeroGradient = () => {
-    if (isDelivered) return ['#00B14F', '#008A3E'];
-    if (currentStep === 5) return ['#FF7900', '#E55A00'];
-    if (currentStep >= 3) return ['#0F172A', '#1E293B'];
-    return ['#0A2533', '#12384D'];
-  };
-
   return (
     <SafeAreaView style={styles.container}>
-      <GradientBox colors={getHeroGradient()} style={styles.heroHeader}>
+      <View style={[styles.heroHeader, isDelivered && styles.heroHeaderDelivered]}>
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.topActionBtn}
+            activeOpacity={0.8}
+          >
             <AppIcon name="arrow-left" size={20} color="#FFFFFF" />
           </TouchableOpacity>
-          <View style={styles.ticketBadge}>
-            <Text style={styles.ticketText}>ORDER #{order.ticket || order.id}</Text>
-          </View>
+          <Text style={styles.ticketText}>Order #{order.ticket || order.id}</Text>
           <TouchableOpacity
             onPress={() =>
-              feedback?.showAlert?.('Need Assistance?', 'Submit a complaint or contact support if anything looks delayed.', [
-                { text: 'Close', style: 'cancel' },
-                {
-                  text: 'Report / Support',
-                  onPress: () =>
-                    navigation.navigate('Support', {
-                      orderId: order.id,
-                      ticket: order.ticket,
-                    }),
-                },
-              ])
+              feedback?.showAlert?.(
+                'Need assistance?',
+                'Submit a complaint or reach support if anything looks delayed.',
+                [
+                  { text: 'Close', style: 'cancel' },
+                  {
+                    text: 'Get Help',
+                    onPress: () =>
+                      navigation.navigate('Support', {
+                        orderId: order.id,
+                        ticket: order.ticket,
+                      }),
+                  },
+                ],
+              )
             }
-            style={styles.helpBtn}
+            style={styles.topActionBtn}
+            activeOpacity={0.8}
           >
-            <AppIcon name="headset" size={20} color="#FFFFFF" />
+            <AppIcon name="headset" size={19} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
         <View style={styles.heroStatusBox}>
-          <Animated.View style={[styles.heroIconWrap, { transform: [{ scale: pulseAnim }] }]}>
+          <View style={styles.heroIconWrap}>
             <AppIcon
               name={isDelivered ? 'check-circle' : isPickup ? 'store' : 'moped'}
-              size={34}
+              size={28}
               color="#FFFFFF"
             />
-          </Animated.View>
+          </View>
           <Text style={styles.heroStatusTitle}>
-            {isPickup && currentStep === 5 ? 'Ready for Pick Up' : order.statusLabel || 'Preparing'}
+            {isPickup && currentStep === 5 ? 'Ready for pick up' : order.statusLabel || 'Preparing'}
           </Text>
           <Text style={styles.heroSubtitle}>
-            {order.restaurant?.name} • {order.payment_status === 'PAID' ? 'Paid' : 'Cash Due'}
+            {order.restaurant?.name} · {order.payment_status === 'PAID' ? 'Paid' : 'Cash due'}
           </Text>
 
           {!isDelivered && (
-            <TouchableOpacity style={styles.demoAdvanceBtn} onPress={handleAdvanceDemo} disabled={advancing}>
-              <Text style={styles.demoAdvanceText}>
+            <TouchableOpacity
+              style={styles.refreshBtn}
+              onPress={handleAdvanceDemo}
+              disabled={advancing}
+              activeOpacity={0.8}
+            >
+              <AppIcon name="refresh" size={14} color="#FFFFFF" />
+              <Text style={styles.refreshText}>
                 {advancing
                   ? 'Updating...'
                   : isLocalSandboxOrder
-                    ? 'Simulate Next Stage →'
-                    : 'Refresh Live Status'}
+                    ? 'Simulate next stage'
+                    : 'Refresh status'}
               </Text>
             </TouchableOpacity>
           )}
         </View>
-      </GradientBox>
+      </View>
 
       <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
-        {/* Security PIN Card */}
         <View style={[styles.pinCard, showPin ? styles.pinCardActive : styles.pinCardLocked]}>
           <View style={styles.pinHeader}>
-            <AppIcon name={showPin ? 'lock' : 'shield-check'} size={18} color={showPin ? COLORS.neonGreen : '#94A3B8'} />
-            <Text style={[styles.pinTitle, showPin && { color: COLORS.neonGreen }]}>
-              {showPin ? 'DELIVERY PIN UNLOCKED' : 'DELIVERY SECURITY PIN'}
+            <AppIcon
+              name={showPin ? 'lock' : 'shield-check'}
+              size={16}
+              color={showPin ? '#4ADE80' : '#94A3B8'}
+            />
+            <Text style={[styles.pinTitle, showPin && { color: '#4ADE80' }]}>
+              {showPin ? 'Delivery PIN unlocked' : 'Delivery security PIN'}
             </Text>
           </View>
-          <Text style={[styles.pinCode, showPin && { color: COLORS.neonGreen }]}>
+          <Text style={[styles.pinCode, showPin && { color: '#4ADE80' }]}>
             {showPin ? order.delivery_otp : '• • • •'}
           </Text>
           <Text style={styles.pinDesc}>
             {showPin
-              ? 'Read this 4-digit code to confirm handoff.'
-              : 'PIN reveals automatically when your order is ready for handoff.'}
+              ? 'Read this 4-digit code to confirm delivery handoff.'
+              : 'PIN reveals automatically when your order is ready.'}
           </Text>
         </View>
 
-        {/* Rider Info */}
         {!isPickup && currentStep >= 4 && order.rider && (
-          <View style={styles.riderCard}>
+          <View style={[styles.riderCard, CARD_SHADOW]}>
             <View style={styles.riderAvatar}>
-              <AppIcon name="account-tie" size={26} color={COLORS.dark} />
+              <AppIcon name="account-tie" size={22} color={THEME.colors.ink} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.riderName}>{order.rider.name}</Text>
               <Text style={styles.riderPlate}>{order.rider.plate}</Text>
             </View>
             <TouchableOpacity
-              style={[styles.contactIconBtn, { backgroundColor: '#DCFCE7' }]}
+              style={[styles.contactIconBtn, { backgroundColor: THEME.colors.primarySoft }]}
               onPress={() => Linking.openURL(`tel:${order.rider.phone}`).catch(() => {})}
             >
-              <AppIcon name="phone" size={18} color={COLORS.primary} />
+              <AppIcon name="phone" size={18} color={THEME.colors.primaryDark} />
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.contactIconBtn, { backgroundColor: '#E0F2FE', marginLeft: 8 }]}
+              style={[styles.contactIconBtn, { backgroundColor: THEME.colors.infoSoft, marginLeft: 8 }]}
               onPress={() => Linking.openURL(order.rider.whatsapp).catch(() => {})}
             >
-              <AppIcon name="whatsapp" size={18} color="#0284C7" />
+              <AppIcon name="whatsapp" size={18} color={THEME.colors.info} />
             </TouchableOpacity>
           </View>
         )}
 
-        {/* Timeline */}
-        <View style={styles.timelineCard}>
-          <Text style={styles.sectionTitle}>Live Progress</Text>
+        <View style={[styles.card, CARD_SHADOW]}>
+          <Text style={styles.sectionTitle}>Live progress</Text>
           {steps.map((s, idx) => {
             const reached = currentStep >= s.step;
             const isCurrent =
               currentStep === s.step ||
-              (isPickup && idx < steps.length - 1 && currentStep > s.step && currentStep < steps[idx + 1].step);
+              (isPickup &&
+                idx < steps.length - 1 &&
+                currentStep > s.step &&
+                currentStep < steps[idx + 1].step);
             return (
               <View key={s.step} style={styles.stepRow}>
                 <View style={styles.stepLeftCol}>
@@ -295,8 +279,8 @@ export default function TrackOrderScreen() {
                   >
                     <AppIcon
                       name={reached ? s.icon : 'clock-outline'}
-                      size={15}
-                      color={reached ? '#FFFFFF' : COLORS.gray}
+                      size={14}
+                      color={reached ? '#FFFFFF' : THEME.colors.inkSubtle}
                     />
                   </View>
                   {idx < steps.length - 1 && (
@@ -305,7 +289,9 @@ export default function TrackOrderScreen() {
                 </View>
 
                 <View style={styles.stepRightCol}>
-                  <Text style={[styles.stepTitle, reached && { color: COLORS.dark }]}>{s.title}</Text>
+                  <Text style={[styles.stepTitle, reached && { color: THEME.colors.ink }]}>
+                    {s.title}
+                  </Text>
                   <Text style={styles.stepDesc}>{s.desc}</Text>
                 </View>
               </View>
@@ -313,14 +299,14 @@ export default function TrackOrderScreen() {
           })}
         </View>
 
-        {/* Receipt Summary */}
-        <View style={styles.receiptCard}>
-          <Text style={styles.sectionTitle}>Order Summary</Text>
+        <View style={[styles.card, CARD_SHADOW]}>
+          <Text style={styles.sectionTitle}>Order summary</Text>
           {(order.items || []).map((it, i) => {
             const isString = typeof it === 'string';
             const qty = isString ? 1 : Number(it.quantity || 1);
             const label = isString ? it : `${qty}x ${it.name || it.menu_item?.name || 'Meal'}`;
-            const unitPrice = !isString && it.price !== null && it.price !== undefined ? Number(it.price) : null;
+            const unitPrice =
+              !isString && it.price !== null && it.price !== undefined ? Number(it.price) : null;
             return (
               <View key={i} style={styles.receiptRow}>
                 <Text style={styles.receiptItem}>{label}</Text>
@@ -333,7 +319,7 @@ export default function TrackOrderScreen() {
             );
           })}
           <View style={styles.receiptDivider} />
-          <View style={styles.receiptRow}>
+          <View style={[styles.receiptRow, { marginBottom: 0 }]}>
             <Text style={styles.receiptTotalLabel}>
               Total ({order.payment_method || (order.payment_status === 'CASH_DUE' ? 'Cash' : 'MTN MoMo')})
             </Text>
@@ -345,7 +331,7 @@ export default function TrackOrderScreen() {
 
         {isDelivered && (
           <ScaleButton style={styles.doneBtn} onPress={handleDone}>
-            <Text style={styles.doneBtnText}>Order Complete • Back Home</Text>
+            <Text style={styles.doneBtnText}>Order Complete · Back Home</Text>
           </ScaleButton>
         )}
       </ScrollView>
@@ -354,120 +340,184 @@ export default function TrackOrderScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background, padding: 24 },
-  loadingText: { marginTop: 14, color: COLORS.gray, fontWeight: '600' },
-  heroHeader: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: THEME.colors.canvas,
+    padding: 24,
+  },
+  loadingText: { fontFamily: THEME.font, marginTop: 14, color: THEME.colors.inkMuted, fontWeight: '600' },
+  emptyTitle: { fontFamily: THEME.font, fontSize: 18, fontWeight: '700', color: THEME.colors.ink, marginTop: 14 },
+  heroHeader: {
+    backgroundColor: THEME.colors.ink,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 22,
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
+  },
+  heroHeaderDelivered: {
+    backgroundColor: THEME.colors.primaryDark,
+  },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  topActionBtn: {
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ticketBadge: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-  ticketText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
-  helpBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  ticketText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+    ...TABULAR_NUMS,
   },
   heroStatusBox: { alignItems: 'center' },
   heroIconWrap: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 58,
+    height: 58,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
   },
-  heroStatusTitle: { fontSize: 22, fontWeight: '900', color: '#FFFFFF' },
-  heroSubtitle: { fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 4, fontWeight: '600' },
-  demoAdvanceBtn: {
-    marginTop: 12,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 14,
+  heroStatusTitle: {
+    fontFamily: THEME.font,
+    fontSize: 21,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
   },
-  demoAdvanceText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
-  scrollBody: { padding: 20, paddingBottom: 60 },
-  pinCard: { borderRadius: 20, padding: 18, alignItems: 'center', marginBottom: 16 },
-  pinCardLocked: { backgroundColor: '#0A2533' },
+  heroSubtitle: {
+    fontFamily: THEME.font,
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.82)',
+    marginTop: 4,
+    fontWeight: '500',
+  },
+  refreshBtn: {
+    marginTop: 12,
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 14,
+    borderRadius: 11,
+  },
+  refreshText: { fontFamily: THEME.font, color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
+  scrollBody: { padding: 20, paddingBottom: 56 },
+  pinCard: { borderRadius: THEME.radius.lg, padding: 18, alignItems: 'center', marginBottom: 14 },
+  pinCardLocked: { backgroundColor: THEME.colors.ink },
   pinCardActive: { backgroundColor: '#064E3B' },
   pinHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pinTitle: { color: '#94A3B8', fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
-  pinCode: { fontSize: 30, fontWeight: '900', color: '#FFFFFF', letterSpacing: 6, marginVertical: 6 },
-  pinDesc: { color: '#CBD5E1', fontSize: 12, textAlign: 'center' },
+  pinTitle: { fontFamily: THEME.font, color: '#94A3B8', fontSize: 12, fontWeight: '700' },
+  pinCode: {
+    fontFamily: THEME.font,
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 7,
+    marginVertical: 6,
+    ...TABULAR_NUMS,
+  },
+  pinDesc: { fontFamily: THEME.font, color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center' },
   riderCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 16,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.lg,
+    padding: 14,
+    marginBottom: 14,
   },
   riderAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#F1F5F9',
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: THEME.colors.canvas,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
   },
-  riderName: { fontSize: 16, fontWeight: '800', color: COLORS.dark },
-  riderPlate: { fontSize: 12, color: COLORS.gray, fontWeight: '600', marginTop: 2 },
+  riderName: { fontFamily: THEME.font, fontSize: 15.5, fontWeight: '700', color: THEME.colors.ink },
+  riderPlate: { fontFamily: THEME.font, fontSize: 12.5, color: THEME.colors.inkMuted, fontWeight: '500', marginTop: 1 },
   contactIconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  timelineCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, marginBottom: 16 },
-  sectionTitle: { fontSize: 16, fontWeight: '900', color: COLORS.dark, marginBottom: 14 },
-  stepRow: { flexDirection: 'row', minHeight: 54 },
-  stepLeftCol: { alignItems: 'center', width: 36, marginRight: 12 },
+  card: {
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.lg,
+    padding: 18,
+    marginBottom: 14,
+  },
+  sectionTitle: {
+    fontFamily: THEME.font,
+    fontSize: 16,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginBottom: 14,
+  },
+  stepRow: { flexDirection: 'row', minHeight: 52 },
+  stepLeftCol: { alignItems: 'center', width: 32, marginRight: 12 },
   stepDot: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#F1F5F9',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: THEME.colors.canvasAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepDotDone: { backgroundColor: COLORS.primary },
-  stepDotCurrent: { backgroundColor: COLORS.orange },
-  stepLine: { width: 2, flex: 1, backgroundColor: '#E2E8F0', marginVertical: 4 },
-  stepLineDone: { backgroundColor: COLORS.primary },
+  stepDotDone: { backgroundColor: THEME.colors.primaryDark },
+  stepDotCurrent: { backgroundColor: THEME.colors.primary },
+  stepLine: { width: 2, flex: 1, backgroundColor: THEME.colors.border, marginVertical: 4 },
+  stepLineDone: { backgroundColor: THEME.colors.primary },
   stepRightCol: { flex: 1, paddingBottom: 14 },
-  stepTitle: { fontSize: 14, fontWeight: '800', color: COLORS.gray },
-  stepDesc: { fontSize: 12, color: '#64748B', marginTop: 2 },
-  receiptCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, marginBottom: 20 },
+  stepTitle: { fontFamily: THEME.font, fontSize: 14, fontWeight: '700', color: THEME.colors.inkMuted },
+  stepDesc: { fontFamily: THEME.font, fontSize: 12.5, color: THEME.colors.inkMuted, marginTop: 2 },
   receiptRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  receiptItem: { fontSize: 13, fontWeight: '600', color: COLORS.dark },
-  receiptPrice: { fontSize: 13, fontWeight: '700', color: COLORS.dark },
-  receiptDivider: { height: 1, backgroundColor: '#E2E8F0', marginVertical: 10 },
-  receiptTotalLabel: { fontSize: 14, fontWeight: '800', color: COLORS.dark },
-  receiptTotalValue: { fontSize: 16, fontWeight: '900', color: COLORS.primary },
+  receiptItem: { fontFamily: THEME.font, fontSize: 13.5, fontWeight: '500', color: THEME.colors.ink },
+  receiptPrice: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    ...TABULAR_NUMS,
+  },
+  receiptDivider: { height: 1, backgroundColor: THEME.colors.hairline, marginVertical: 10 },
+  receiptTotalLabel: { fontFamily: THEME.font, fontSize: 14.5, fontWeight: '700', color: THEME.colors.ink },
+  receiptTotalValue: {
+    fontFamily: THEME.font,
+    fontSize: 16,
+    fontWeight: '800',
+    color: THEME.colors.primaryDark,
+    ...TABULAR_NUMS,
+  },
   doneBtn: {
-    backgroundColor: COLORS.dark,
+    backgroundColor: THEME.colors.primary,
     height: 54,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 4,
   },
-  doneBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+  doneBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
 });

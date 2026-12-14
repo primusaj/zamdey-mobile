@@ -14,15 +14,9 @@ import { CartContext } from '../context/CartContext';
 import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
-
-const COLORS = {
-  primary: '#00B14F',
-  dark: '#0A2533',
-  background: '#F5F7FA',
-  white: '#FFFFFF',
-  gray: '#9CA3AF',
-  star: '#FFC107',
-};
+import ScreenHeader from '../components/ScreenHeader';
+import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { normalizeMediaUrl } from '../api/client';
 
 export default function SeeAllScreen() {
   const navigation = useNavigation();
@@ -42,27 +36,29 @@ export default function SeeAllScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <ScaleButton onPress={() => navigation.goBack()} style={styles.backBtn}>
-            <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
-          </ScaleButton>
-          <Text style={styles.headerTitle}>{title}</Text>
-          <View style={{ width: 40 }} />
-        </View>
+      <ScreenHeader
+        title={title}
+        subtitle={`${filteredData.length} available`}
+        onBack={() => navigation.goBack()}
+      />
 
+      <View style={styles.searchWrap}>
         <View style={styles.searchBar}>
-          <AppIcon name="magnify" size={20} color={COLORS.gray} />
+          <AppIcon name="magnify" size={19} color={THEME.colors.inkSubtle} />
           <TextInput
             style={styles.input}
             placeholder={`Search ${title.toLowerCase()}...`}
-            placeholderTextColor={COLORS.gray}
+            placeholderTextColor={THEME.colors.inkSubtle}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <AppIcon name="close-circle" size={18} color={COLORS.gray} />
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              style={styles.clearBtn}
+              accessibilityLabel="Clear search"
+            >
+              <AppIcon name="close-circle" size={18} color={THEME.colors.inkSubtle} />
             </TouchableOpacity>
           )}
         </View>
@@ -75,93 +71,93 @@ export default function SeeAllScreen() {
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <AppIcon name="food-off" size={56} color="#E0E0E0" />
-            <Text style={styles.emptyText}>No items found</Text>
+            <AppIcon name="food-off" size={48} color={THEME.colors.inkSubtle} />
+            <Text style={styles.emptyText}>No matching items found</Text>
           </View>
         }
         renderItem={({ item }) => {
+          const media = normalizeMediaUrl(item.image || item.image_url, null);
+
           if (isRestaurantMode) {
             return (
-              <View style={{ marginBottom: 14 }}>
-                <ScaleButton
-                  onPress={() =>
-                    navigation.navigate('RestaurantMenuScreen', {
-                      restaurantId: item.id,
-                      restaurantName: item.name,
-                    })
-                  }
-                >
-                  <View style={styles.restCard}>
-                    <Image source={{ uri: item.image }} style={styles.restImage} />
-                    <View style={styles.restContent}>
-                      <View style={styles.rowBetween}>
-                        <Text style={styles.restName} numberOfLines={1}>
-                          {item.name}
-                        </Text>
-                        <View style={styles.ratingBox}>
-                          <Text style={styles.ratingText}>{item.rating}</Text>
-                          <AppIcon name="star" size={12} color={COLORS.star} filled />
-                        </View>
-                      </View>
-                      <Text style={styles.tags} numberOfLines={1}>
-                        {(item.tags || []).join(' • ')}
-                      </Text>
-                      <View style={styles.metaRow}>
-                        <View style={styles.metaItem}>
-                          <AppIcon name="clock-outline" size={14} color={COLORS.gray} />
-                          <Text style={styles.metaText}>{item.time}</Text>
-                        </View>
-                        <View style={styles.metaItem}>
-                          <AppIcon name="bike" size={14} color={COLORS.primary} />
-                          <Text style={[styles.metaText, { color: COLORS.primary }]}>
-                            {item.deliveryFee}
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
+              <ScaleButton
+                style={[styles.restCard, CARD_SHADOW]}
+                onPress={() =>
+                  navigation.navigate('RestaurantMenuScreen', {
+                    restaurantId: item.id,
+                    restaurantName: item.name,
+                  })
+                }
+              >
+                {media ? (
+                  <Image source={{ uri: media }} style={styles.restImage} />
+                ) : (
+                  <View style={styles.restImageFallback}>
+                    <AppIcon name="store" size={26} color={THEME.colors.inkSubtle} />
                   </View>
-                </ScaleButton>
-              </View>
+                )}
+                <View style={styles.restContent}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.restName} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <AppIcon name="chevron-right" size={18} color={THEME.colors.inkSubtle} />
+                  </View>
+                  <Text style={styles.tags} numberOfLines={1}>
+                    {item.slogan || (item.tags || []).join(' · ') || 'Local kitchen'}
+                  </Text>
+                  <Text style={styles.metaText} numberOfLines={1}>
+                    ★ {item.rating} · {item.time} · {item.deliveryFee}
+                  </Text>
+                </View>
+              </ScaleButton>
             );
           }
 
           return (
-            <View style={{ marginBottom: 14 }}>
-              <ScaleButton onPress={() => navigation.navigate('MealDetails', { meal: item })}>
-                <View style={styles.mealCard}>
-                  <View style={styles.mealImageContainer}>
-                    <Image source={{ uri: item.image }} style={styles.mealImage} />
-                    <View style={styles.heartContainer}>
-                      <AnimatedHeart item={item} />
-                    </View>
+            <ScaleButton
+              style={[styles.mealCard, CARD_SHADOW]}
+              onPress={() => navigation.navigate('MealDetails', { meal: item })}
+            >
+              <View style={styles.mealImageContainer}>
+                {media ? (
+                  <Image source={{ uri: media }} style={styles.mealImage} />
+                ) : (
+                  <View style={styles.mealImageFallback}>
+                    <AppIcon name="food" size={32} color={THEME.colors.inkSubtle} />
                   </View>
-                  <View style={styles.mealContent}>
-                    <Text style={styles.mealName} numberOfLines={1}>
-                      {item.name}
-                    </Text>
-                    <Text style={styles.mealDesc} numberOfLines={1}>
-                      {item.description || item.category}
-                    </Text>
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.mealPrice}>
-                        {Number(item.price).toLocaleString()} XAF
-                      </Text>
-                      <TouchableOpacity
-                        style={styles.addBtn}
-                        onPress={(e) => {
-                          if (e && typeof e.stopPropagation === 'function') {
-                            e.stopPropagation();
-                          }
-                          addToCart(item);
-                        }}
-                      >
-                        <AppIcon name="plus" size={18} color="#FFFFFF" />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
+                )}
+                <View style={styles.heartContainer}>
+                  <AnimatedHeart item={item} size={18} />
                 </View>
-              </ScaleButton>
-            </View>
+              </View>
+              <View style={styles.mealContent}>
+                <Text style={styles.mealName} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                <Text style={styles.mealDesc} numberOfLines={1}>
+                  {item.restaurant_name ? `${item.restaurant_name} · ` : ''}
+                  {item.category || 'Dish'} · ★ {item.rating || 4.5}
+                </Text>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.mealPrice}>
+                    {Number(item.price).toLocaleString()} XAF
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.addBtn}
+                    onPress={(e) => {
+                      if (e && typeof e.stopPropagation === 'function') {
+                        e.stopPropagation();
+                      }
+                      addToCart(item);
+                    }}
+                    activeOpacity={0.82}
+                  >
+                    <AppIcon name="plus" size={18} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </ScaleButton>
           );
         }}
       />
@@ -170,75 +166,134 @@ export default function SeeAllScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    backgroundColor: '#FFFFFF',
-    paddingBottom: 15,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
+  searchWrap: {
+    backgroundColor: THEME.colors.surface,
     paddingHorizontal: 20,
     paddingTop: 12,
-  },
-  headerTitle: { fontSize: 19, fontWeight: '800', color: COLORS.dark },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.hairline,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
-    marginHorizontal: 20,
-    marginTop: 14,
-    borderRadius: 12,
+    backgroundColor: THEME.colors.canvas,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.md,
     height: 46,
-    paddingHorizontal: 14,
+    paddingLeft: 14,
+    paddingRight: 6,
   },
-  input: { flex: 1, marginLeft: 10, fontSize: 15, color: COLORS.dark },
-  list: { padding: 20, paddingBottom: 80 },
-  restCard: { flexDirection: 'row', borderRadius: 16, backgroundColor: '#FFFFFF', overflow: 'hidden', height: 108 },
-  restImage: { width: 108, height: '100%', resizeMode: 'cover' },
-  restContent: { flex: 1, padding: 12, justifyContent: 'center' },
-  restName: { fontSize: 16, fontWeight: '800', color: COLORS.dark, flex: 1, marginRight: 8 },
-  ratingBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFF8E1',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+  input: {
+    fontFamily: THEME.font,
+    flex: 1,
+    marginLeft: 10,
+    fontSize: 14.5,
+    fontWeight: '500',
+    color: THEME.colors.ink,
   },
-  ratingText: { fontWeight: 'bold', fontSize: 12, marginRight: 3, color: COLORS.dark },
-  tags: { fontSize: 12, color: COLORS.gray, marginVertical: 6 },
-  metaRow: { flexDirection: 'row', alignItems: 'center' },
-  metaItem: { flexDirection: 'row', alignItems: 'center', marginRight: 14 },
-  metaText: { fontSize: 12, fontWeight: '600', color: COLORS.gray, marginLeft: 4 },
-  mealCard: { borderRadius: 18, backgroundColor: '#FFFFFF', overflow: 'hidden' },
-  mealImageContainer: { height: 170, width: '100%', position: 'relative' },
-  mealImage: { width: '100%', height: '100%', resizeMode: 'cover' },
-  heartContainer: { position: 'absolute', top: 10, right: 10 },
-  mealContent: { padding: 14 },
-  mealName: { fontSize: 17, fontWeight: '800', color: COLORS.dark },
-  mealDesc: { fontSize: 12, color: COLORS.gray, marginTop: 2, marginBottom: 10 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  mealPrice: { fontSize: 17, fontWeight: '900', color: COLORS.primary },
-  addBtn: {
+  clearBtn: {
     width: 38,
     height: 38,
-    borderRadius: 19,
-    backgroundColor: COLORS.dark,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  list: { padding: 20, paddingBottom: 70 },
+  restCard: {
+    flexDirection: 'row',
+    borderRadius: THEME.radius.lg,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    overflow: 'hidden',
+    minHeight: 104,
+    marginBottom: 14,
+  },
+  restImage: { width: 104, height: '100%', resizeMode: 'cover' },
+  restImageFallback: {
+    width: 104,
+    backgroundColor: THEME.colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  restContent: { flex: 1, padding: 14, justifyContent: 'center' },
+  restName: {
+    fontFamily: THEME.font,
+    fontSize: 16,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    flex: 1,
+    marginRight: 8,
+  },
+  tags: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 3,
+    marginBottom: 8,
+  },
+  metaText: {
+    fontFamily: THEME.font,
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.colors.primaryDark,
+    ...TABULAR_NUMS,
+  },
+  mealCard: {
+    borderRadius: THEME.radius.lg,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    overflow: 'hidden',
+    marginBottom: 16,
+  },
+  mealImageContainer: {
+    height: 166,
+    width: '100%',
+    position: 'relative',
+    backgroundColor: THEME.colors.surfaceSubtle,
+  },
+  mealImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  mealImageFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  heartContainer: { position: 'absolute', top: 10, right: 10 },
+  mealContent: { padding: 14 },
+  mealName: {
+    fontFamily: THEME.font,
+    fontSize: 16.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+  },
+  mealDesc: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 3,
+    marginBottom: 10,
+  },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  mealPrice: {
+    fontFamily: THEME.font,
+    fontSize: 16,
+    fontWeight: '800',
+    color: THEME.colors.primaryDark,
+    ...TABULAR_NUMS,
+  },
+  addBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyState: { alignItems: 'center', marginTop: 80 },
-  emptyText: { color: COLORS.gray, fontSize: 16, fontWeight: '600', marginTop: 10 },
+  emptyText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.inkMuted,
+    fontSize: 15,
+    fontWeight: '600',
+    marginTop: 12,
+  },
 });

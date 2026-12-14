@@ -17,26 +17,25 @@ import { CartContext } from '../context/CartContext';
 import { FavoritesContext } from '../context/FavoritesContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { updateUserProfile } from '../api/client';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, ELEVATED_SHADOW } from '../constants/theme';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import ZamdeyLogo from '../components/ZamdeyLogo';
 
-const COLORS = {
-  primary: '#00B14F',
-  dark: '#0A2533',
-  background: '#F8F9FA',
-  white: '#FFFFFF',
-  gray: '#9CA3AF',
-  red: '#FF4D4D',
-};
-
-const MenuOption = ({ icon, title, onPress, color = COLORS.dark, isLast }) => (
-  <TouchableOpacity style={[styles.menuOption, isLast && { borderBottomWidth: 0 }]} onPress={onPress}>
-    <View style={[styles.menuIconBox, { backgroundColor: `${color}15` }]}>
-      <AppIcon name={icon} size={20} color={color} />
+const MenuOption = ({ icon, title, subtitle, onPress, color = THEME.colors.ink, bgColor = THEME.colors.canvas, isLast }) => (
+  <TouchableOpacity
+    style={[styles.menuOption, isLast && { borderBottomWidth: 0 }]}
+    onPress={onPress}
+    activeOpacity={0.75}
+  >
+    <View style={[styles.menuIconBox, { backgroundColor: bgColor }]}>
+      <AppIcon name={icon} size={19} color={color} />
     </View>
-    <Text style={styles.menuTitle}>{title}</Text>
-    <AppIcon name="chevron-right" size={18} color={COLORS.gray} />
+    <View style={styles.menuCopy}>
+      <Text style={styles.menuTitle}>{title}</Text>
+      {subtitle ? <Text style={styles.menuSub}>{subtitle}</Text> : null}
+    </View>
+    <AppIcon name="chevron-right" size={18} color={THEME.colors.inkSubtle} />
   </TouchableOpacity>
 );
 
@@ -87,7 +86,7 @@ export default function ProfileScreen() {
       };
       await setUser(updatedUser);
       setEditModalVisible(false);
-      feedback?.showToast?.('Profile updated!');
+      feedback?.showToast?.('Profile updated');
     } catch (error) {
       feedback?.showAlert?.('Update Error', error.message || 'Could not update profile.');
     } finally {
@@ -127,12 +126,13 @@ export default function ProfileScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.guestContainer}>
           <View style={styles.guestLogoFrame}>
-            <ZamdeyLogo variant="full-light" width={88} />
+            <ZamdeyLogo variant="full-light" width={82} />
           </View>
           <Text style={styles.guestTitle}>Join Zamdey Food</Text>
           <Text style={styles.guestSub}>
-            Sign in to save your addresses, view order history, and manage Mobile Money numbers.
+            Sign in to save your delivery addresses, view order history, and manage Mobile Money numbers.
           </Text>
+
           <ScaleButton
             style={styles.loginBtn}
             onPress={async () => {
@@ -144,19 +144,22 @@ export default function ProfileScreen() {
             }}
           >
             <Text style={styles.loginBtnText}>Sign In / Create Account</Text>
+            <AppIcon name="arrow-right" size={18} color={THEME.colors.white} />
           </ScaleButton>
 
           <TouchableOpacity
             style={styles.guestTrackBtn}
             onPress={() => navigation.navigate('OrderHistory')}
+            activeOpacity={0.8}
           >
-            <AppIcon name="moped" size={17} color={COLORS.dark} />
+            <AppIcon name="moped" size={18} color={THEME.colors.ink} />
             <Text style={styles.guestTrackText}>Track My Orders</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.guestSupportBtn}
             onPress={() => navigation.navigate('Support')}
+            activeOpacity={0.75}
           >
             <Text style={styles.guestSupportText}>Need Help? Contact Support</Text>
           </TouchableOpacity>
@@ -165,22 +168,37 @@ export default function ProfileScreen() {
     );
   }
 
+  const displayName = user.name || user.full_name || 'Zamdey Member';
+  const initial = displayName.charAt(0).toUpperCase();
+
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <View style={styles.pageTitleRow}>
+          <Text style={styles.pageTitle}>Profile</Text>
+        </View>
+
         <View style={styles.headerCard}>
           <View style={styles.avatarContainer}>
-            <Text style={styles.avatarText}>
-              {user.name ? user.name.charAt(0).toUpperCase() : 'Z'}
-            </Text>
+            <Text style={styles.avatarText}>{initial}</Text>
           </View>
           <View style={styles.userInfo}>
-            <Text style={styles.userName}>{user.name || user.full_name}</Text>
-            <Text style={styles.userEmail}>{user.email}</Text>
+            <Text style={styles.userName} numberOfLines={1}>
+              {displayName}
+            </Text>
+            <Text style={styles.userEmail} numberOfLines={1}>
+              {user.email}
+            </Text>
             {user.phone ? <Text style={styles.userPhone}>{user.phone}</Text> : null}
           </View>
-          <TouchableOpacity style={styles.editIconBtn} onPress={() => setEditModalVisible(true)}>
-            <AppIcon name="pencil-outline" size={19} color={COLORS.dark} />
+          <TouchableOpacity
+            style={styles.editIconBtn}
+            onPress={() => setEditModalVisible(true)}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile"
+          >
+            <AppIcon name="pencil-outline" size={18} color={THEME.colors.ink} />
           </TouchableOpacity>
         </View>
 
@@ -190,26 +208,34 @@ export default function ProfileScreen() {
             <MenuOption
               icon="receipt"
               title="Order History"
+              subtitle="Past deliveries and live tracking"
               onPress={() => navigation.navigate('OrderHistory')}
-              color="#3B82F6"
+              color={THEME.colors.info}
+              bgColor={THEME.colors.infoSoft}
             />
             <MenuOption
               icon="map-marker-outline"
               title="Delivery Addresses"
+              subtitle="Saved landmarks and drop-off points"
               onPress={() => navigation.navigate('Address')}
-              color="#EF4444"
+              color={THEME.colors.primaryDark}
+              bgColor={THEME.colors.primarySoft}
             />
             <MenuOption
               icon="credit-card-outline"
               title="Mobile Money & Payment"
+              subtitle="Saved MTN MoMo numbers"
               onPress={() => navigation.navigate('PaymentMethods')}
-              color="#F59E0B"
+              color={THEME.colors.warning}
+              bgColor={THEME.colors.warningSoft}
             />
             <MenuOption
               icon="account-outline"
               title="Edit Personal Info"
+              subtitle="Name, email, and contact phone"
               onPress={() => setEditModalVisible(true)}
-              color="#10B981"
+              color={THEME.colors.ink}
+              bgColor={THEME.colors.canvasAlt}
               isLast
             />
           </View>
@@ -221,14 +247,18 @@ export default function ProfileScreen() {
             <MenuOption
               icon="bell-ring-outline"
               title="Notifications"
+              subtitle="Push alerts and order updates"
               onPress={() => navigation.navigate('Notifications')}
-              color="#8B5CF6"
+              color={THEME.colors.primaryDark}
+              bgColor={THEME.colors.primarySoft}
             />
             <MenuOption
               icon="headset"
               title="Help & Support"
+              subtitle="Complaints, WhatsApp, and FAQs"
               onPress={() => navigation.navigate('Support')}
-              color="#14B8A6"
+              color={THEME.colors.ink}
+              bgColor={THEME.colors.canvasAlt}
               isLast
             />
           </View>
@@ -237,6 +267,7 @@ export default function ProfileScreen() {
         <View style={styles.sectionBox}>
           <TouchableOpacity
             style={styles.logoutBtn}
+            activeOpacity={0.8}
             onPress={() =>
               feedback?.showAlert?.('Log Out', 'Are you sure you want to log out?', [
                 { text: 'Cancel', style: 'cancel' },
@@ -244,18 +275,19 @@ export default function ProfileScreen() {
               ])
             }
           >
-            <AppIcon name="logout" size={19} color={COLORS.dark} />
+            <AppIcon name="logout" size={18} color={THEME.colors.ink} />
             <Text style={styles.logoutText}>Log Out</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.deleteAccountBtn}
+            activeOpacity={0.75}
             onPress={() => {
               setDeleteConfirmText('');
               setDeleteModalVisible(true);
             }}
           >
-            <AppIcon name="delete-outline" size={18} color={COLORS.red} />
+            <AppIcon name="delete-outline" size={17} color={THEME.colors.danger} />
             <Text style={styles.deleteAccountText}>Delete My Account</Text>
           </TouchableOpacity>
         </View>
@@ -265,23 +297,29 @@ export default function ProfileScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Edit Profile</Text>
+            <Text style={styles.modalLabel}>Full Name</Text>
             <TextInput
               style={styles.input}
               placeholder="Full Name"
+              placeholderTextColor={THEME.colors.inkSubtle}
               value={editName}
               onChangeText={setEditName}
             />
+            <Text style={styles.modalLabel}>Email Address</Text>
             <TextInput
               style={styles.input}
               placeholder="Email Address"
+              placeholderTextColor={THEME.colors.inkSubtle}
               value={editEmail}
               onChangeText={setEditEmail}
               keyboardType="email-address"
               autoCapitalize="none"
             />
+            <Text style={styles.modalLabel}>Phone Number</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, TABULAR_NUMS]}
               placeholder="Phone Number (e.g. 670 12 34 56)"
+              placeholderTextColor={THEME.colors.inkSubtle}
               value={editPhone}
               onChangeText={setEditPhone}
               keyboardType="phone-pad"
@@ -292,7 +330,7 @@ export default function ProfileScreen() {
               </TouchableOpacity>
               <TouchableOpacity style={styles.saveBtn} onPress={handleSaveProfile} disabled={saving}>
                 {saving ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
+                  <ActivityIndicator color={THEME.colors.white} size="small" />
                 ) : (
                   <Text style={styles.saveBtnText}>Save</Text>
                 )}
@@ -310,8 +348,9 @@ export default function ProfileScreen() {
               Type DELETE below to permanently remove your account, saved addresses, payment numbers, and order history.
             </Text>
             <TextInput
-              style={[styles.input, { textAlign: 'center', fontWeight: '800' }]}
+              style={[styles.input, styles.deleteConfirmInput]}
               placeholder="Type DELETE"
+              placeholderTextColor={THEME.colors.inkSubtle}
               value={deleteConfirmText}
               onChangeText={setDeleteConfirmText}
               autoCapitalize="characters"
@@ -321,12 +360,12 @@ export default function ProfileScreen() {
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.saveBtn, { backgroundColor: COLORS.red }]}
+                style={[styles.saveBtn, { backgroundColor: THEME.colors.danger }]}
                 onPress={handleConfirmDeleteAccount}
                 disabled={deleting}
               >
                 {deleting ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
+                  <ActivityIndicator color={THEME.colors.white} size="small" />
                 ) : (
                   <Text style={styles.saveBtnText}>Delete</Text>
                 )}
@@ -340,114 +379,246 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  guestContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
+  scrollContent: { paddingBottom: 110 },
+  pageTitleRow: {
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 10,
+  },
+  pageTitle: {
+    fontFamily: THEME.font,
+    fontSize: 24,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    letterSpacing: -0.5,
+  },
+  guestContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 28,
+  },
   guestLogoFrame: {
-    width: 124,
-    height: 124,
-    borderRadius: 34,
-    backgroundColor: COLORS.dark,
+    width: 112,
+    height: 112,
+    borderRadius: 28,
+    backgroundColor: THEME.colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(0, 209, 79, 0.32)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 177, 79, 0.3)',
   },
-  guestTitle: { fontSize: 24, fontWeight: '900', color: COLORS.dark, marginTop: 18, marginBottom: 8 },
-  guestSub: { fontSize: 14, color: COLORS.gray, textAlign: 'center', lineHeight: 21, marginBottom: 28 },
+  guestTitle: {
+    fontFamily: THEME.font,
+    fontSize: 23,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    marginTop: 20,
+    marginBottom: 8,
+    letterSpacing: -0.4,
+  },
+  guestSub: {
+    fontFamily: THEME.font,
+    fontSize: 14,
+    color: THEME.colors.inkMuted,
+    textAlign: 'center',
+    lineHeight: 21,
+    marginBottom: 28,
+    maxWidth: 320,
+  },
   loginBtn: {
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 32,
-    paddingVertical: 15,
-    borderRadius: 28,
-    marginBottom: 12,
-  },
-  loginBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  guestTrackBtn: {
+    width: '100%',
+    maxWidth: 320,
+    height: 52,
+    backgroundColor: THEME.colors.primary,
+    borderRadius: THEME.radius.md,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-    borderRadius: 16,
     marginBottom: 12,
   },
-  guestTrackText: { color: COLORS.dark, fontWeight: '800', fontSize: 14 },
-  guestSupportBtn: { paddingVertical: 8 },
-  guestSupportText: { color: '#64748B', fontWeight: '700', fontSize: 13 },
+  loginBtnText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.white,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  guestTrackBtn: {
+    width: '100%',
+    maxWidth: 320,
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.md,
+    marginBottom: 12,
+    ...CARD_SHADOW,
+  },
+  guestTrackText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.ink,
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  guestSupportBtn: {
+    minHeight: THEME.hitTarget,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  guestSupportText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.inkMuted,
+    fontWeight: '600',
+    fontSize: 13.5,
+  },
   headerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    marginHorizontal: 20,
-    marginTop: 16,
-    borderRadius: 20,
+    backgroundColor: THEME.colors.surface,
+    padding: 16,
+    marginHorizontal: 16,
+    marginTop: 4,
+    borderRadius: THEME.radius.lg,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    ...CARD_SHADOW,
   },
   avatarContainer: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: COLORS.primary,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: 24, fontWeight: '900', color: '#FFFFFF' },
-  userInfo: { flex: 1, marginLeft: 14 },
-  userName: { fontSize: 18, fontWeight: '900', color: COLORS.dark },
-  userEmail: { fontSize: 13, color: COLORS.gray, marginTop: 2 },
-  userPhone: { fontSize: 12, color: COLORS.primary, fontWeight: '700', marginTop: 2 },
+  avatarText: {
+    fontFamily: THEME.font,
+    fontSize: 22,
+    fontWeight: '800',
+    color: THEME.colors.white,
+  },
+  userInfo: { flex: 1, marginLeft: 14, marginRight: 8 },
+  userName: {
+    fontFamily: THEME.font,
+    fontSize: 17,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    letterSpacing: -0.3,
+  },
+  userEmail: {
+    fontFamily: THEME.font,
+    fontSize: 13,
+    color: THEME.colors.inkMuted,
+    marginTop: 2,
+  },
+  userPhone: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.primaryDark,
+    fontWeight: '700',
+    marginTop: 2,
+    ...TABULAR_NUMS,
+  },
   editIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F1F5F9',
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.canvas,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sectionBox: { marginTop: 20, paddingHorizontal: 20 },
-  sectionHeader: { fontSize: 13, fontWeight: '800', color: '#64748B', marginBottom: 8, marginLeft: 4 },
-  menuCard: { backgroundColor: '#FFFFFF', borderRadius: 20, paddingHorizontal: 14 },
+  sectionBox: { marginTop: 20, paddingHorizontal: 16 },
+  sectionHeader: {
+    fontFamily: THEME.font,
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.inkMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  menuCard: {
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.lg,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    ...CARD_SHADOW,
+  },
   menuOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    minHeight: 60,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: THEME.colors.hairline,
   },
   menuIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
   },
-  menuTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: COLORS.dark },
+  menuCopy: { flex: 1, paddingRight: 8 },
+  menuTitle: {
+    fontFamily: THEME.font,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+  },
+  menuSub: {
+    fontFamily: THEME.font,
+    fontSize: 12,
+    fontWeight: '500',
+    color: THEME.colors.inkMuted,
+    marginTop: 1,
+  },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingVertical: 14,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.md,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    height: 48,
     gap: 8,
-    marginBottom: 12,
+    marginBottom: 10,
+    ...CARD_SHADOW,
   },
-  logoutText: { fontSize: 15, fontWeight: '800', color: COLORS.dark },
+  logoutText: {
+    fontFamily: THEME.font,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+  },
   deleteAccountBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
+    minHeight: THEME.hitTarget,
     gap: 6,
   },
-  deleteAccountText: { fontSize: 13, fontWeight: '700', color: COLORS.red },
+  deleteAccountText: {
+    fontFamily: THEME.font,
+    fontSize: 13,
+    fontWeight: '600',
+    color: THEME.colors.danger,
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(10, 37, 51, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -455,24 +626,79 @@ const styles = StyleSheet.create({
   modalContent: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.xl,
     padding: 22,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    ...ELEVATED_SHADOW,
   },
-  modalTitle: { fontSize: 19, fontWeight: '900', color: COLORS.dark, marginBottom: 12 },
-  deleteSub: { fontSize: 13, color: '#64748B', marginBottom: 14, lineHeight: 19 },
+  modalTitle: {
+    fontFamily: THEME.font,
+    fontSize: 18,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    marginBottom: 14,
+  },
+  modalLabel: {
+    fontFamily: THEME.font,
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.inkSecondary,
+    marginBottom: 6,
+  },
+  deleteSub: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    color: THEME.colors.inkMuted,
+    marginBottom: 14,
+    lineHeight: 19,
+  },
   input: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
+    fontFamily: THEME.font,
+    backgroundColor: THEME.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.md,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    height: 46,
     marginBottom: 12,
-    fontSize: 15,
-    color: COLORS.dark,
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+  },
+  deleteConfirmInput: {
+    textAlign: 'center',
+    fontWeight: '800',
+    letterSpacing: 1,
   },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  cancelBtn: { flex: 1, backgroundColor: '#F1F5F9', paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
-  cancelBtnText: { fontWeight: '700', color: '#475569' },
-  saveBtn: { flex: 1, backgroundColor: COLORS.primary, paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
-  saveBtnText: { fontWeight: '800', color: '#FFFFFF' },
+  cancelBtn: {
+    flex: 1,
+    height: 44,
+    backgroundColor: THEME.colors.canvasAlt,
+    borderRadius: THEME.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelBtnText: {
+    fontFamily: THEME.font,
+    fontWeight: '700',
+    color: THEME.colors.inkSecondary,
+    fontSize: 14,
+  },
+  saveBtn: {
+    flex: 1,
+    height: 44,
+    backgroundColor: THEME.colors.primary,
+    borderRadius: THEME.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnText: {
+    fontFamily: THEME.font,
+    fontWeight: '700',
+    color: THEME.colors.white,
+    fontSize: 14,
+  },
 });

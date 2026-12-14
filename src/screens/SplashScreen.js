@@ -4,35 +4,29 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { getZones } from '../api/client';
 import ZamdeyLogo from '../components/ZamdeyLogo';
-
-const COLORS = {
-  primary: '#00B14F',
-  accent: '#A3FF2E',
-  dark: '#0A2533',
-  deepDark: '#071A24',
-  white: '#FFFFFF',
-};
+import { THEME } from '../constants/theme';
 
 export default function SplashScreen() {
   const navigation = useNavigation();
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.85)).current;
+  const scaleAnim = useRef(new Animated.Value(0.92)).current;
 
   useEffect(() => {
     Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 450, useNativeDriver: false }),
-      Animated.spring(scaleAnim, { toValue: 1, friction: 6, useNativeDriver: false }),
+      Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: false }),
+      Animated.spring(scaleAnim, { toValue: 1, friction: 7, useNativeDriver: false }),
     ]).start();
 
     const init = async () => {
-      const [hasOpenedApp, hasSeenOnboarding, savedLocRaw, userString, backendZones] = await Promise.all([
-        AsyncStorage.getItem('hasOpenedApp'),
-        AsyncStorage.getItem('hasSeenOnboarding'),
-        AsyncStorage.getItem('userLocation'),
-        AsyncStorage.getItem('user'),
-        getZones(),
-        new Promise((resolve) => setTimeout(resolve, 650)),
-      ]);
+      const [hasOpenedApp, hasSeenOnboarding, savedLocRaw, userString, backendZones] =
+        await Promise.all([
+          AsyncStorage.getItem('hasOpenedApp'),
+          AsyncStorage.getItem('hasSeenOnboarding'),
+          AsyncStorage.getItem('userLocation'),
+          AsyncStorage.getItem('user'),
+          getZones(),
+          new Promise((resolve) => setTimeout(resolve, 600)),
+        ]);
 
       let hasValidZone = false;
       if (savedLocRaw && Array.isArray(backendZones) && backendZones.length > 0) {
@@ -59,7 +53,12 @@ export default function SplashScreen() {
         }
       }
 
-      if (!hasValidZone && Array.isArray(backendZones) && backendZones.length > 0 && (userString || hasOpenedApp === 'true' || hasSeenOnboarding)) {
+      if (
+        !hasValidZone &&
+        Array.isArray(backendZones) &&
+        backendZones.length > 0 &&
+        (userString || hasOpenedApp === 'true' || hasSeenOnboarding)
+      ) {
         const defaultZone = backendZones[0];
         await AsyncStorage.setItem(
           'userLocation',
@@ -95,14 +94,12 @@ export default function SplashScreen() {
           { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
         ]}
       >
-        <ZamdeyLogo variant="full-light" width={186} />
-        <View style={styles.taglinePill}>
-          <Text style={styles.subtitle}>Food Delivery</Text>
-        </View>
+        <ZamdeyLogo variant="full-light" width={180} />
+        <Text style={styles.subtitle}>Fresh local meals delivered</Text>
       </Animated.View>
 
       <View style={styles.loader}>
-        <ActivityIndicator size="small" color={COLORS.primary} />
+        <ActivityIndicator size="small" color={THEME.colors.primary} />
       </View>
     </View>
   );
@@ -111,47 +108,40 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: THEME.colors.ink,
     justifyContent: 'center',
     alignItems: 'center',
     minHeight: 600,
     overflow: 'hidden',
     ...(Platform.OS === 'web'
       ? {
-          backgroundImage: 'radial-gradient(circle at 50% 42%, #0F3547 0%, #0A2533 55%, #061822 100%)',
+          backgroundImage:
+            'radial-gradient(circle at 50% 42%, #0F3547 0%, #0A2533 55%, #061822 100%)',
         }
       : {}),
   },
   ambientGlowOuter: {
     position: 'absolute',
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: 'rgba(0, 177, 79, 0.12)',
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: 'rgba(0, 177, 79, 0.11)',
   },
   ambientGlowInner: {
     position: 'absolute',
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-    backgroundColor: 'rgba(163, 255, 46, 0.07)',
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: 'rgba(163, 255, 46, 0.06)',
   },
   logoContainer: { alignItems: 'center' },
-  taglinePill: {
-    marginTop: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0, 177, 79, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 209, 79, 0.28)',
-  },
   subtitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: 'rgba(236, 253, 245, 0.92)',
-    letterSpacing: 2.6,
-    textTransform: 'uppercase',
+    fontFamily: THEME.font,
+    marginTop: 14,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: 'rgba(236, 253, 245, 0.78)',
+    letterSpacing: 0.3,
   },
   loader: { position: 'absolute', bottom: 48 },
 });

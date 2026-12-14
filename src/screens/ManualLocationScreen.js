@@ -13,8 +13,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { getZones } from '../api/client';
 import AppIcon from '../components/AppIcon';
-
-const COLORS = { primary: '#00B14F', dark: '#0A2533', background: '#F5F7FA', card: '#FFFFFF', gray: '#9CA3AF' };
+import ScreenHeader from '../components/ScreenHeader';
+import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 
 export default function ManualLocationScreen() {
   const navigation = useNavigation();
@@ -57,66 +57,85 @@ export default function ManualLocationScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <AppIcon name="arrow-left" size={22} color={COLORS.dark} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Delivery Zones</Text>
-        <TouchableOpacity onPress={loadZones} style={styles.backBtn}>
-          <AppIcon name="refresh" size={18} color={COLORS.dark} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="Delivery Zones"
+        onBack={() => navigation.goBack()}
+        rightAction={
+          <TouchableOpacity
+            onPress={loadZones}
+            style={styles.refreshBtn}
+            activeOpacity={0.75}
+            accessibilityLabel="Refresh zones"
+          >
+            <AppIcon name="refresh" size={18} color={THEME.colors.ink} />
+          </TouchableOpacity>
+        }
+      />
 
       <View style={styles.content}>
         <View style={styles.inputBox}>
-          <AppIcon name="magnify" size={20} color="#888888" />
+          <AppIcon name="magnify" size={19} color={THEME.colors.inkSubtle} />
           <TextInput
             style={styles.input}
-            placeholder="Search active zones..."
-            placeholderTextColor="#9CA3AF"
+            placeholder="Search quarters and zones..."
+            placeholderTextColor={THEME.colors.inkSubtle}
             value={searchText}
             onChangeText={setSearchText}
           />
           {searchText.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchText('')}>
-              <AppIcon name="close-circle" size={18} color="#9CA3AF" />
+            <TouchableOpacity
+              onPress={() => setSearchText('')}
+              style={styles.clearBtn}
+              accessibilityLabel="Clear search"
+            >
+              <AppIcon name="close-circle" size={18} color={THEME.colors.inkSubtle} />
             </TouchableOpacity>
           )}
         </View>
 
-        <Text style={styles.sectionTitle}>Active Serviced Zones ({filtered.length})</Text>
+        <Text style={styles.sectionTitle}>
+          Active serviced zones · {filtered.length}
+        </Text>
 
         {loading ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
-            <Text style={styles.statusText}>Loading zones from backend...</Text>
+            <ActivityIndicator size="large" color={THEME.colors.primary} />
+            <Text style={styles.statusText}>Loading delivery zones...</Text>
           </View>
         ) : (
           <FlatList
             data={filtered}
             keyExtractor={(item) => item.id.toString()}
             showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 32 }}
             ListEmptyComponent={
               <View style={styles.centerBox}>
-                <AppIcon name="map-marker-off" size={44} color={COLORS.gray} />
-                <Text style={styles.emptyTitle}>No matching active zones</Text>
+                <AppIcon name="map-marker-off" size={42} color={THEME.colors.inkSubtle} />
+                <Text style={styles.emptyTitle}>No matching zones</Text>
                 <Text style={styles.statusText}>
-                  Only zones configured in the admin dashboard are available for delivery.
+                  Try another neighborhood name or refresh the list.
                 </Text>
               </View>
             }
             renderItem={({ item }) => (
-              <TouchableOpacity style={styles.cityRow} onPress={() => handleSave(item)}>
+              <TouchableOpacity
+                style={[styles.cityRow, CARD_SHADOW]}
+                onPress={() => handleSave(item)}
+                activeOpacity={0.78}
+              >
                 <View style={styles.iconBox}>
-                  <AppIcon name="map-marker-outline" size={20} color={COLORS.primary} />
+                  <AppIcon name="map-marker-outline" size={19} color={THEME.colors.primaryDark} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.cityText}>{item.name}</Text>
                   <Text style={styles.feeText}>
-                    Delivery Fee: {Number(item.delivery_fee || 0).toLocaleString()} XAF
+                    Delivery ·{' '}
+                    {Number(item.delivery_fee || 0) === 0
+                      ? 'Free'
+                      : `${Number(item.delivery_fee || 0).toLocaleString()} XAF`}
                   </Text>
                 </View>
-                <AppIcon name="chevron-right" size={20} color="#CCCCCC" />
+                <AppIcon name="chevron-right" size={18} color={THEME.colors.inkSubtle} />
               </TouchableOpacity>
             )}
           />
@@ -127,62 +146,106 @@ export default function ManualLocationScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: COLORS.card,
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
+  refreshBtn: {
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.canvas,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontSize: 18, fontWeight: '800', color: COLORS.dark },
   content: { padding: 20, flex: 1 },
   inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.card,
-    paddingHorizontal: 14,
-    height: 50,
-    borderRadius: 12,
-    marginBottom: 20,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    paddingLeft: 14,
+    paddingRight: 6,
+    height: 48,
+    borderRadius: THEME.radius.md,
+    marginBottom: 18,
   },
-  input: { flex: 1, marginLeft: 10, fontSize: 15, color: COLORS.dark },
+  input: {
+    fontFamily: THEME.font,
+    flex: 1,
+    marginLeft: 10,
+    fontSize: 14.5,
+    fontWeight: '500',
+    color: THEME.colors.ink,
+  },
+  clearBtn: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sectionTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#888888',
-    marginBottom: 14,
-    textTransform: 'uppercase',
+    fontFamily: THEME.font,
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.inkMuted,
+    marginBottom: 12,
+    ...TABULAR_NUMS,
   },
-  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 50, paddingHorizontal: 20 },
-  emptyTitle: { fontSize: 16, fontWeight: '800', color: COLORS.dark, marginTop: 12 },
-  statusText: { fontSize: 13, color: COLORS.gray, textAlign: 'center', marginTop: 8, lineHeight: 19 },
+  centerBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 50,
+    paddingHorizontal: 20,
+  },
+  emptyTitle: {
+    fontFamily: THEME.font,
+    fontSize: 16,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginTop: 12,
+  },
+  statusText: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    color: THEME.colors.inkMuted,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 20,
+  },
   cityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.card,
-    padding: 14,
-    borderRadius: 12,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    minHeight: 62,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: THEME.radius.lg,
     marginBottom: 10,
   },
   iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F0FDF4',
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: THEME.colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
   },
-  cityText: { fontSize: 15, fontWeight: '700', color: COLORS.dark },
-  feeText: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  cityText: {
+    fontFamily: THEME.font,
+    fontSize: 15,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+  },
+  feeText: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 2,
+    ...TABULAR_NUMS,
+  },
 });

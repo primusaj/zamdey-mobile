@@ -17,29 +17,16 @@ import { CartContext } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { NotificationContext } from '../context/NotificationContext';
-import { JAKARTA_FONT } from '../constants/typography';
 import ScaleButton from '../components/ScaleButton';
-import GradientBox from '../components/GradientBox';
 import AppIcon from '../components/AppIcon';
+import ScreenHeader from '../components/ScreenHeader';
+import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 import { createOrder, getOrderPreview, getRestaurants, trackOrderStatus } from '../api/client';
 import {
   initiatePayment,
   pollPaymentStatus,
   validateCameroonPhone,
 } from '../services/pawapay';
-
-const COLORS = {
-  primary: '#FFCC00',
-  dark: '#0A2533',
-  background: '#F5F7FA',
-  white: '#FFFFFF',
-  green: '#00B14F',
-  greenSoft: '#ECFDF5',
-  gray: '#9CA3AF',
-  muted: '#64748B',
-  border: '#E2E8F0',
-  red: '#FF4D4D',
-};
 
 const extractRestaurantPhone = (res, fallbackItem) =>
   res?.phone ||
@@ -59,10 +46,10 @@ export default function CheckoutScreen() {
   const { refreshNotifications } = useContext(NotificationContext) || {};
 
   const [loading, setLoading] = useState(false);
-  const [paymentStage, setPaymentStage] = useState(null); // null | 'INITIATING' | 'WAITING_PIN' | 'FAILED'
+  const [paymentStage, setPaymentStage] = useState(null);
   const [paymentError, setPaymentError] = useState('');
-  const [deliveryMode, setDeliveryMode] = useState('delivery'); // 'delivery' | 'pickup'
-  const [paymentMethod, setPaymentMethod] = useState('MTN_MOMO_CMR'); // 'MTN_MOMO_CMR' | 'CASH_ON_DELIVERY'
+  const [deliveryMode, setDeliveryMode] = useState('delivery');
+  const [paymentMethod, setPaymentMethod] = useState('MTN_MOMO_CMR');
 
   const [deliveryFee, setDeliveryFee] = useState(1000);
   const [isCalculating, setIsCalculating] = useState(false);
@@ -306,323 +293,338 @@ export default function CheckoutScreen() {
   const displayRestaurantLocation =
     restaurantDetails?.location || cartItems[0]?.restaurant_location || 'Bamenda';
   const displayRestaurantPhone = restaurantDetails?.phone || cartItems[0]?.restaurant_phone || null;
+  const totalItemsCount = cartItems.reduce((s, i) => s + Number(i.quantity || 1), 0);
 
   return (
     <SafeAreaView style={styles.container}>
-      <GradientBox colors={['#F1F5F9', '#E2E8F0']} style={styles.bgGradient}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-            <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
+      <ScreenHeader
+        title="Checkout"
+        subtitle={displayRestaurantName}
+        onBack={() => navigation.goBack()}
+      />
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Fulfillment Mode Segmented Toggle */}
+        <View style={styles.segmentedTrack}>
+          <TouchableOpacity
+            style={[styles.segmentBtn, deliveryMode === 'delivery' && styles.segmentBtnActive]}
+            onPress={() => setDeliveryMode('delivery')}
+            activeOpacity={0.8}
+          >
+            <AppIcon
+              name="moped"
+              size={17}
+              color={deliveryMode === 'delivery' ? THEME.colors.ink : THEME.colors.inkMuted}
+            />
+            <Text
+              style={[styles.segmentText, deliveryMode === 'delivery' && styles.segmentTextActive]}
+            >
+              Delivery
+            </Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Checkout</Text>
-          <View style={{ width: 40 }} />
+
+          <TouchableOpacity
+            style={[styles.segmentBtn, deliveryMode === 'pickup' && styles.segmentBtnActive]}
+            onPress={() => setDeliveryMode('pickup')}
+            activeOpacity={0.8}
+          >
+            <AppIcon
+              name="walk"
+              size={17}
+              color={deliveryMode === 'pickup' ? THEME.colors.ink : THEME.colors.inkMuted}
+            />
+            <Text
+              style={[styles.segmentText, deliveryMode === 'pickup' && styles.segmentTextActive]}
+            >
+              Pick Up (Free)
+            </Text>
+          </TouchableOpacity>
         </View>
 
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120 }}>
-          {/* Delivery vs Pick Up Toggle */}
-          <View style={styles.toggleContainer}>
-            <TouchableOpacity
-              style={[styles.toggleBtn, deliveryMode === 'delivery' && styles.toggleBtnActive]}
-              onPress={() => setDeliveryMode('delivery')}
-            >
-              <AppIcon
-                name="moped"
-                size={18}
-                color={deliveryMode === 'delivery' ? COLORS.white : COLORS.dark}
-              />
-              <Text
-                style={[styles.toggleText, deliveryMode === 'delivery' && styles.toggleTextActive]}
-              >
-                Delivery
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.toggleBtn, deliveryMode === 'pickup' && styles.toggleBtnActive]}
-              onPress={() => setDeliveryMode('pickup')}
-            >
-              <AppIcon
-                name="walk"
-                size={18}
-                color={deliveryMode === 'pickup' ? COLORS.white : COLORS.dark}
-              />
-              <Text
-                style={[styles.toggleText, deliveryMode === 'pickup' && styles.toggleTextActive]}
-              >
-                Pick Up (Free)
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Actual Restaurant & Direct Kitchen Number */}
-          <Text style={styles.sectionLabel}>
-            {deliveryMode === 'pickup' ? 'Pick Up Restaurant' : 'Preparing Restaurant'}
-          </Text>
-          <View style={styles.restaurantCard}>
-            <View style={styles.restaurantTopRow}>
-              <View style={styles.restaurantIconBox}>
-                <AppIcon name="store" size={20} color={COLORS.green} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.dynamicResName} numberOfLines={1}>
-                  {displayRestaurantName}
-                </Text>
-                <Text style={styles.dynamicText} numberOfLines={1}>
-                  {displayRestaurantLocation}
-                </Text>
-              </View>
+        {/* Preparing Kitchen & Actual Kitchen Phone */}
+        <Text style={styles.sectionLabel}>
+          {deliveryMode === 'pickup' ? 'Pick up kitchen' : 'Preparing kitchen'}
+        </Text>
+        <View style={[styles.card, CARD_SHADOW]}>
+          <View style={styles.restaurantTopRow}>
+            <View style={styles.restaurantIconBox}>
+              <AppIcon name="store" size={20} color={THEME.colors.primaryDark} />
             </View>
-
-            {displayRestaurantPhone ? (
-              <View style={styles.restaurantPhoneBar}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.restaurantPhoneLabel}>Restaurant Number</Text>
-                  <Text style={styles.restaurantPhoneValue}>{displayRestaurantPhone}</Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.callVendorBtn}
-                  onPress={() => Linking.openURL(`tel:${displayRestaurantPhone}`).catch(() => {})}
-                  activeOpacity={0.85}
-                >
-                  <AppIcon name="phone" size={14} color="#FFFFFF" />
-                  <Text style={styles.callVendorText}>Call</Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
-            {deliveryMode === 'pickup' ? (
-              <Text style={styles.pickupHint}>
-                Collect directly from {displayRestaurantName} counter with your order PIN.
+            <View style={{ flex: 1 }}>
+              <Text style={styles.dynamicResName} numberOfLines={1}>
+                {displayRestaurantName}
               </Text>
-            ) : null}
-          </View>
-
-          {/* Basket Preview */}
-          <Text style={styles.sectionLabel}>
-            Basket ({cartItems.reduce((s, i) => s + i.quantity, 0)} items)
-          </Text>
-          <View style={styles.glassCard}>
-            {cartItems.map((item) => (
-              <View key={item.menu_item_id || item.id} style={styles.basketItemRow}>
-                <Text style={styles.basketQty}>{item.quantity}x</Text>
-                <Text style={styles.basketName} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={styles.basketPrice}>
-                  {(item.price * item.quantity).toLocaleString()} XAF
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          {/* Contact Info */}
-          <Text style={styles.sectionLabel}>Your Contact Info</Text>
-          <View style={styles.glassCard}>
-            <View style={styles.rowStart}>
-              <View style={[styles.iconBox, { backgroundColor: 'rgba(0, 177, 79, 0.12)' }]}>
-                <AppIcon name="account" size={20} color={COLORS.green} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.inputLabel}>
-                  Your Name <Text style={styles.asterisk}>*</Text>
-                </Text>
-                <TextInput
-                  style={styles.textInputBold}
-                  value={name}
-                  onChangeText={setName}
-                  placeholder="e.g. John Doe"
-                  placeholderTextColor={COLORS.gray}
-                />
-              </View>
+              <Text style={styles.dynamicText} numberOfLines={1}>
+                {displayRestaurantLocation}
+              </Text>
             </View>
           </View>
 
-          {/* Delivery Details (Only in Delivery Mode) */}
+          {displayRestaurantPhone ? (
+            <View style={styles.restaurantPhoneBar}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.phoneCaption}>Kitchen phone</Text>
+                <Text style={styles.restaurantPhoneValue}>{displayRestaurantPhone}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.callVendorBtn}
+                onPress={() => Linking.openURL(`tel:${displayRestaurantPhone}`).catch(() => {})}
+                activeOpacity={0.82}
+              >
+                <AppIcon name="phone" size={14} color="#FFFFFF" />
+                <Text style={styles.callVendorText}>Call</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {deliveryMode === 'pickup' ? (
+            <Text style={styles.pickupHint}>
+              Collect directly from {displayRestaurantName} with your order PIN.
+            </Text>
+          ) : null}
+        </View>
+
+        {/* Contact & Delivery Details */}
+        <Text style={styles.sectionLabel}>
+          {deliveryMode === 'delivery' ? 'Contact & delivery details' : 'Your contact details'}
+        </Text>
+        <View style={[styles.card, CARD_SHADOW]}>
+          <Text style={styles.inputLabel}>
+            Full name <Text style={styles.asterisk}>*</Text>
+          </Text>
+          <TextInput
+            style={styles.inputField}
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Amina Ndi"
+            placeholderTextColor={THEME.colors.inkSubtle}
+          />
+
           {deliveryMode === 'delivery' && (
             <>
-              <Text style={styles.sectionLabel}>Delivery Details</Text>
-              <View style={styles.glassCard}>
-                <View style={styles.rowStart}>
-                  <View style={[styles.iconBox, { backgroundColor: 'rgba(10, 37, 51, 0.1)' }]}>
-                    <AppIcon name="map-marker" size={20} color={COLORS.dark} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.inputLabel}>
-                      Address / Location <Text style={styles.asterisk}>*</Text>
-                    </Text>
-                    <TextInput
-                      style={styles.textInputBold}
-                      value={address}
-                      onChangeText={setAddress}
-                      placeholder="Commercial Avenue, Bamenda"
-                      placeholderTextColor={COLORS.gray}
-                    />
-                    <View style={styles.divider} />
-                    <Text style={styles.inputLabel}>Landmark (Optional)</Text>
-                    <TextInput
-                      style={styles.textInputNormal}
-                      value={description}
-                      onChangeText={setDescription}
-                      placeholder="e.g. Blue gate opposite pharmacy"
-                      placeholderTextColor={COLORS.gray}
-                    />
-                  </View>
-                </View>
-              </View>
+              <View style={styles.fieldDivider} />
+              <Text style={styles.inputLabel}>
+                Delivery address <Text style={styles.asterisk}>*</Text>
+              </Text>
+              <TextInput
+                style={styles.inputField}
+                value={address}
+                onChangeText={setAddress}
+                placeholder="Commercial Avenue, Bamenda"
+                placeholderTextColor={THEME.colors.inkSubtle}
+              />
+
+              <View style={styles.fieldDivider} />
+              <Text style={styles.inputLabel}>Landmark or gate note (optional)</Text>
+              <TextInput
+                style={styles.inputField}
+                value={description}
+                onChangeText={setDescription}
+                placeholder="e.g. Blue gate opposite pharmacy"
+                placeholderTextColor={THEME.colors.inkSubtle}
+              />
             </>
           )}
+        </View>
 
-          {/* Payment Method Selector (MTN MoMo & Cash only) */}
-          <Text style={styles.sectionLabel}>Payment Method</Text>
-          <View style={styles.paymentSwitchRow}>
-            <TouchableOpacity
+        {/* Payment Method Selector */}
+        <Text style={styles.sectionLabel}>Payment method</Text>
+        <View style={styles.segmentedTrack}>
+          <TouchableOpacity
+            style={[
+              styles.segmentBtn,
+              paymentMethod === 'MTN_MOMO_CMR' && styles.segmentBtnActive,
+            ]}
+            onPress={() => setPaymentMethod('MTN_MOMO_CMR')}
+            activeOpacity={0.8}
+          >
+            <View style={styles.mtnBadgeMini}>
+              <Text style={styles.mtnBadgeMiniText}>MTN</Text>
+            </View>
+            <Text
               style={[
-                styles.methodChip,
-                paymentMethod === 'MTN_MOMO_CMR' && styles.methodChipMtn,
+                styles.segmentText,
+                paymentMethod === 'MTN_MOMO_CMR' && styles.segmentTextActive,
               ]}
-              onPress={() => setPaymentMethod('MTN_MOMO_CMR')}
             >
+              MTN MoMo
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.segmentBtn,
+              paymentMethod === 'CASH_ON_DELIVERY' && styles.segmentBtnActive,
+            ]}
+            onPress={() => setPaymentMethod('CASH_ON_DELIVERY')}
+            activeOpacity={0.8}
+          >
+            <AppIcon
+              name="cash"
+              size={17}
+              color={
+                paymentMethod === 'CASH_ON_DELIVERY'
+                  ? THEME.colors.primaryDark
+                  : THEME.colors.inkMuted
+              }
+            />
+            <Text
+              style={[
+                styles.segmentText,
+                paymentMethod === 'CASH_ON_DELIVERY' && styles.segmentTextActive,
+              ]}
+            >
+              Cash on Delivery
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {paymentMethod !== 'CASH_ON_DELIVERY' ? (
+          <View style={[styles.card, CARD_SHADOW]}>
+            <View style={styles.mtnHeaderRow}>
+              <View style={styles.mtnLogo}>
+                <Text style={styles.mtnLogoText}>MTN</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.mtnTitle}>MTN Mobile Money</Text>
+                <Text style={styles.mtnSub}>Instant USSD prompt approval</Text>
+              </View>
+              <AppIcon name="check-circle" size={20} color={THEME.colors.primary} />
+            </View>
+
+            <Text style={styles.inputLabel}>
+              9-digit MTN MoMo number <Text style={styles.asterisk}>*</Text>
+            </Text>
+            <View style={styles.phoneInputShell}>
+              <View style={styles.prefixTag}>
+                <Text style={styles.prefixText}>+237</Text>
+              </View>
+              <TextInput
+                style={styles.phoneInput}
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                placeholder="670 12 34 56"
+                placeholderTextColor={THEME.colors.inkSubtle}
+                keyboardType="phone-pad"
+              />
+            </View>
+
+            {phoneNumber.length > 0 && !phoneValidation.valid && (
+              <Text style={styles.phoneErrorHint}>{phoneValidation.error}</Text>
+            )}
+          </View>
+        ) : (
+          <View style={[styles.card, CARD_SHADOW]}>
+            <Text style={styles.inputLabel}>
+              Contact phone for rider <Text style={styles.asterisk}>*</Text>
+            </Text>
+            <View style={styles.phoneInputShell}>
+              <View style={styles.prefixTag}>
+                <Text style={styles.prefixText}>+237</Text>
+              </View>
+              <TextInput
+                style={styles.phoneInput}
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                placeholder="670 12 34 56"
+                placeholderTextColor={THEME.colors.inkSubtle}
+                keyboardType="phone-pad"
+              />
+            </View>
+            <Text style={styles.cashHelperNote}>
+              Pay {total.toLocaleString()} XAF in cash when your order arrives.
+            </Text>
+          </View>
+        )}
+
+        {/* Basket & Order Summary */}
+        <Text style={styles.sectionLabel}>
+          Order summary · {totalItemsCount} {totalItemsCount === 1 ? 'item' : 'items'}
+        </Text>
+        <View style={[styles.card, CARD_SHADOW]}>
+          {cartItems.map((item) => (
+            <View key={item.menu_item_id || item.id} style={styles.basketItemRow}>
+              <Text style={styles.basketQty}>{item.quantity}x</Text>
+              <Text style={styles.basketName} numberOfLines={1}>
+                {item.name}
+              </Text>
+              <Text style={styles.basketPrice}>
+                {(item.price * item.quantity).toLocaleString()} XAF
+              </Text>
+            </View>
+          ))}
+
+          <View style={styles.summaryDivider} />
+
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryLabel}>Subtotal</Text>
+            <Text style={styles.summaryValue}>{subtotal.toLocaleString()} XAF</Text>
+          </View>
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryLabel}>Delivery fee</Text>
+            {isCalculating ? (
+              <ActivityIndicator size="small" color={THEME.colors.primary} />
+            ) : (
               <Text
                 style={[
-                  styles.methodChipText,
-                  paymentMethod === 'MTN_MOMO_CMR' && { color: COLORS.dark },
+                  styles.summaryValue,
+                  deliveryFee === 0 && { color: THEME.colors.primaryDark },
                 ]}
               >
-                MTN MoMo
+                {deliveryFee === 0 ? 'Free' : `${deliveryFee.toLocaleString()} XAF`}
               </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.methodChip,
-                paymentMethod === 'CASH_ON_DELIVERY' && styles.methodChipCash,
-              ]}
-              onPress={() => setPaymentMethod('CASH_ON_DELIVERY')}
-            >
-              <Text
-                style={[
-                  styles.methodChipText,
-                  paymentMethod === 'CASH_ON_DELIVERY' && { color: '#FFFFFF' },
-                ]}
-              >
-                Cash on Delivery
-              </Text>
-            </TouchableOpacity>
+            )}
           </View>
 
-          {paymentMethod !== 'CASH_ON_DELIVERY' ? (
-            <GradientBox colors={['#FFD700', '#FFB300']} style={styles.momoCard}>
-              <View style={styles.rowBetween}>
-                <View style={styles.row}>
-                  <View style={styles.mtnLogo}>
-                    <Text style={styles.mtnLogoText}>MTN</Text>
-                  </View>
-                  <Text style={styles.mtnTitle}>MTN Mobile Money</Text>
-                </View>
-                <AppIcon name="check-circle" size={22} color={COLORS.dark} />
-              </View>
+          <View style={styles.summaryDivider} />
 
-              <Text style={styles.mtnInstruction}>Enter your 9-digit MTN MoMo number *</Text>
+          <View style={[styles.summaryRow, { marginBottom: 0 }]}>
+            <Text style={styles.totalLabel}>Total</Text>
+            <Text style={styles.totalValue}>{total.toLocaleString()} XAF</Text>
+          </View>
+        </View>
+      </ScrollView>
 
-              <TextInput
-                style={styles.whiteInput}
-                value={phoneNumber}
-                onChangeText={setPhoneNumber}
-                placeholder="e.g. 670 12 34 56"
-                placeholderTextColor="#9CA3AF"
-                keyboardType="phone-pad"
-              />
-
-              {phoneNumber.length > 0 && !phoneValidation.valid && (
-                <Text style={styles.phoneErrorHint}>{phoneValidation.error}</Text>
-              )}
-              <Text style={styles.helperNote}>
-                Approve the MTN Mobile Money USSD prompt on your phone to confirm payment.
-              </Text>
-            </GradientBox>
+      <View style={styles.fixedBottomContainer}>
+        <ScaleButton
+          onPress={handlePlaceOrder}
+          style={styles.payBtn}
+          disabled={loading || isCalculating}
+        >
+          {loading ? (
+            <Text style={styles.payBtnText}>Creating Order...</Text>
           ) : (
-            <View style={styles.glassCard}>
-              <Text style={styles.inputLabel}>Your Contact Phone for Rider *</Text>
-              <TextInput
-                style={styles.textInputBold}
-                value={phoneNumber}
-                onChangeText={setPhoneNumber}
-                placeholder="e.g. 670 12 34 56"
-                placeholderTextColor={COLORS.gray}
-                keyboardType="phone-pad"
-              />
-              <Text style={styles.cashHelperNote}>
-                Pay in cash ({total.toLocaleString()} XAF) when your meal arrives.
+            <View style={styles.payRow}>
+              <Text style={styles.payBtnText}>
+                {paymentMethod === 'CASH_ON_DELIVERY'
+                  ? `Place Order · ${total.toLocaleString()} XAF`
+                  : `Pay ${total.toLocaleString()} XAF`}
               </Text>
+              <AppIcon name="lock" size={16} color="#FFFFFF" />
             </View>
           )}
+        </ScaleButton>
+      </View>
 
-          {/* Order Summary */}
-          <Text style={styles.sectionLabel}>Order Summary</Text>
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Subtotal</Text>
-              <Text style={styles.summaryValue}>{subtotal.toLocaleString()} XAF</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Delivery Fee</Text>
-              {isCalculating ? (
-                <ActivityIndicator size="small" color={COLORS.dark} />
-              ) : (
-                <Text
-                  style={[styles.summaryValue, deliveryFee === 0 && { color: COLORS.green }]}
-                >
-                  {deliveryFee === 0 ? 'FREE' : `${deliveryFee.toLocaleString()} XAF`}
-                </Text>
-              )}
-            </View>
-            <View style={styles.dashedLine} />
-            <View style={styles.summaryRow}>
-              <Text style={styles.totalLabel}>Total to Pay</Text>
-              <Text style={styles.totalValue}>{total.toLocaleString()} XAF</Text>
-            </View>
-          </View>
-        </ScrollView>
-
-        <View style={styles.fixedBottomContainer}>
-          <ScaleButton
-            onPress={handlePlaceOrder}
-            style={styles.payBtn}
-            disabled={loading || isCalculating}
-          >
-            {loading ? (
-              <Text style={styles.payBtnText}>Creating Order...</Text>
-            ) : (
-              <View style={styles.row}>
-                <Text style={styles.payBtnText}>
-                  {paymentMethod === 'CASH_ON_DELIVERY'
-                    ? `Place Order (${total.toLocaleString()} XAF)`
-                    : `Pay ${total.toLocaleString()} XAF with MTN MoMo`}
-                </Text>
-                <AppIcon name="lock" size={17} color="#FFFFFF" style={{ marginLeft: 8 }} />
-              </View>
-            )}
-          </ScaleButton>
-        </View>
-      </GradientBox>
-
-      {/* Live Payment Modal (Initiating / Waiting for PIN / Failed Retry) */}
       <Modal visible={Boolean(paymentStage)} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             {paymentStage === 'FAILED' ? (
               <>
                 <View style={styles.failIconBg}>
-                  <AppIcon name="alert" size={32} color={COLORS.red} />
+                  <AppIcon name="alert" size={28} color={THEME.colors.danger} />
                 </View>
-                <Text style={styles.modalTitle}>Payment Failed</Text>
+                <Text style={styles.modalTitle}>Payment not completed</Text>
                 <Text style={styles.modalText}>{paymentError}</Text>
-                <TouchableOpacity
+                <ScaleButton
                   style={styles.retryBtn}
                   onPress={() => pendingOrder && runMobileMoneyPayment(pendingOrder)}
                 >
                   <Text style={styles.retryBtnText}>Retry MTN MoMo</Text>
-                </TouchableOpacity>
+                </ScaleButton>
                 <TouchableOpacity
                   style={styles.switchBtn}
                   onPress={() => {
@@ -633,24 +635,26 @@ export default function CheckoutScreen() {
                   <Text style={styles.switchBtnText}>Switch to Cash on Delivery</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={{ marginTop: 12 }}
+                  style={styles.editNumBtn}
                   onPress={() => setPaymentStage(null)}
                 >
-                  <Text style={{ color: COLORS.gray, fontWeight: '700', fontSize: 13 }}>
-                    Edit Number
-                  </Text>
+                  <Text style={styles.editNumText}>Edit phone number</Text>
                 </TouchableOpacity>
               </>
             ) : (
               <>
-                <ActivityIndicator size="large" color={COLORS.primary} style={{ marginBottom: 18 }} />
+                <ActivityIndicator
+                  size="large"
+                  color={THEME.colors.primary}
+                  style={{ marginBottom: 18 }}
+                />
                 <Text style={styles.modalTitle}>
-                  {paymentStage === 'INITIATING' ? 'Sending Prompt...' : 'Confirm Payment'}
+                  {paymentStage === 'INITIATING' ? 'Sending prompt...' : 'Confirm payment'}
                 </Text>
                 <Text style={styles.modalText}>
                   {paymentStage === 'INITIATING'
                     ? 'Connecting to MTN Mobile Money...'
-                    : `Please approve the ${total.toLocaleString()} XAF MTN MoMo prompt on ${phoneNumber}.`}
+                    : `Approve the ${total.toLocaleString()} XAF MTN MoMo prompt on ${phoneNumber}.`}
                 </Text>
               </>
             )}
@@ -662,119 +666,209 @@ export default function CheckoutScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  bgGradient: { flex: 1 },
-  header: {
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 112 },
+  segmentedTrack: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 10,
+    backgroundColor: THEME.colors.canvasAlt,
+    borderRadius: THEME.radius.md,
+    padding: 4,
+    marginBottom: 14,
   },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 20,
-    fontWeight: '800',
-    color: COLORS.dark,
-  },
-  toggleContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 5,
-    marginVertical: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  toggleBtn: {
+  segmentBtn: {
     flex: 1,
+    minHeight: THEME.hitTarget,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 11,
-    borderRadius: 24,
-    gap: 8,
+    borderRadius: 11,
+    gap: 7,
   },
-  toggleBtnActive: { backgroundColor: COLORS.dark },
-  toggleText: { fontFamily: JAKARTA_FONT, fontWeight: '700', color: COLORS.dark, fontSize: 13 },
-  toggleTextActive: { color: COLORS.white },
-  sectionLabel: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 13,
-    fontWeight: '800',
-    color: COLORS.dark,
-    marginBottom: 8,
-    marginTop: 12,
-    marginLeft: 4,
-    opacity: 0.85,
-  },
-  restaurantCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 6,
+  segmentBtnActive: {
+    backgroundColor: THEME.colors.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: THEME.colors.border,
   },
-  restaurantTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  segmentText: {
+    fontFamily: THEME.font,
+    fontWeight: '600',
+    color: THEME.colors.inkMuted,
+    fontSize: 13.5,
   },
+  segmentTextActive: { color: THEME.colors.ink, fontWeight: '700' },
+  sectionLabel: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginBottom: 8,
+    marginTop: 6,
+    marginLeft: 2,
+    ...TABULAR_NUMS,
+  },
+  card: {
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.lg,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+  },
+  restaurantTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   restaurantIconBox: {
     width: 42,
     height: 42,
-    borderRadius: 14,
-    backgroundColor: COLORS.greenSoft,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  dynamicResName: {
+    fontFamily: THEME.font,
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginBottom: 2,
+  },
+  dynamicText: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+    fontWeight: '500',
   },
   restaurantPhoneBar: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: THEME.colors.hairline,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  restaurantPhoneLabel: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.muted,
-    textTransform: 'uppercase',
+  phoneCaption: {
+    fontFamily: THEME.font,
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: THEME.colors.inkMuted,
   },
   restaurantPhoneValue: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.dark,
-    marginTop: 2,
+    fontFamily: THEME.font,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginTop: 1,
+    ...TABULAR_NUMS,
   },
+  callVendorBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: THEME.colors.primary,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 11,
+    gap: 6,
+  },
+  callVendorText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
   pickupHint: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     marginTop: 10,
-    fontSize: 12,
-    color: COLORS.muted,
-    fontWeight: '600',
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+    fontWeight: '500',
   },
-  glassCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 6,
+  inputLabel: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: THEME.colors.inkSecondary,
+    marginBottom: 7,
+  },
+  asterisk: { color: THEME.colors.danger },
+  inputField: {
+    fontFamily: THEME.font,
+    fontSize: 14.5,
+    color: THEME.colors.ink,
+    fontWeight: '600',
+    backgroundColor: THEME.colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: THEME.colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 46,
+  },
+  fieldDivider: { height: 12 },
+  mtnBadgeMini: {
+    backgroundColor: THEME.colors.mtnYellow,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  mtnBadgeMiniText: { fontFamily: THEME.font, fontSize: 10, fontWeight: '800', color: '#000000' },
+  mtnHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.hairline,
+  },
+  mtnLogo: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.mtnYellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mtnLogoText: { fontFamily: THEME.font, color: '#000000', fontWeight: '800', fontSize: 11 },
+  mtnTitle: { fontFamily: THEME.font, fontSize: 15.5, fontWeight: '700', color: THEME.colors.ink },
+  mtnSub: { fontFamily: THEME.font, fontSize: 12, color: THEME.colors.inkMuted, marginTop: 1 },
+  phoneInputShell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: THEME.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: 12,
+    height: 48,
+    paddingHorizontal: 12,
+    gap: 10,
+  },
+  prefixTag: {
+    paddingRight: 10,
+    borderRightWidth: 1,
+    borderRightColor: THEME.colors.border,
+  },
+  prefixText: {
+    fontFamily: THEME.font,
+    fontSize: 14,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    ...TABULAR_NUMS,
+  },
+  phoneInput: {
+    fontFamily: THEME.font,
+    flex: 1,
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    ...TABULAR_NUMS,
+  },
+  phoneErrorHint: {
+    fontFamily: THEME.font,
+    marginTop: 8,
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.colors.danger,
+  },
+  cashHelperNote: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 8,
+    fontWeight: '500',
+    ...TABULAR_NUMS,
   },
   basketItemRow: {
     flexDirection: 'row',
@@ -782,204 +876,142 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     gap: 8,
   },
-  basketQty: { fontFamily: JAKARTA_FONT, fontSize: 13, fontWeight: '800', color: COLORS.green, width: 28 },
-  basketName: { fontFamily: JAKARTA_FONT, flex: 1, fontSize: 13, fontWeight: '700', color: COLORS.dark },
-  basketPrice: { fontFamily: JAKARTA_FONT, fontSize: 13, fontWeight: '800', color: COLORS.dark },
-  rowStart: { flexDirection: 'row', alignItems: 'flex-start' },
-  iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  inputLabel: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.muted,
-    textTransform: 'uppercase',
-    marginBottom: 6,
-  },
-  asterisk: { color: COLORS.red },
-  textInputBold: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 15,
-    color: COLORS.dark,
+  basketQty: {
+    fontFamily: THEME.font,
+    fontSize: 13,
     fontWeight: '700',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    color: THEME.colors.primaryDark,
+    width: 28,
+    ...TABULAR_NUMS,
   },
-  textInputNormal: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 14,
-    color: COLORS.dark,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  divider: { height: 1, backgroundColor: '#F1F5F9', marginVertical: 12 },
-  dynamicResName: { fontFamily: JAKARTA_FONT, fontSize: 16, fontWeight: '800', color: COLORS.dark, marginBottom: 2 },
-  dynamicText: { fontFamily: JAKARTA_FONT, fontSize: 12.5, color: COLORS.muted, fontWeight: '500' },
-  callVendorBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.green,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    gap: 6,
-  },
-  callVendorText: { fontFamily: JAKARTA_FONT, color: '#FFFFFF', fontWeight: '800', fontSize: 12.5 },
-  paymentSwitchRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  methodChip: {
+  basketName: {
+    fontFamily: THEME.font,
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  methodChipMtn: { backgroundColor: '#FFCC00', borderColor: '#EAB308' },
-  methodChipCash: { backgroundColor: COLORS.dark, borderColor: COLORS.dark },
-  methodChipText: { fontFamily: JAKARTA_FONT, fontSize: 13, fontWeight: '800', color: COLORS.dark },
-  momoCard: { borderRadius: 22, padding: 20, marginBottom: 6 },
-  mtnLogo: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#000000',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  mtnLogoText: { fontFamily: JAKARTA_FONT, color: COLORS.primary, fontWeight: '800', fontSize: 11 },
-  mtnTitle: { fontFamily: JAKARTA_FONT, fontSize: 18, fontWeight: '800', color: COLORS.dark },
-  mtnInstruction: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 12,
-    color: 'rgba(10, 37, 51, 0.85)',
-    marginTop: 16,
-    marginBottom: 8,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  whiteInput: {
-    fontFamily: JAKARTA_FONT,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    height: 50,
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.dark,
-    textAlign: 'center',
-    paddingHorizontal: 12,
-  },
-  phoneErrorHint: {
-    fontFamily: JAKARTA_FONT,
-    marginTop: 8,
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#991B1B',
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  helperNote: {
-    fontFamily: JAKARTA_FONT,
-    marginTop: 8,
-    fontSize: 11,
+    fontSize: 13.5,
     fontWeight: '600',
-    color: 'rgba(10,37,51,0.75)',
+    color: THEME.colors.ink,
   },
-  cashHelperNote: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 12,
-    color: COLORS.muted,
-    marginTop: 8,
-    fontWeight: '500',
+  basketPrice: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    ...TABULAR_NUMS,
   },
-  summaryCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+  summaryDivider: {
+    height: 1,
+    backgroundColor: THEME.colors.hairline,
+    marginVertical: 11,
   },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
-  summaryLabel: { fontFamily: JAKARTA_FONT, color: COLORS.muted, fontSize: 14, fontWeight: '600' },
-  summaryValue: { fontFamily: JAKARTA_FONT, color: COLORS.dark, fontSize: 15, fontWeight: '800' },
-  dashedLine: { height: 1, backgroundColor: '#F1F5F9', marginVertical: 10 },
-  totalLabel: { fontFamily: JAKARTA_FONT, color: COLORS.dark, fontSize: 17, fontWeight: '800' },
-  totalValue: { fontFamily: JAKARTA_FONT, color: COLORS.dark, fontSize: 20, fontWeight: '800' },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  summaryLabel: { fontFamily: THEME.font, color: THEME.colors.inkMuted, fontSize: 14, fontWeight: '500' },
+  summaryValue: {
+    fontFamily: THEME.font,
+    color: THEME.colors.ink,
+    fontSize: 14.5,
+    fontWeight: '700',
+    ...TABULAR_NUMS,
+  },
+  totalLabel: { fontFamily: THEME.font, color: THEME.colors.ink, fontSize: 16, fontWeight: '800' },
+  totalValue: {
+    fontFamily: THEME.font,
+    color: THEME.colors.ink,
+    fontSize: 18.5,
+    fontWeight: '800',
+    ...TABULAR_NUMS,
+  },
   fixedBottomContainer: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
     paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: 'rgba(245, 247, 250, 0.96)',
+    paddingVertical: 14,
+    backgroundColor: THEME.colors.surface,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: THEME.colors.border,
   },
   payBtn: {
-    backgroundColor: COLORS.dark,
-    height: 58,
-    borderRadius: 18,
+    backgroundColor: THEME.colors.primary,
+    height: 54,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  payBtnText: { fontFamily: JAKARTA_FONT, color: COLORS.white, fontSize: 16, fontWeight: '800' },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  row: { flexDirection: 'row', alignItems: 'center' },
+  payRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  payBtnText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontSize: 15.5,
+    fontWeight: '700',
+    ...TABULAR_NUMS,
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(10, 37, 51, 0.54)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: THEME.colors.surface,
     width: '100%',
     maxWidth: 340,
-    padding: 28,
-    borderRadius: 26,
+    padding: 26,
+    borderRadius: 24,
     alignItems: 'center',
   },
   failIconBg: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#FEF2F2',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: THEME.colors.dangerSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
   },
-  modalTitle: { fontFamily: JAKARTA_FONT, fontSize: 20, fontWeight: '800', color: COLORS.dark, marginBottom: 10 },
-  modalText: { fontFamily: JAKARTA_FONT, fontSize: 14, textAlign: 'center', color: '#555555', lineHeight: 21, marginBottom: 18 },
+  modalTitle: {
+    fontFamily: THEME.font,
+    fontSize: 19,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  modalText: {
+    fontFamily: THEME.font,
+    fontSize: 14,
+    textAlign: 'center',
+    color: THEME.colors.inkSecondary,
+    lineHeight: 20,
+    marginBottom: 18,
+  },
   retryBtn: {
     width: '100%',
-    backgroundColor: COLORS.green,
-    paddingVertical: 13,
-    borderRadius: 14,
+    backgroundColor: THEME.colors.primary,
+    height: 48,
+    borderRadius: 13,
     alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 10,
   },
-  retryBtnText: { fontFamily: JAKARTA_FONT, color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+  retryBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: 14.5 },
   switchBtn: {
     width: '100%',
-    backgroundColor: '#F1F5F9',
-    paddingVertical: 13,
-    borderRadius: 14,
+    backgroundColor: THEME.colors.canvas,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    height: 48,
+    borderRadius: 13,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  switchBtnText: { fontFamily: JAKARTA_FONT, color: COLORS.dark, fontWeight: '700', fontSize: 13 },
+  switchBtnText: { fontFamily: THEME.font, color: THEME.colors.ink, fontWeight: '700', fontSize: 13.5 },
+  editNumBtn: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
+  editNumText: { fontFamily: THEME.font, color: THEME.colors.inkMuted, fontWeight: '600', fontSize: 13.5 },
 });

@@ -15,17 +15,10 @@ import { useNavigation } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { updateUserProfile } from '../api/client';
+import { THEME, CARD_SHADOW, ELEVATED_SHADOW } from '../constants/theme';
+import ScreenHeader from '../components/ScreenHeader';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
-
-const COLORS = {
-  primary: '#00B14F',
-  dark: '#0A2533',
-  background: '#F5F7FA',
-  white: '#FFFFFF',
-  gray: '#9CA3AF',
-  red: '#FF4D4D',
-};
 
 export default function AddressScreen() {
   const navigation = useNavigation();
@@ -99,41 +92,45 @@ export default function AddressScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Delivery Addresses</Text>
-        <View style={{ width: 38 }} />
-      </View>
+      <ScreenHeader title="Delivery Addresses" onBack={() => navigation.goBack()} />
 
-      {loading && <ActivityIndicator size="small" color={COLORS.primary} style={{ marginTop: 10 }} />}
+      {loading && <ActivityIndicator size="small" color={THEME.colors.primary} style={{ marginTop: 12 }} />}
 
       <FlatList
         data={addresses}
         keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
+        contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <AppIcon name="map-marker-off" size={60} color={COLORS.gray} />
+            <View style={styles.emptyIconFrame}>
+              <AppIcon name="map-marker-off" size={32} color={THEME.colors.inkMuted} />
+            </View>
             <Text style={styles.emptyTitle}>No saved addresses</Text>
-            <Text style={styles.emptySub}>Add your home or office for one-tap checkout.</Text>
+            <Text style={styles.emptySub}>
+              Save your home, hostel, or office landmark for one-tap checkout.
+            </Text>
           </View>
         }
         renderItem={({ item }) => (
-          <TouchableOpacity style={styles.card} onPress={() => handleUseAddress(item)}>
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => handleUseAddress(item)}
+            activeOpacity={0.8}
+          >
             <View style={styles.iconBox}>
-              <AppIcon name={item.icon || 'map-marker'} size={22} color={COLORS.primary} />
+              <AppIcon name={item.icon || 'map-marker'} size={20} color={THEME.colors.primaryDark} />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={styles.cardCopy}>
               <Text style={styles.label}>{item.label}</Text>
               <Text style={styles.address}>{item.address}</Text>
             </View>
             <TouchableOpacity
               onPress={() => syncWithCloud(addresses.filter((a) => a.id !== item.id))}
-              style={{ padding: 6 }}
+              style={styles.deleteBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${item.label}`}
             >
-              <AppIcon name="delete-outline" size={20} color={COLORS.red} />
+              <AppIcon name="delete-outline" size={19} color={THEME.colors.danger} />
             </TouchableOpacity>
           </TouchableOpacity>
         )}
@@ -141,7 +138,7 @@ export default function AddressScreen() {
 
       <View style={styles.bottomBar}>
         <ScaleButton style={styles.addBtn} onPress={() => setModalVisible(true)}>
-          <AppIcon name="plus" size={20} color="#FFFFFF" />
+          <AppIcon name="plus" size={19} color={THEME.colors.white} />
           <Text style={styles.addBtnText}>Add New Address</Text>
         </ScaleButton>
       </View>
@@ -150,18 +147,23 @@ export default function AddressScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>New Delivery Address</Text>
+            <Text style={styles.modalLabel}>Label</Text>
             <TextInput
               style={styles.input}
-              placeholder="Label (e.g. Home, Hostel, Office)"
+              placeholder="e.g. Home, Hostel, Office"
+              placeholderTextColor={THEME.colors.inkSubtle}
               value={newLabel}
               onChangeText={setNewLabel}
             />
+            <Text style={styles.modalLabel}>Street / Landmark</Text>
             <TextInput
-              style={[styles.input, { height: 74 }]}
-              placeholder="Street / Landmark (e.g. Mile 4 Nkwen, Blue Gate)"
+              style={[styles.input, styles.textArea]}
+              placeholder="e.g. Mile 4 Nkwen, Blue Gate"
+              placeholderTextColor={THEME.colors.inkSubtle}
               value={newAddress}
               onChangeText={setNewAddress}
               multiline
+              textAlignVertical="top"
             />
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
@@ -179,77 +181,179 @@ export default function AddressScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
+  listContent: { padding: 16, paddingBottom: 110 },
+  emptyBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24 },
+  emptyIconFrame: {
+    width: 72,
+    height: 72,
+    borderRadius: 22,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+    ...CARD_SHADOW,
   },
-  headerTitle: { fontSize: 19, fontWeight: '900', color: COLORS.dark },
-  emptyBox: { alignItems: 'center', paddingTop: 80 },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: COLORS.dark, marginTop: 12 },
-  emptySub: { fontSize: 13, color: COLORS.gray, marginTop: 6 },
+  emptyTitle: {
+    fontFamily: THEME.font,
+    fontSize: 17,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    marginTop: 16,
+  },
+  emptySub: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 6,
+    textAlign: 'center',
+    lineHeight: 20,
+    maxWidth: 280,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 12,
+    backgroundColor: THEME.colors.surface,
+    padding: 14,
+    borderRadius: THEME.radius.lg,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    ...CARD_SHADOW,
   },
   iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#E8F5E9',
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: 12,
   },
-  label: { fontSize: 16, fontWeight: '800', color: COLORS.dark, marginBottom: 3 },
-  address: { fontSize: 13, color: '#64748B' },
-  bottomBar: { position: 'absolute', bottom: 24, left: 20, right: 20 },
+  cardCopy: { flex: 1, paddingRight: 8 },
+  label: {
+    fontFamily: THEME.font,
+    fontSize: 15,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginBottom: 2,
+  },
+  address: {
+    fontFamily: THEME.font,
+    fontSize: 13,
+    color: THEME.colors.inkMuted,
+    lineHeight: 18,
+  },
+  deleteBtn: {
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: THEME.colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: THEME.colors.hairline,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
   addBtn: {
-    backgroundColor: COLORS.primary,
-    height: 54,
-    borderRadius: 27,
+    backgroundColor: THEME.colors.primary,
+    height: 52,
+    borderRadius: THEME.radius.md,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: 8,
   },
-  addBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  addBtnText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.white,
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(10, 37, 51, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
-  modalContent: { width: '100%', maxWidth: 360, backgroundColor: '#FFFFFF', borderRadius: 22, padding: 22 },
-  modalTitle: { fontSize: 18, fontWeight: '900', color: COLORS.dark, marginBottom: 14 },
+  modalContent: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.xl,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    ...ELEVATED_SHADOW,
+  },
+  modalTitle: {
+    fontFamily: THEME.font,
+    fontSize: 18,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    marginBottom: 14,
+  },
+  modalLabel: {
+    fontFamily: THEME.font,
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.inkSecondary,
+    marginBottom: 6,
+  },
   input: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
+    fontFamily: THEME.font,
+    backgroundColor: THEME.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.md,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    height: 46,
     marginBottom: 12,
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+  },
+  textArea: {
+    height: 82,
+    paddingTop: 12,
+    paddingBottom: 12,
+  },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  cancelBtn: {
+    flex: 1,
+    height: 44,
+    backgroundColor: THEME.colors.canvasAlt,
+    borderRadius: THEME.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelBtnText: {
+    fontFamily: THEME.font,
+    fontWeight: '700',
+    color: THEME.colors.inkSecondary,
     fontSize: 14,
   },
-  modalActions: { flexDirection: 'row', gap: 10 },
-  cancelBtn: { flex: 1, backgroundColor: '#F1F5F9', paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
-  cancelBtnText: { fontWeight: '700', color: '#475569' },
-  saveBtn: { flex: 1, backgroundColor: COLORS.primary, paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
-  saveBtnText: { fontWeight: '800', color: '#FFFFFF' },
+  saveBtn: {
+    flex: 1,
+    height: 44,
+    backgroundColor: THEME.colors.primary,
+    borderRadius: THEME.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnText: {
+    fontFamily: THEME.font,
+    fontWeight: '700',
+    color: THEME.colors.white,
+    fontSize: 14,
+  },
 });

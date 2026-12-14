@@ -15,16 +15,9 @@ import { CartContext } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
+import ScreenHeader from '../components/ScreenHeader';
+import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 import { normalizeMediaUrl } from '../api/client';
-
-const COLORS = {
-  primary: '#00B14F',
-  dark: '#0A2533',
-  background: '#F9FAFB',
-  white: '#FFFFFF',
-  gray: '#9CA3AF',
-  red: '#FF4D4D',
-};
 
 export default function CartScreen() {
   const navigation = useNavigation();
@@ -47,84 +40,109 @@ export default function CartScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Cart</Text>
-        {cartItems.length > 0 ? (
-          <TouchableOpacity onPress={clearCart}>
-            <Text style={styles.clearText}>Clear</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 40 }} />
-        )}
-      </View>
+      <ScreenHeader
+        title="Your Basket"
+        subtitle={restaurantName || undefined}
+        onBack={() => navigation.goBack()}
+        rightAction={
+          cartItems.length > 0 ? (
+            <TouchableOpacity
+              onPress={clearCart}
+              style={styles.clearBtn}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.clearText}>Clear</Text>
+            </TouchableOpacity>
+          ) : null
+        }
+      />
 
       {cartItems.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <AppIcon name="cart-off" size={76} color={COLORS.gray} />
-          <Text style={styles.emptyTitle}>Your cart is empty</Text>
+          <View style={styles.emptyIconBox}>
+            <AppIcon name="cart-off" size={34} color={THEME.colors.inkSubtle} />
+          </View>
+          <Text style={styles.emptyTitle}>Your basket is empty</Text>
           <Text style={styles.emptySubtitle}>
-            Looks like you haven&apos;t added any delicious meals yet.
+            Explore approved local kitchens to add fresh dishes to your order.
           </Text>
           <ScaleButton
             style={styles.browseBtn}
             onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
           >
-            <Text style={styles.browseBtnText}>Browse Restaurants</Text>
+            <Text style={styles.browseBtnText}>Browse Kitchens</Text>
           </ScaleButton>
         </View>
       ) : (
         <>
-          {restaurantName && (
-            <View style={styles.resBanner}>
-              <AppIcon name="store" size={16} color={COLORS.primary} />
-              <Text style={styles.resBannerText}>Ordering from {restaurantName}</Text>
-            </View>
-          )}
-
           <FlatList
             data={cartItems}
             keyExtractor={(item) => (item.menu_item_id || item.id).toString()}
-            contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
+            contentContainerStyle={{ padding: 20, paddingBottom: 130 }}
             showsVerticalScrollIndicator={false}
-            renderItem={({ item }) => (
-              <View style={styles.cartItemCard}>
-                <Image source={{ uri: normalizeMediaUrl(item.image || item.image_url) }} style={styles.itemImage} />
-                <View style={styles.itemDetails}>
-                  <Text style={styles.itemName} numberOfLines={2}>
-                    {item.name}
-                  </Text>
-                  <Text style={styles.itemPrice}>
-                    {Number(item.price).toLocaleString()} XAF
+            ListHeaderComponent={
+              restaurantName ? (
+                <View style={styles.resBanner}>
+                  <AppIcon name="store" size={16} color={THEME.colors.primaryDark} />
+                  <Text style={styles.resBannerText} numberOfLines={1}>
+                    Preparing at {restaurantName}
                   </Text>
                 </View>
+              ) : null
+            }
+            renderItem={({ item }) => {
+              const media = normalizeMediaUrl(item.image || item.image_url, null);
+              const itemId = item.menu_item_id || item.id;
+              return (
+                <View style={[styles.cartItemCard, CARD_SHADOW]}>
+                  {media ? (
+                    <Image source={{ uri: media }} style={styles.itemImage} />
+                  ) : (
+                    <View style={styles.itemImageFallback}>
+                      <AppIcon name="food" size={22} color={THEME.colors.inkSubtle} />
+                    </View>
+                  )}
 
-                <View style={styles.qtyContainer}>
+                  <View style={styles.itemDetails}>
+                    <Text style={styles.itemName} numberOfLines={2}>
+                      {item.name}
+                    </Text>
+                    <Text style={styles.itemPrice}>
+                      {Number(item.price).toLocaleString()} XAF
+                    </Text>
+                  </View>
+
+                  <View style={styles.qtyContainer}>
+                    <TouchableOpacity
+                      onPress={() => updateQuantity(itemId, item.quantity - 1)}
+                      style={styles.qtyBtn}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 4 }}
+                      activeOpacity={0.75}
+                    >
+                      <AppIcon name="minus" size={15} color={THEME.colors.ink} />
+                    </TouchableOpacity>
+                    <Text style={styles.qtyText}>{item.quantity}</Text>
+                    <TouchableOpacity
+                      onPress={() => updateQuantity(itemId, item.quantity + 1)}
+                      style={styles.qtyBtn}
+                      hitSlop={{ top: 6, bottom: 6, left: 4, right: 6 }}
+                      activeOpacity={0.75}
+                    >
+                      <AppIcon name="plus" size={15} color={THEME.colors.ink} />
+                    </TouchableOpacity>
+                  </View>
+
                   <TouchableOpacity
-                    onPress={() => updateQuantity(item.menu_item_id || item.id, item.quantity - 1)}
-                    style={styles.qtyBtn}
+                    onPress={() => removeFromCart(itemId)}
+                    style={styles.deleteBtn}
+                    activeOpacity={0.75}
+                    accessibilityLabel="Remove item"
                   >
-                    <AppIcon name="minus" size={16} color={COLORS.dark} />
-                  </TouchableOpacity>
-                  <Text style={styles.qtyText}>{item.quantity}</Text>
-                  <TouchableOpacity
-                    onPress={() => updateQuantity(item.menu_item_id || item.id, item.quantity + 1)}
-                    style={styles.qtyBtn}
-                  >
-                    <AppIcon name="plus" size={16} color={COLORS.dark} />
+                    <AppIcon name="delete-outline" size={19} color={THEME.colors.danger} />
                   </TouchableOpacity>
                 </View>
-
-                <TouchableOpacity
-                  onPress={() => removeFromCart(item.menu_item_id || item.id)}
-                  style={styles.deleteBtn}
-                >
-                  <AppIcon name="delete-outline" size={20} color={COLORS.red} />
-                </TouchableOpacity>
-              </View>
-            )}
+              );
+            }}
           />
 
           <View style={styles.bottomBar}>
@@ -133,8 +151,8 @@ export default function CartScreen() {
               <Text style={styles.totalValue}>{getTotalPrice().toLocaleString()} XAF</Text>
             </View>
             <ScaleButton style={styles.checkoutBtn} onPress={handleProceedToCheckout}>
-              <Text style={styles.checkoutBtnText}>Proceed to Checkout</Text>
-              <AppIcon name="arrow-right" size={18} color={COLORS.white} />
+              <Text style={styles.checkoutBtnText}>Continue to Checkout</Text>
+              <AppIcon name="arrow-right" size={18} color="#FFFFFF" />
             </ScaleButton>
           </View>
         </>
@@ -143,12 +161,13 @@ export default function CartScreen() {
       <Modal visible={showGuestModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Almost there!</Text>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Checkout options</Text>
             <Text style={styles.modalSubtitle}>
-              Create an account to track this order and save your details for next time.
+              Sign in to save your receipts and delivery addresses, or continue directly as a guest.
             </Text>
 
-            <TouchableOpacity
+            <ScaleButton
               style={styles.modalPrimaryBtn}
               onPress={async () => {
                 setShowGuestModal(false);
@@ -159,8 +178,8 @@ export default function CartScreen() {
                 navigation.navigate('Auth');
               }}
             >
-              <Text style={styles.modalPrimaryText}>Sign Up / Sign In</Text>
-            </TouchableOpacity>
+              <Text style={styles.modalPrimaryText}>Sign In or Create Account</Text>
+            </ScaleButton>
 
             <TouchableOpacity
               style={styles.modalSecondaryBtn}
@@ -168,6 +187,7 @@ export default function CartScreen() {
                 setShowGuestModal(false);
                 navigation.navigate('Checkout');
               }}
+              activeOpacity={0.8}
             >
               <Text style={styles.modalSecondaryText}>Continue as Guest</Text>
             </TouchableOpacity>
@@ -179,116 +199,264 @@ export default function CartScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
+  clearBtn: {
+    minWidth: THEME.hitTarget,
+    minHeight: THEME.hitTarget,
+    alignItems: 'flex-end',
     justifyContent: 'center',
+    paddingHorizontal: 4,
   },
-  headerTitle: { fontSize: 20, fontWeight: '900', color: COLORS.dark },
-  clearText: { fontSize: 13, fontWeight: '700', color: COLORS.red },
+  clearText: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: THEME.colors.danger,
+  },
   resBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#E8F5E9',
-    marginHorizontal: 20,
-    marginTop: 14,
+    backgroundColor: THEME.colors.primarySoft,
+    borderWidth: 1,
+    borderColor: THEME.colors.primaryBorder,
+    marginBottom: 14,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingVertical: 11,
+    borderRadius: THEME.radius.md,
   },
-  resBannerText: { fontSize: 13, fontWeight: '700', color: COLORS.dark },
-  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 36 },
-  emptyTitle: { fontSize: 20, fontWeight: 'bold', color: COLORS.dark, marginTop: 18, marginBottom: 8 },
-  emptySubtitle: { fontSize: 14, color: COLORS.gray, textAlign: 'center', marginBottom: 26, lineHeight: 21 },
-  browseBtn: { backgroundColor: COLORS.primary, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 28 },
-  browseBtnText: { color: COLORS.white, fontWeight: 'bold', fontSize: 15 },
+  resBannerText: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: THEME.colors.primaryDark,
+    flex: 1,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 36,
+  },
+  emptyIconBox: {
+    width: 70,
+    height: 70,
+    borderRadius: 22,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontFamily: THEME.font,
+    fontSize: 19,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    marginBottom: 6,
+  },
+  emptySubtitle: {
+    fontFamily: THEME.font,
+    fontSize: 14,
+    color: THEME.colors.inkMuted,
+    textAlign: 'center',
+    marginBottom: 24,
+    lineHeight: 21,
+  },
+  browseBtn: {
+    backgroundColor: THEME.colors.primary,
+    height: 50,
+    paddingHorizontal: 28,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  browseBtnText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 15,
+  },
   cartItemCard: {
     flexDirection: 'row',
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.lg,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     padding: 12,
-    marginBottom: 14,
+    marginBottom: 12,
     alignItems: 'center',
   },
-  itemImage: { width: 66, height: 66, borderRadius: 12, backgroundColor: '#F1F5F9' },
-  itemDetails: { flex: 1, marginLeft: 12 },
-  itemName: { fontSize: 14, fontWeight: '700', color: COLORS.dark, marginBottom: 4 },
-  itemPrice: { fontSize: 14, fontWeight: '900', color: COLORS.primary },
+  itemImage: {
+    width: 62,
+    height: 62,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.surfaceSubtle,
+  },
+  itemImageFallback: {
+    width: 62,
+    height: 62,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemDetails: { flex: 1, marginLeft: 12, marginRight: 6 },
+  itemName: {
+    fontFamily: THEME.font,
+    fontSize: 14,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginBottom: 3,
+    lineHeight: 19,
+  },
+  itemPrice: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: THEME.colors.primaryDark,
+    ...TABULAR_NUMS,
+  },
   qtyContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 20,
-    padding: 4,
-    marginRight: 8,
+    backgroundColor: THEME.colors.canvas,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: 12,
+    padding: 3,
+    marginRight: 4,
   },
   qtyBtn: {
-    width: 26,
-    height: 26,
-    backgroundColor: COLORS.white,
-    borderRadius: 13,
+    width: 28,
+    height: 28,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: 9,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  qtyText: { marginHorizontal: 10, fontSize: 14, fontWeight: 'bold', color: COLORS.dark },
-  deleteBtn: { padding: 4 },
-  bottomBar: {
-    backgroundColor: COLORS.white,
-    padding: 20,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+  qtyText: {
+    fontFamily: THEME.font,
+    marginHorizontal: 9,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    ...TABULAR_NUMS,
   },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  totalLabel: { fontSize: 15, color: COLORS.gray, fontWeight: '600' },
-  totalValue: { fontSize: 21, color: COLORS.dark, fontWeight: '900' },
-  checkoutBtn: {
-    backgroundColor: COLORS.primary,
+  deleteBtn: {
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomBar: {
+    backgroundColor: THEME.colors.surface,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 18,
+    borderTopWidth: 1,
+    borderTopColor: THEME.colors.border,
+  },
+  totalRow: {
     flexDirection: 'row',
-    height: 56,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  totalLabel: {
+    fontFamily: THEME.font,
+    fontSize: 14.5,
+    color: THEME.colors.inkMuted,
+    fontWeight: '600',
+  },
+  totalValue: {
+    fontFamily: THEME.font,
+    fontSize: 19,
+    color: THEME.colors.ink,
+    fontWeight: '800',
+    ...TABULAR_NUMS,
+  },
+  checkoutBtn: {
+    backgroundColor: THEME.colors.primary,
+    flexDirection: 'row',
+    height: 54,
     borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 8,
   },
-  checkoutBtnText: { color: COLORS.white, fontSize: 17, fontWeight: 'bold' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end', alignItems: 'center' },
+  checkoutBtnText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(10, 37, 51, 0.52)',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
   modalContent: {
-    backgroundColor: COLORS.white,
-    padding: 28,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: THEME.colors.surface,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 28,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     width: '100%',
     maxWidth: 440,
   },
-  modalTitle: { fontSize: 22, fontWeight: '900', color: COLORS.dark, marginBottom: 8 },
-  modalSubtitle: { fontSize: 14, color: COLORS.gray, marginBottom: 24, lineHeight: 21 },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: THEME.colors.border,
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontFamily: THEME.font,
+    fontSize: 20,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    marginBottom: 6,
+  },
+  modalSubtitle: {
+    fontFamily: THEME.font,
+    fontSize: 14,
+    color: THEME.colors.inkMuted,
+    marginBottom: 22,
+    lineHeight: 21,
+  },
   modalPrimaryBtn: {
-    backgroundColor: COLORS.primary,
-    padding: 16,
-    borderRadius: 16,
+    backgroundColor: THEME.colors.primary,
+    height: 52,
+    borderRadius: 15,
     alignItems: 'center',
-    marginBottom: 12,
+    justifyContent: 'center',
+    marginBottom: 10,
   },
-  modalPrimaryText: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },
+  modalPrimaryText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
   modalSecondaryBtn: {
-    padding: 16,
-    borderRadius: 16,
+    height: 52,
+    borderRadius: 15,
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#E5E7EB',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    backgroundColor: THEME.colors.surface,
   },
-  modalSecondaryText: { color: COLORS.dark, fontSize: 16, fontWeight: 'bold' },
+  modalSecondaryText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.ink,
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });

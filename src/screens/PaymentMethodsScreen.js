@@ -15,18 +15,10 @@ import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { updateUserProfile } from '../api/client';
 import { validateCameroonPhone } from '../services/pawapay';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, ELEVATED_SHADOW } from '../constants/theme';
+import ScreenHeader from '../components/ScreenHeader';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
-
-const COLORS = {
-  primary: '#00B14F',
-  dark: '#0A2533',
-  background: '#F5F7FA',
-  white: '#FFFFFF',
-  gray: '#9CA3AF',
-  mtn: '#FFCC00',
-  red: '#FF4D4D',
-};
 
 export default function PaymentMethodsScreen() {
   const navigation = useNavigation();
@@ -90,43 +82,41 @@ export default function PaymentMethodsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <AppIcon name="arrow-left" size={20} color={COLORS.dark} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Mobile Money</Text>
-        <View style={{ width: 38 }} />
-      </View>
+      <ScreenHeader title="Mobile Money" onBack={() => navigation.goBack()} />
 
-      {loading && <ActivityIndicator size="small" color={COLORS.primary} style={{ marginTop: 10 }} />}
+      {loading && <ActivityIndicator size="small" color={THEME.colors.primary} style={{ marginTop: 12 }} />}
 
       <FlatList
         data={methods}
         keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
+        contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <AppIcon name="wallet" size={60} color={COLORS.gray} />
+            <View style={styles.emptyIconFrame}>
+              <AppIcon name="wallet" size={32} color={THEME.colors.inkMuted} />
+            </View>
             <Text style={styles.emptyTitle}>No saved MTN MoMo numbers</Text>
             <Text style={styles.emptySub}>
-              Save your MTN Mobile Money number for faster checkout.
+              Save your 9-digit MTN Mobile Money number for faster checkout.
             </Text>
           </View>
         }
         renderItem={({ item }) => (
           <View style={styles.card}>
-            <View style={[styles.badgeBox, { backgroundColor: COLORS.mtn }]}>
-              <Text style={[styles.badgeText, { color: '#000000' }]}>MTN</Text>
+            <View style={styles.badgeBox}>
+              <Text style={styles.badgeText}>MTN</Text>
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={styles.cardCopy}>
               <Text style={styles.label}>{item.label}</Text>
               <Text style={styles.phone}>{item.phone}</Text>
             </View>
             <TouchableOpacity
               onPress={() => syncWithCloud(methods.filter((m) => m.id !== item.id))}
-              style={{ padding: 6 }}
+              style={styles.deleteBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${item.label}`}
             >
-              <AppIcon name="delete-outline" size={20} color={COLORS.red} />
+              <AppIcon name="delete-outline" size={19} color={THEME.colors.danger} />
             </TouchableOpacity>
           </View>
         )}
@@ -134,7 +124,7 @@ export default function PaymentMethodsScreen() {
 
       <View style={styles.bottomBar}>
         <ScaleButton style={styles.addBtn} onPress={() => setModalVisible(true)}>
-          <AppIcon name="plus" size={20} color="#FFFFFF" />
+          <AppIcon name="plus" size={19} color={THEME.colors.white} />
           <Text style={styles.addBtnText}>Add MTN MoMo Number</Text>
         </ScaleButton>
       </View>
@@ -143,22 +133,38 @@ export default function PaymentMethodsScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Add MTN MoMo Number</Text>
-            <View style={styles.providerBadge}>
-              <Text style={styles.providerBadgeText}>MTN Mobile Money (CMR)</Text>
+
+            <View style={styles.providerRow}>
+              <View style={styles.providerBadge}>
+                <Text style={styles.providerBadgeText}>MTN</Text>
+              </View>
+              <Text style={styles.providerTitle}>MTN Mobile Money (Cameroon)</Text>
             </View>
+
+            <Text style={styles.modalLabel}>Phone Number</Text>
+            <View style={styles.phoneShell}>
+              <View style={styles.prefixTag}>
+                <Text style={styles.prefixText}>+237</Text>
+              </View>
+              <TextInput
+                style={styles.phoneInput}
+                placeholder="670 12 34 56"
+                placeholderTextColor={THEME.colors.inkSubtle}
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+              />
+            </View>
+
+            <Text style={styles.modalLabel}>Label (Optional)</Text>
             <TextInput
               style={styles.input}
-              placeholder="9-digit MTN number (e.g. 670 12 34 56)"
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Label (Optional, e.g. Personal MoMo)"
+              placeholder="e.g. Personal MoMo"
+              placeholderTextColor={THEME.colors.inkSubtle}
               value={label}
               onChangeText={setLabel}
             />
+
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
                 <Text style={styles.cancelBtnText}>Cancel</Text>
@@ -175,86 +181,242 @@ export default function PaymentMethodsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F3F4F6',
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
+  listContent: { padding: 16, paddingBottom: 110 },
+  emptyBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24 },
+  emptyIconFrame: {
+    width: 72,
+    height: 72,
+    borderRadius: 22,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+    ...CARD_SHADOW,
   },
-  headerTitle: { fontSize: 19, fontWeight: '900', color: COLORS.dark },
-  emptyBox: { alignItems: 'center', paddingTop: 80, paddingHorizontal: 24 },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: COLORS.dark, marginTop: 12 },
-  emptySub: { fontSize: 13, color: COLORS.gray, marginTop: 6, textAlign: 'center' },
+  emptyTitle: {
+    fontFamily: THEME.font,
+    fontSize: 17,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    marginTop: 16,
+  },
+  emptySub: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    color: THEME.colors.inkMuted,
+    marginTop: 6,
+    textAlign: 'center',
+    lineHeight: 20,
+    maxWidth: 280,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 12,
+    backgroundColor: THEME.colors.surface,
+    padding: 14,
+    borderRadius: THEME.radius.lg,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    ...CARD_SHADOW,
   },
   badgeBox: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.mtnYellow,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: 12,
   },
-  badgeText: { fontSize: 12, fontWeight: '900' },
-  label: { fontSize: 15, fontWeight: '800', color: COLORS.dark, marginBottom: 2 },
-  phone: { fontSize: 14, color: '#64748B', fontWeight: '600' },
-  bottomBar: { position: 'absolute', bottom: 24, left: 20, right: 20 },
+  badgeText: {
+    fontFamily: THEME.font,
+    fontSize: 12,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+  },
+  cardCopy: { flex: 1, paddingRight: 8 },
+  label: {
+    fontFamily: THEME.font,
+    fontSize: 15,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginBottom: 2,
+  },
+  phone: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    color: THEME.colors.inkMuted,
+    fontWeight: '600',
+    ...TABULAR_NUMS,
+  },
+  deleteBtn: {
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: THEME.colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: THEME.colors.hairline,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
   addBtn: {
-    backgroundColor: COLORS.primary,
-    height: 54,
-    borderRadius: 27,
+    backgroundColor: THEME.colors.primary,
+    height: 52,
+    borderRadius: THEME.radius.md,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: 8,
   },
-  addBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  addBtnText: {
+    fontFamily: THEME.font,
+    color: THEME.colors.white,
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(10, 37, 51, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
-  modalContent: { width: '100%', maxWidth: 360, backgroundColor: '#FFFFFF', borderRadius: 22, padding: 22 },
-  modalTitle: { fontSize: 18, fontWeight: '900', color: COLORS.dark, marginBottom: 12 },
-  providerBadge: {
-    backgroundColor: COLORS.mtn,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginBottom: 12,
+  modalContent: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.xl,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    ...ELEVATED_SHADOW,
   },
-  providerBadgeText: { fontWeight: '800', fontSize: 13, color: COLORS.dark },
-  input: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
+  modalTitle: {
+    fontFamily: THEME.font,
+    fontSize: 18,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    marginBottom: 14,
+  },
+  providerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: THEME.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    padding: 10,
+    borderRadius: THEME.radius.md,
+    marginBottom: 14,
+  },
+  providerBadge: {
+    backgroundColor: THEME.colors.mtnYellow,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  providerBadgeText: {
+    fontFamily: THEME.font,
+    fontWeight: '800',
+    fontSize: 11.5,
+    color: THEME.colors.ink,
+  },
+  providerTitle: {
+    fontFamily: THEME.font,
+    fontWeight: '700',
+    fontSize: 13.5,
+    color: THEME.colors.ink,
+  },
+  modalLabel: {
+    fontFamily: THEME.font,
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.inkSecondary,
+    marginBottom: 6,
+  },
+  phoneShell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: THEME.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.md,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    height: 46,
     marginBottom: 12,
-    fontSize: 14,
+    gap: 10,
+  },
+  prefixTag: {
+    paddingRight: 10,
+    borderRightWidth: 1,
+    borderRightColor: THEME.colors.border,
+  },
+  prefixText: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    ...TABULAR_NUMS,
+  },
+  phoneInput: {
+    fontFamily: THEME.font,
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: THEME.colors.ink,
+    ...TABULAR_NUMS,
+  },
+  input: {
+    fontFamily: THEME.font,
+    backgroundColor: THEME.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.md,
+    paddingHorizontal: 14,
+    height: 46,
+    marginBottom: 14,
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: THEME.colors.ink,
   },
   modalActions: { flexDirection: 'row', gap: 10 },
-  cancelBtn: { flex: 1, backgroundColor: '#F1F5F9', paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
-  cancelBtnText: { fontWeight: '700', color: '#475569' },
-  saveBtn: { flex: 1, backgroundColor: COLORS.primary, paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
-  saveBtnText: { fontWeight: '800', color: '#FFFFFF' },
+  cancelBtn: {
+    flex: 1,
+    height: 44,
+    backgroundColor: THEME.colors.canvasAlt,
+    borderRadius: THEME.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelBtnText: {
+    fontFamily: THEME.font,
+    fontWeight: '700',
+    color: THEME.colors.inkSecondary,
+    fontSize: 14,
+  },
+  saveBtn: {
+    flex: 1,
+    height: 44,
+    backgroundColor: THEME.colors.primary,
+    borderRadius: THEME.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnText: {
+    fontFamily: THEME.font,
+    fontWeight: '700',
+    color: THEME.colors.white,
+    fontSize: 14,
+  },
 });

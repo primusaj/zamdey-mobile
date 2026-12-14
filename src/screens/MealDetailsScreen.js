@@ -6,24 +6,15 @@ import {
   TouchableOpacity,
   Text,
   ScrollView,
+  SafeAreaView,
 } from 'react-native';
 import { useNavigation, useRoute } from '../navigation/Navigator';
 import { CartContext } from '../context/CartContext';
 import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
+import { THEME, TABULAR_NUMS } from '../constants/theme';
 import { normalizeMediaUrl } from '../api/client';
-
-const COLORS = {
-  primary: '#00B14F',
-  dark: '#0A2533',
-  background: '#F5F7FA',
-  gray: '#97A1A7',
-  lightGray: '#E8E8E8',
-  white: '#FFFFFF',
-  surface: '#F8F9FA',
-  star: '#FFC107',
-};
 
 export default function MealDetailsScreen() {
   const navigation = useNavigation();
@@ -35,12 +26,12 @@ export default function MealDetailsScreen() {
 
   if (!meal) {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Meal information could not be loaded.</Text>
+      <SafeAreaView style={styles.errorContainer}>
+        <Text style={styles.errorText}>Dish details could not be loaded.</Text>
         <TouchableOpacity style={styles.backLink} onPress={() => navigation.goBack()}>
           <Text style={styles.backLinkText}>Go Back</Text>
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
     );
   }
 
@@ -49,68 +40,97 @@ export default function MealDetailsScreen() {
     navigation.goBack();
   };
 
-  const totalPrice = meal.price * quantity;
+  const totalPrice = Number(meal.price || 0) * quantity;
   const prepTime = meal.prep_time || meal.time || '20-30 min';
   const rating = meal.rating || 4.5;
-  const category = meal.category || 'Popular';
+  const category = meal.category || 'Special';
+  const media = normalizeMediaUrl(meal.image || meal.image_url, null);
 
   return (
-    <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
+    <SafeAreaView style={styles.container}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 112 }}>
         <View style={styles.imageContainer}>
-          <Image source={{ uri: normalizeMediaUrl(meal.image || meal.image_url) }} style={styles.mealImage} />
+          {media ? (
+            <Image source={{ uri: media }} style={styles.mealImage} />
+          ) : (
+            <View style={styles.mealImageFallback}>
+              <AppIcon name="food" size={52} color={THEME.colors.inkSubtle} />
+            </View>
+          )}
           <View style={styles.topBar}>
-            <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
-              <AppIcon name="chevron-left" size={24} color={COLORS.dark} />
+            <TouchableOpacity
+              style={styles.topBtn}
+              onPress={() => navigation.goBack()}
+              activeOpacity={0.8}
+              accessibilityLabel="Go back"
+            >
+              <AppIcon name="arrow-left" size={20} color={THEME.colors.ink} />
             </TouchableOpacity>
-            <AnimatedHeart item={meal} size={22} />
+            <AnimatedHeart item={meal} size={19} />
           </View>
         </View>
 
         <View style={styles.contentContainer}>
-          <View style={styles.titleRow}>
-            <View style={{ flex: 1 }}>
+          {meal.restaurant_name ? (
+            <TouchableOpacity
+              style={styles.kitchenLinkRow}
+              activeOpacity={meal.restaurant_id ? 0.75 : 1}
+              onPress={() => {
+                if (meal.restaurant_id) {
+                  navigation.navigate('RestaurantMenuScreen', {
+                    restaurantId: meal.restaurant_id,
+                    restaurantName: meal.restaurant_name,
+                  });
+                }
+              }}
+            >
               <Text style={styles.restaurantName} numberOfLines={1}>
                 {meal.restaurant_name}
               </Text>
-              <Text style={styles.mealName}>{meal.name}</Text>
-            </View>
+              {meal.restaurant_id ? (
+                <AppIcon name="chevron-right" size={15} color={THEME.colors.primaryDark} />
+              ) : null}
+            </TouchableOpacity>
+          ) : null}
+
+          <View style={styles.titleRow}>
+            <Text style={styles.mealName}>{meal.name}</Text>
             <Text style={styles.mealPrice}>{Number(meal.price).toLocaleString()} XAF</Text>
           </View>
 
           <View style={styles.metaRow}>
-            <View style={styles.metaPill}>
-              <AppIcon name="star" size={15} color={COLORS.star} filled />
-              <Text style={styles.metaPillText}>{rating}</Text>
+            <View style={styles.metaInline}>
+              <AppIcon name="star" size={14} color={THEME.colors.star} filled />
+              <Text style={styles.metaText}>{rating}</Text>
             </View>
-            <View style={styles.metaPill}>
-              <AppIcon name="clock-fast" size={15} color={COLORS.primary} />
-              <Text style={styles.metaPillText}>{prepTime}</Text>
-            </View>
-            <View style={styles.metaPill}>
-              <AppIcon name="fire" size={15} color="#FF6B6B" />
-              <Text style={styles.metaPillText}>{category}</Text>
-            </View>
+            <Text style={styles.metaSep}>·</Text>
+            <Text style={styles.metaText}>{prepTime}</Text>
+            <Text style={styles.metaSep}>·</Text>
+            <Text style={styles.metaText}>{category}</Text>
           </View>
 
           <View style={styles.divider} />
 
-          <Text style={styles.sectionTitle}>About this meal</Text>
+          <Text style={styles.sectionTitle}>About this dish</Text>
           <Text style={styles.descriptionText}>
             {meal.description ||
-              'Delicious meal prepared fresh with local ingredients, served hot and ready.'}
+              'Prepared fresh to order using quality local ingredients, packed warm for delivery.'}
           </Text>
 
           <View style={styles.divider} />
 
           <View style={styles.quantitySection}>
-            <Text style={styles.sectionTitle}>Quantity</Text>
+            <View>
+              <Text style={styles.sectionTitle}>Quantity</Text>
+              <Text style={styles.quantitySub}>Adjust portions before adding to basket</Text>
+            </View>
             <View style={styles.counterRow}>
               <TouchableOpacity
-                style={[styles.counterBtn, quantity === 1 && { opacity: 0.5 }]}
+                style={[styles.counterBtn, quantity === 1 && { opacity: 0.45 }]}
                 onPress={() => setQuantity((prev) => (prev > 1 ? prev - 1 : 1))}
+                activeOpacity={0.75}
               >
-                <AppIcon name="minus" size={20} color={COLORS.dark} />
+                <AppIcon name="minus" size={18} color={THEME.colors.ink} />
               </TouchableOpacity>
               <View style={styles.quantityDisplay}>
                 <Text style={styles.quantityText}>{quantity}</Text>
@@ -118,8 +138,9 @@ export default function MealDetailsScreen() {
               <TouchableOpacity
                 style={[styles.counterBtn, styles.counterBtnPlus]}
                 onPress={() => setQuantity((prev) => prev + 1)}
+                activeOpacity={0.8}
               >
-                <AppIcon name="plus" size={20} color={COLORS.white} />
+                <AppIcon name="plus" size={18} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
           </View>
@@ -128,127 +149,212 @@ export default function MealDetailsScreen() {
 
       <View style={styles.footerContainer}>
         <ScaleButton style={styles.basketBtn} onPress={handleAddToBasket}>
-          <View style={styles.basketIconWrapper}>
-            <AppIcon name="shopping-outline" size={20} color={COLORS.primary} />
-          </View>
           <Text style={styles.basketBtnText}>Add to Basket</Text>
           <Text style={styles.basketBtnPrice}>{totalPrice.toLocaleString()} XAF</Text>
         </ScaleButton>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.white },
-  errorContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
-  errorText: { fontSize: 16, color: COLORS.gray, fontWeight: '600' },
-  backLink: { marginTop: 15, paddingVertical: 8, paddingHorizontal: 16, backgroundColor: COLORS.dark, borderRadius: 8 },
-  backLinkText: { color: COLORS.white, fontWeight: 'bold' },
-  imageContainer: { height: 320, width: '100%', position: 'relative' },
-  mealImage: { width: '100%', height: '100%', resizeMode: 'cover', backgroundColor: COLORS.lightGray },
+  container: { flex: 1, backgroundColor: THEME.colors.surface },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: THEME.colors.surface,
+  },
+  errorText: {
+    fontFamily: THEME.font,
+    fontSize: 15.5,
+    color: THEME.colors.inkMuted,
+    fontWeight: '600',
+  },
+  backLink: {
+    marginTop: 16,
+    minHeight: THEME.hitTarget,
+    paddingHorizontal: 20,
+    backgroundColor: THEME.colors.ink,
+    borderRadius: 12,
+    justifyContent: 'center',
+  },
+  backLinkText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  imageContainer: {
+    height: 296,
+    width: '100%',
+    position: 'relative',
+    backgroundColor: THEME.colors.surfaceSubtle,
+  },
+  mealImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  mealImageFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   topBar: {
     position: 'absolute',
-    top: 20,
-    left: 18,
-    right: 18,
+    top: 16,
+    left: 16,
+    right: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  iconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: COLORS.white,
+  topBtn: {
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(10, 37, 51, 0.08)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   contentContainer: {
     flex: 1,
-    backgroundColor: COLORS.white,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    marginTop: -32,
+    backgroundColor: THEME.colors.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    marginTop: -24,
     paddingHorizontal: 20,
-    paddingTop: 28,
+    paddingTop: 24,
   },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 },
-  restaurantName: {
-    fontSize: 12,
-    color: COLORS.gray,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 4,
-  },
-  mealName: { fontSize: 24, fontWeight: '900', color: COLORS.dark, lineHeight: 30 },
-  mealPrice: { fontSize: 21, fontWeight: '900', color: COLORS.primary, marginTop: 16, marginLeft: 12 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  metaPill: {
+  kitchenLinkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.lightGray,
+    alignSelf: 'flex-start',
+    gap: 3,
+    marginBottom: 6,
   },
-  metaPillText: { fontSize: 12, fontWeight: '700', color: COLORS.dark, marginLeft: 6 },
-  divider: { height: 1, backgroundColor: COLORS.lightGray, marginVertical: 22 },
-  sectionTitle: { fontSize: 17, fontWeight: '800', color: COLORS.dark, marginBottom: 10 },
-  descriptionText: { fontSize: 14, color: '#555555', lineHeight: 22 },
-  quantitySection: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  restaurantName: {
+    fontFamily: THEME.font,
+    fontSize: 13,
+    color: THEME.colors.primaryDark,
+    fontWeight: '700',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: 10,
+  },
+  mealName: {
+    fontFamily: THEME.font,
+    flex: 1,
+    fontSize: 22,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    lineHeight: 28,
+    letterSpacing: -0.4,
+  },
+  mealPrice: {
+    fontFamily: THEME.font,
+    fontSize: 19,
+    fontWeight: '800',
+    color: THEME.colors.primaryDark,
+    marginTop: 2,
+    ...TABULAR_NUMS,
+  },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  metaInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText: {
+    fontFamily: THEME.font,
+    fontSize: 13,
+    fontWeight: '600',
+    color: THEME.colors.inkMuted,
+    ...TABULAR_NUMS,
+  },
+  metaSep: {
+    fontFamily: THEME.font,
+    fontSize: 13,
+    color: THEME.colors.inkSubtle,
+    fontWeight: '700',
+  },
+  divider: { height: 1, backgroundColor: THEME.colors.hairline, marginVertical: 20 },
+  sectionTitle: {
+    fontFamily: THEME.font,
+    fontSize: 16,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginBottom: 6,
+  },
+  descriptionText: {
+    fontFamily: THEME.font,
+    fontSize: 14.5,
+    color: THEME.colors.inkSecondary,
+    lineHeight: 22,
+  },
+  quantitySection: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
+  quantitySub: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+  },
   counterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
-    borderRadius: 30,
-    padding: 5,
+    backgroundColor: THEME.colors.canvas,
+    borderRadius: 16,
+    padding: 4,
     borderWidth: 1,
-    borderColor: COLORS.lightGray,
+    borderColor: THEME.colors.border,
   },
   counterBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: COLORS.white,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  counterBtnPlus: { backgroundColor: COLORS.primary },
+  counterBtnPlus: { backgroundColor: THEME.colors.primary },
   quantityDisplay: { width: 38, alignItems: 'center' },
-  quantityText: { fontSize: 17, fontWeight: '900', color: COLORS.dark },
+  quantityText: {
+    fontFamily: THEME.font,
+    fontSize: 16,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    ...TABULAR_NUMS,
+  },
   footerContainer: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: COLORS.white,
+    backgroundColor: THEME.colors.surface,
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: THEME.colors.hairline,
   },
   basketBtn: {
-    backgroundColor: COLORS.dark,
-    height: 58,
-    borderRadius: 18,
+    backgroundColor: THEME.colors.primary,
+    height: 54,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingRight: 20,
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
   },
-  basketIconWrapper: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: COLORS.white,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 14,
+  basketBtnText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontSize: 15.5,
+    fontWeight: '700',
   },
-  basketBtnText: { color: COLORS.white, fontSize: 16, fontWeight: '700', flex: 1 },
-  basketBtnPrice: { color: COLORS.primary, fontSize: 17, fontWeight: '900' },
+  basketBtnPrice: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontSize: 15.5,
+    fontWeight: '800',
+    ...TABULAR_NUMS,
+  },
 });

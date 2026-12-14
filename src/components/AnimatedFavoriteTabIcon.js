@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, View, Text, StyleSheet } from 'react-native';
 import AppIcon from './AppIcon';
+import { THEME, TABULAR_NUMS } from '../constants/theme';
 
 export default function AnimatedFavoriteTabIcon({ count = 0, active = false }) {
   const iconScale = useRef(new Animated.Value(1)).current;
@@ -11,25 +12,29 @@ export default function AnimatedFavoriteTabIcon({ count = 0, active = false }) {
     if (count > prevCountRef.current) {
       Animated.parallel([
         Animated.sequence([
-          Animated.spring(iconScale, { toValue: 1.28, friction: 4, useNativeDriver: false }),
-          Animated.spring(iconScale, { toValue: 1, friction: 5, useNativeDriver: false }),
+          Animated.spring(iconScale, { toValue: 1.24, friction: 5, useNativeDriver: false }),
+          Animated.spring(iconScale, { toValue: 1, friction: 6, useNativeDriver: false }),
         ]),
         Animated.sequence([
-          Animated.spring(badgeScale, { toValue: 1.35, friction: 4, useNativeDriver: false }),
-          Animated.spring(badgeScale, { toValue: 1, friction: 5, useNativeDriver: false }),
+          Animated.spring(badgeScale, { toValue: 1.3, friction: 5, useNativeDriver: false }),
+          Animated.spring(badgeScale, { toValue: 1, friction: 6, useNativeDriver: false }),
         ]),
       ]).start();
     } else if (count > 0 && prevCountRef.current === 0) {
       Animated.sequence([
-        Animated.spring(badgeScale, { toValue: 1.3, friction: 4, useNativeDriver: false }),
-        Animated.spring(badgeScale, { toValue: 1, friction: 5, useNativeDriver: false }),
+        Animated.spring(badgeScale, { toValue: 1.25, friction: 5, useNativeDriver: false }),
+        Animated.spring(badgeScale, { toValue: 1, friction: 6, useNativeDriver: false }),
       ]).start();
     }
     prevCountRef.current = count;
   }, [count, iconScale, badgeScale]);
 
   const hasFavorites = count > 0;
-  const iconColor = active ? '#00B14F' : hasFavorites ? '#EF4444' : '#9CA3AF';
+  const iconColor = active
+    ? THEME.colors.primaryDark
+    : hasFavorites
+      ? THEME.colors.danger
+      : THEME.colors.inkSubtle;
   const isFilled = active || hasFavorites;
 
   return (
@@ -37,7 +42,7 @@ export default function AnimatedFavoriteTabIcon({ count = 0, active = false }) {
       <Animated.View style={{ transform: [{ scale: iconScale }] }}>
         <AppIcon
           name={isFilled ? 'heart' : 'heart-outline'}
-          size={22}
+          size={21}
           color={iconColor}
           filled={isFilled}
         />
@@ -63,10 +68,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -6,
     right: -6,
-    minWidth: 18,
-    height: 18,
+    minWidth: 17,
+    height: 17,
     borderRadius: 9,
-    backgroundColor: '#EF4444',
+    backgroundColor: THEME.colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
@@ -75,8 +80,10 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   badgeText: {
+    fontFamily: THEME.font,
     color: '#FFFFFF',
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
+    ...TABULAR_NUMS,
   },
 });

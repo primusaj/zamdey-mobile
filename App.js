@@ -12,6 +12,7 @@ import { NotificationProvider } from './src/context/NotificationContext';
 import AnimatedCartBadge from './src/components/AnimatedCartBadge';
 import AnimatedFavoriteTabIcon from './src/components/AnimatedFavoriteTabIcon';
 import AppIcon from './src/components/AppIcon';
+import { THEME } from './src/constants/theme';
 
 import SplashScreen from './src/screens/SplashScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
@@ -68,12 +69,14 @@ function MainTabs() {
         <TouchableOpacity
           style={styles.tabItem}
           onPress={() => setActiveTab('HomeTab')}
-          activeOpacity={0.8}
+          activeOpacity={0.75}
         >
+          <View style={[styles.activeIndicator, activeTab === 'HomeTab' && styles.activeIndicatorOn]} />
           <AppIcon
             name={activeTab === 'HomeTab' ? 'home' : 'home-outline'}
-            size={22}
-            color={activeTab === 'HomeTab' ? '#00B14F' : '#9CA3AF'}
+            size={21}
+            color={activeTab === 'HomeTab' ? THEME.colors.primaryDark : THEME.colors.inkSubtle}
+            filled={activeTab === 'HomeTab'}
           />
           <Text style={[styles.tabLabel, activeTab === 'HomeTab' && styles.tabLabelActive]}>
             Home
@@ -83,8 +86,9 @@ function MainTabs() {
         <TouchableOpacity
           style={styles.tabItem}
           onPress={() => setActiveTab('Favorites')}
-          activeOpacity={0.8}
+          activeOpacity={0.75}
         >
+          <View style={[styles.activeIndicator, activeTab === 'Favorites' && styles.activeIndicatorOn]} />
           <AnimatedFavoriteTabIcon count={favCount} active={activeTab === 'Favorites'} />
           <Text
             style={[
@@ -100,10 +104,11 @@ function MainTabs() {
         <TouchableOpacity
           style={styles.tabItem}
           onPress={() => navigate('Cart')}
-          activeOpacity={0.8}
+          activeOpacity={0.75}
         >
+          <View style={styles.activeIndicator} />
           <View style={styles.cartTabWrap}>
-            <AppIcon name="cart-outline" size={22} color="#9CA3AF" />
+            <AppIcon name="cart-outline" size={21} color={THEME.colors.inkSubtle} />
             {cartCount > 0 && (
               <View style={styles.floatingBadge}>
                 <AnimatedCartBadge count={cartCount} />
@@ -116,12 +121,14 @@ function MainTabs() {
         <TouchableOpacity
           style={styles.tabItem}
           onPress={() => setActiveTab('Profile')}
-          activeOpacity={0.8}
+          activeOpacity={0.75}
         >
+          <View style={[styles.activeIndicator, activeTab === 'Profile' && styles.activeIndicatorOn]} />
           <AppIcon
             name={activeTab === 'Profile' ? 'account' : 'account-outline'}
-            size={22}
-            color={activeTab === 'Profile' ? '#00B14F' : '#9CA3AF'}
+            size={21}
+            color={activeTab === 'Profile' ? THEME.colors.primaryDark : THEME.colors.inkSubtle}
+            filled={activeTab === 'Profile'}
           />
           <Text style={[styles.tabLabel, activeTab === 'Profile' && styles.tabLabelActive]}>
             Profile
@@ -281,7 +288,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     maxWidth: 440,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: THEME.colors.canvas,
     overflow: 'hidden',
     ...(Platform.OS === 'web'
       ? {
@@ -294,31 +301,47 @@ const styles = StyleSheet.create({
   tabBody: { flex: 1 },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: THEME.colors.surface,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    height: 66,
+    borderTopColor: THEME.colors.border,
+    height: 62,
     paddingBottom: 6,
-    paddingTop: 6,
     alignItems: 'center',
     justifyContent: 'space-around',
   },
   tabItem: {
     flex: 1,
+    minHeight: 50,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
+    position: 'relative',
+  },
+  activeIndicator: {
+    position: 'absolute',
+    top: 0,
+    width: 24,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: 'transparent',
+  },
+  activeIndicatorOn: {
+    backgroundColor: THEME.colors.primary,
   },
   tabLabel: {
+    fontFamily: THEME.font,
     fontSize: 11,
-    fontWeight: '700',
-    color: '#9CA3AF',
+    fontWeight: '600',
+    color: THEME.colors.inkSubtle,
+    letterSpacing: -0.1,
   },
   tabLabelActive: {
-    color: '#00B14F',
+    color: THEME.colors.primaryDark,
+    fontWeight: '700',
   },
   tabLabelFav: {
-    color: '#EF4444',
+    color: THEME.colors.danger,
+    fontWeight: '700',
   },
   cartTabWrap: {
     position: 'relative',

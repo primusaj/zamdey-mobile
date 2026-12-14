@@ -22,7 +22,7 @@ import { ZamdeyBadge } from '../components/ZamdeyLogo';
 
 import { CartContext } from '../context/CartContext';
 import { NotificationContext } from '../context/NotificationContext';
-import { JAKARTA_FONT } from '../constants/typography';
+import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 import {
   getMenu,
   getRestaurants,
@@ -34,23 +34,7 @@ import {
 
 const SCREEN_PADDING = 20;
 
-const COLORS = {
-  primary: '#00B14F',
-  dark: '#0A2533',
-  background: '#F5F7FA',
-  card: '#FFFFFF',
-  text: '#1C1C1C',
-  gray: '#97A1A7',
-  lightGray: '#E8E8E8',
-  danger: '#FF4D4D',
-  star: '#FFC107',
-  overlay: 'rgba(10, 37, 51, 0.88)',
-};
-
-const DEFAULT_FOOD_IMG =
-  'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800';
-
-const formatImageUrl = (url) => normalizeMediaUrl(url, DEFAULT_FOOD_IMG);
+const formatImageUrl = (url) => normalizeMediaUrl(url, null);
 
 const CATEGORY_SYNONYMS = {
   traditional: ['traditional', 'local', 'ndole', 'ndolé', 'achu', 'eru', 'kati', 'groundnut', 'plantain', 'fufu'],
@@ -104,7 +88,7 @@ export default function HomeScreen() {
 
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [locationName, setLocationName] = useState('Select Delivery Zone');
+  const [locationName, setLocationName] = useState('Select delivery zone');
   const [userZoneId, setUserZoneId] = useState(null);
   const [activeFilter, setActiveFilter] = useState('All');
 
@@ -121,7 +105,7 @@ export default function HomeScreen() {
       ]);
 
       if (!Array.isArray(activeZones) || activeZones.length === 0) {
-        setLocationName('No Active Zones');
+        setLocationName('No active zones');
         setUserZoneId(null);
         return;
       }
@@ -186,8 +170,8 @@ export default function HomeScreen() {
                   id: 'all',
                   name: 'All',
                   icon: 'silverware-fork-knife',
-                  color: '#E0F2F1',
-                  icon_color: '#00695C',
+                  color: '#ECFDF5',
+                  icon_color: '#047857',
                 },
                 ...cats,
               ]
@@ -209,7 +193,7 @@ export default function HomeScreen() {
           ? r.deliveryFee
           : z
             ? z.delivery_fee === 0
-              ? 'Free'
+              ? 'Free delivery'
               : `${Number(z.delivery_fee).toLocaleString()} XAF`
             : '';
         return {
@@ -235,9 +219,7 @@ export default function HomeScreen() {
         : formattedRestaurants;
       setAllRestaurants([...locals, ...others]);
 
-      const restaurantById = new Map(
-        approvedRestaurants.map((r) => [String(r.id), r]),
-      );
+      const restaurantById = new Map(approvedRestaurants.map((r) => [String(r.id), r]));
 
       const formattedMeals = (mealsData || [])
         .filter((item) => approvedIds.has(String(item.restaurant_id || item.restaurantId)))
@@ -318,33 +300,41 @@ export default function HomeScreen() {
 
   const handleSeeAll = (section) => {
     navigation.navigate('SeeAll', {
-      title: section === 'Meals' ? 'Popular Meals' : 'Approved Restaurants',
+      title: section === 'Meals' ? 'Popular Dishes' : 'Approved Kitchens',
       data: section === 'Meals' ? popularMeals : allRestaurants,
       type: section,
     });
   };
 
+  const filteredMeals = filterList(popularMeals);
+  const filteredRestaurants = filterList(allRestaurants);
+
   return (
     <SafeAreaView style={styles.container}>
+      {/* Top Location & Notification Bar */}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
+        <TouchableOpacity
+          style={styles.locationTrigger}
+          onPress={() => navigation.navigate('LocationPermission')}
+          activeOpacity={0.78}
+        >
           <ZamdeyBadge size={38} />
-          <View style={{ flex: 1 }}>
+          <View style={styles.locationTextCol}>
             <Text style={styles.deliverLabel}>Delivering to</Text>
-            <ScaleButton
-              style={styles.locRow}
-              onPress={() => navigation.navigate('LocationPermission')}
-            >
+            <View style={styles.locRow}>
               <Text style={styles.locText} numberOfLines={1}>
                 {locationName}
               </Text>
-              <AppIcon name="chevron-down" size={18} color={COLORS.primary} />
-            </ScaleButton>
+              <AppIcon name="chevron-down" size={16} color={THEME.colors.primaryDark} />
+            </View>
           </View>
-        </View>
+        </TouchableOpacity>
 
-        <ScaleButton style={styles.bellBtn} onPress={() => navigation.navigate('Notifications')}>
-          <AppIcon name="bell-ring-outline" size={22} color={COLORS.dark} />
+        <ScaleButton
+          style={styles.bellBtn}
+          onPress={() => navigation.navigate('Notifications')}
+        >
+          <AppIcon name="bell-ring-outline" size={20} color={THEME.colors.ink} />
           {unreadCount > 0 && (
             <View style={styles.bellBadge}>
               <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -353,27 +343,36 @@ export default function HomeScreen() {
         </ScaleButton>
       </View>
 
+      {/* Search Bar */}
       <View style={styles.searchWrapper}>
         <View style={styles.searchBar}>
-          <AppIcon name="magnify" size={20} color={COLORS.gray} />
+          <AppIcon name="magnify" size={19} color={THEME.colors.inkSubtle} />
           <TextInput
-            placeholder="Search approved kitchens, meals..."
+            placeholder="Search dishes or local kitchens..."
             style={styles.input}
-            placeholderTextColor={COLORS.gray}
+            placeholderTextColor={THEME.colors.inkSubtle}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <AppIcon name="close-circle" size={18} color={COLORS.gray} />
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              style={styles.clearBtn}
+              accessibilityLabel="Clear search"
+            >
+              <AppIcon name="close-circle" size={18} color={THEME.colors.inkSubtle} />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 96 }}
+        showsVerticalScrollIndicator={false}
+      >
         <ActiveOrderBanner />
 
+        {/* Promotions Carousel */}
         {dynamicPromos.length > 0 && (
           <View style={styles.promoSection}>
             <FlatList
@@ -381,19 +380,20 @@ export default function HomeScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING }}
-              keyExtractor={(item) => item.id}
+              keyExtractor={(item) => item.id.toString()}
               renderItem={({ item }) => {
-                const bg = item.color || COLORS.dark;
+                const bg = item.color || THEME.colors.ink;
                 const lightSurface = isLightHex(bg);
-                const titleColor = lightSurface ? COLORS.dark : '#FFFFFF';
+                const titleColor = lightSurface ? THEME.colors.ink : '#FFFFFF';
                 const kickerColor = lightSurface
                   ? 'rgba(10, 37, 51, 0.72)'
-                  : 'rgba(255, 255, 255, 0.85)';
+                  : 'rgba(255, 255, 255, 0.80)';
                 const subColor = lightSurface
-                  ? 'rgba(10, 37, 51, 0.82)'
-                  : 'rgba(255, 255, 255, 0.88)';
-                const ctaBg = lightSurface ? COLORS.dark : '#FFFFFF';
-                const ctaText = lightSurface ? '#FFFFFF' : COLORS.dark;
+                  ? 'rgba(10, 37, 51, 0.78)'
+                  : 'rgba(255, 255, 255, 0.84)';
+                const ctaBg = lightSurface ? THEME.colors.ink : '#FFFFFF';
+                const ctaText = lightSurface ? '#FFFFFF' : THEME.colors.ink;
+                const promoImg = formatImageUrl(item.image_url);
 
                 return (
                   <ScaleButton
@@ -407,34 +407,13 @@ export default function HomeScreen() {
                       }
                     }}
                   >
-                    <View
-                      style={[
-                        styles.promoOrbOuter,
-                        {
-                          backgroundColor: lightSurface
-                            ? 'rgba(10, 37, 51, 0.06)'
-                            : 'rgba(255, 255, 255, 0.10)',
-                        },
-                      ]}
-                    />
-                    <View
-                      style={[
-                        styles.promoOrbInner,
-                        {
-                          backgroundColor: lightSurface
-                            ? 'rgba(10, 37, 51, 0.08)'
-                            : 'rgba(255, 255, 255, 0.12)',
-                        },
-                      ]}
-                    />
-
                     <View style={styles.promoInnerRow}>
                       <View style={styles.promoLeftCol}>
                         <View>
                           <Text style={[styles.promoKicker, { color: kickerColor }]} numberOfLines={1}>
                             {item.restaurant?.restaurant_name
-                              ? `${item.restaurant.restaurant_name} · Special`
-                              : 'Featured Offer'}
+                              ? item.restaurant.restaurant_name
+                              : 'Featured offer'}
                           </Text>
                           <Text style={[styles.promoTitle, { color: titleColor }]} numberOfLines={2}>
                             {item.title}
@@ -457,15 +436,18 @@ export default function HomeScreen() {
                           styles.promoMediaFrame,
                           {
                             borderColor: lightSurface
-                              ? 'rgba(10, 37, 51, 0.14)'
-                              : 'rgba(255, 255, 255, 0.34)',
+                              ? 'rgba(10, 37, 51, 0.10)'
+                              : 'rgba(255, 255, 255, 0.26)',
                           },
                         ]}
                       >
-                        <Image
-                          source={{ uri: formatImageUrl(item.image_url) }}
-                          style={styles.promoMediaImg}
-                        />
+                        {promoImg ? (
+                          <Image source={{ uri: promoImg }} style={styles.promoMediaImg} />
+                        ) : (
+                          <View style={styles.promoMediaFallback}>
+                            <AppIcon name="silverware-fork-knife" size={28} color={kickerColor} />
+                          </View>
+                        )}
                       </View>
                     </View>
                   </ScaleButton>
@@ -475,6 +457,7 @@ export default function HomeScreen() {
           </View>
         )}
 
+        {/* Categories Filter Bar */}
         {dynamicCategories.length > 0 && (
           <View style={styles.categorySection}>
             <FlatList
@@ -495,15 +478,15 @@ export default function HomeScreen() {
                         styles.catIconTile,
                         {
                           backgroundColor: isSelected
-                            ? COLORS.primary
-                            : item.color || '#F1F5F9',
+                            ? THEME.colors.primary
+                            : item.color || THEME.colors.canvas,
                         },
                       ]}
                     >
                       <AppIcon
                         name={item.icon || 'food'}
-                        size={17}
-                        color={isSelected ? '#FFFFFF' : item.icon_color || COLORS.dark}
+                        size={16}
+                        color={isSelected ? '#FFFFFF' : item.icon_color || THEME.colors.ink}
                       />
                     </View>
                     <Text
@@ -519,26 +502,32 @@ export default function HomeScreen() {
           </View>
         )}
 
-        <View style={{ marginBottom: 24 }}>
+        {/* Popular Near You (Light Editorial Cards) */}
+        <View style={{ marginBottom: 26 }}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Popular Near You</Text>
-            <ScaleButton onPress={() => handleSeeAll('Meals')}>
-              <Text style={styles.seeAllText}>See All</Text>
-            </ScaleButton>
+            <Text style={styles.sectionTitle}>Popular near you</Text>
+            <TouchableOpacity
+              style={styles.seeAllBtn}
+              onPress={() => handleSeeAll('Meals')}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.seeAllText}>See all</Text>
+              <AppIcon name="chevron-right" size={16} color={THEME.colors.primaryDark} />
+            </TouchableOpacity>
           </View>
 
           {loading ? (
-            <ActivityIndicator color={COLORS.primary} />
+            <ActivityIndicator color={THEME.colors.primary} style={{ marginVertical: 24 }} />
           ) : (
             <FlatList
-              data={chunkMeals(filterList(popularMeals))}
+              data={chunkMeals(filteredMeals)}
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING }}
               keyExtractor={(_, index) => index.toString()}
               ListEmptyComponent={
                 <View style={styles.emptyCard}>
-                  <Text style={{ color: COLORS.gray }}>No meals available.</Text>
+                  <Text style={styles.emptyText}>No matching dishes available.</Text>
                 </View>
               }
               renderItem={({ item: columnMeals }) => (
@@ -547,47 +536,57 @@ export default function HomeScreen() {
                     <ScaleButton
                       key={meal.menu_item_id}
                       onPress={() => navigation.navigate('MealDetails', { meal })}
-                      style={[styles.mealCardWrapper, mealIndex === 0 && { marginBottom: 14 }]}
+                      style={[
+                        styles.mealCard,
+                        CARD_SHADOW,
+                        mealIndex === 0 && { marginBottom: 14 },
+                      ]}
                     >
-                      <View style={styles.cineMealCard}>
-                        <Image source={{ uri: meal.image }} style={styles.mealBgImg} />
-                        <View style={styles.cineHeartIcon}>
-                          <AnimatedHeart item={meal} />
-                        </View>
-                        <View style={styles.cineMealOverlay}>
-                          <Text style={styles.cineMealTitle} numberOfLines={1}>
-                            {meal.name}
-                          </Text>
-                          <Text style={styles.cineMealRestaurant} numberOfLines={1}>
-                            {meal.restaurant_name}
-                          </Text>
-                          <View style={styles.cineMealMeta}>
-                            <View>
-                              <Text style={styles.cineMealPrice}>
-                                {Number(meal.price).toLocaleString()} XAF
-                              </Text>
-                              <View style={styles.cineRatingBox}>
-                                <AppIcon name="star" size={12} color={COLORS.star} filled />
-                                <Text style={styles.cineRatingText}>{meal.rating}</Text>
-                              </View>
-                            </View>
-                            <TouchableOpacity
-                              style={[
-                                styles.cineAddBtn,
-                                !meal.isAvailable && { backgroundColor: COLORS.gray },
-                              ]}
-                              disabled={!meal.isAvailable}
-                              onPress={(e) => {
-                                if (e && typeof e.stopPropagation === 'function') {
-                                  e.stopPropagation();
-                                }
-                                addToCart(meal);
-                              }}
-                              activeOpacity={0.8}
-                            >
-                              <AppIcon name="plus" size={18} color="#FFFFFF" />
-                            </TouchableOpacity>
+                      <View style={styles.mealMediaWrap}>
+                        {meal.image ? (
+                          <Image source={{ uri: meal.image }} style={styles.mealImg} />
+                        ) : (
+                          <View style={styles.mealImgFallback}>
+                            <AppIcon name="food" size={28} color={THEME.colors.inkSubtle} />
                           </View>
+                        )}
+                        <View style={styles.heartWrap}>
+                          <AnimatedHeart item={meal} size={17} />
+                        </View>
+                      </View>
+
+                      <View style={styles.mealBody}>
+                        <Text style={styles.mealTitle} numberOfLines={1}>
+                          {meal.name}
+                        </Text>
+                        <Text style={styles.mealRestaurant} numberOfLines={1}>
+                          {meal.restaurant_name}
+                        </Text>
+                        <Text style={styles.mealMetaLine} numberOfLines={1}>
+                          ★ {meal.rating} · {meal.prep_time}
+                        </Text>
+
+                        <View style={styles.mealFooter}>
+                          <Text style={styles.mealPrice}>
+                            {Number(meal.price).toLocaleString()} XAF
+                          </Text>
+                          <TouchableOpacity
+                            style={[
+                              styles.addBtn,
+                              !meal.isAvailable && { backgroundColor: THEME.colors.inkSubtle },
+                            ]}
+                            disabled={!meal.isAvailable}
+                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            onPress={(e) => {
+                              if (e && typeof e.stopPropagation === 'function') {
+                                e.stopPropagation();
+                              }
+                              addToCart(meal);
+                            }}
+                            activeOpacity={0.82}
+                          >
+                            <AppIcon name="plus" size={17} color="#FFFFFF" />
+                          </TouchableOpacity>
                         </View>
                       </View>
                     </ScaleButton>
@@ -598,90 +597,110 @@ export default function HomeScreen() {
           )}
         </View>
 
+        {/* Approved Kitchens (Clean Light Editorial Cards) */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Approved Restaurants</Text>
-            <ScaleButton onPress={() => handleSeeAll('Restaurants')}>
-              <Text style={styles.seeAllText}>See All</Text>
-            </ScaleButton>
+            <Text style={styles.sectionTitle}>Approved kitchens</Text>
+            <TouchableOpacity
+              style={styles.seeAllBtn}
+              onPress={() => handleSeeAll('Restaurants')}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.seeAllText}>See all</Text>
+              <AppIcon name="chevron-right" size={16} color={THEME.colors.primaryDark} />
+            </TouchableOpacity>
           </View>
 
           {loading ? (
-            <ActivityIndicator color={COLORS.primary} style={{ marginTop: 20 }} />
+            <ActivityIndicator color={THEME.colors.primary} style={{ marginTop: 20 }} />
           ) : (
             <View style={{ paddingHorizontal: SCREEN_PADDING }}>
-              {filterList(allRestaurants).length > 0 ? (
-                filterList(allRestaurants).map((item) => (
-                  <View key={item.id} style={{ marginBottom: 20 }}>
+              {filteredRestaurants.length > 0 ? (
+                filteredRestaurants.map((item) => {
+                  const isFar =
+                    userZoneId &&
+                    item.zone_id &&
+                    String(item.zone_id) !== String(userZoneId);
+                  const subtitleText =
+                    item.slogan || (item.tags || []).slice(0, 3).join(' · ') || 'Fresh local kitchen';
+
+                  return (
                     <ScaleButton
+                      key={item.id}
                       onPress={() =>
                         navigation.navigate('RestaurantMenuScreen', { restaurantId: item.id })
                       }
-                      style={styles.bigResCardWrapper}
+                      style={[styles.resCard, CARD_SHADOW]}
                     >
-                      <View style={styles.cineResCard}>
-                        <Image source={{ uri: item.image }} style={styles.mealBgImg} />
-                        <View style={styles.cineTopBadge}>
-                          <Text style={styles.cineTopBadgeText}>
-                            {userZoneId && item.zone_id && String(item.zone_id) !== String(userZoneId)
-                              ? `Far Away • ${item.time}`
-                              : item.time}
+                      <View style={styles.resMediaWrap}>
+                        {item.image ? (
+                          <Image source={{ uri: item.image }} style={styles.resBannerImg} />
+                        ) : (
+                          <View style={styles.resBannerFallback}>
+                            <AppIcon name="store" size={34} color={THEME.colors.inkSubtle} />
+                          </View>
+                        )}
+                        <View style={styles.resTimeChip}>
+                          <AppIcon name="clock-outline" size={12} color="#FFFFFF" />
+                          <Text style={styles.resTimeChipText}>
+                            {isFar ? `Extended · ${item.time}` : item.time}
                           </Text>
                         </View>
-                        <View style={styles.cineResOverlay}>
-                          <View style={styles.cineResHeaderContainer}>
-                            <Image source={{ uri: item.logo }} style={styles.cineResLogo} />
-                            <View style={{ flex: 1 }}>
-                              <View style={styles.cineResHeaderRow}>
-                                <Text style={styles.cineResName} numberOfLines={1}>
-                                  {item.name}
-                                </Text>
-                                <AppIcon name="check-decagram" size={18} color={COLORS.primary} />
-                              </View>
-                              <Text style={styles.cineResSlogan} numberOfLines={1}>
-                                {item.slogan ? item.slogan : (item.tags || []).join(' • ')}
-                              </Text>
+                      </View>
+
+                      <View style={styles.resBody}>
+                        <View style={styles.resTopRow}>
+                          {item.logo ? (
+                            <Image source={{ uri: item.logo }} style={styles.resLogo} />
+                          ) : (
+                            <View style={[styles.resLogo, styles.resLogoFallback]}>
+                              <AppIcon name="store" size={20} color={THEME.colors.primaryDark} />
                             </View>
+                          )}
+
+                          <View style={{ flex: 1 }}>
+                            <View style={styles.resNameRow}>
+                              <Text style={styles.resName} numberOfLines={1}>
+                                {item.name}
+                              </Text>
+                              <AppIcon name="check-decagram" size={16} color={THEME.colors.primary} />
+                            </View>
+                            <Text style={styles.resSlogan} numberOfLines={1}>
+                              {subtitleText}
+                            </Text>
                           </View>
 
-                          <View style={styles.cineResMetaRow}>
-                            <View style={styles.cineMetaItem}>
-                              <AppIcon name="star" size={14} color={COLORS.star} filled />
-                              <Text style={styles.cineMetaText}>{item.rating}</Text>
-                            </View>
-                            {item.location ? (
-                              <>
-                                <View style={styles.cineMetaDot} />
-                                <View style={styles.cineMetaItem}>
-                                  <AppIcon name="map-marker-outline" size={14} color={COLORS.lightGray} />
-                                  <Text style={styles.cineMetaText} numberOfLines={1}>
-                                    {item.location}
-                                  </Text>
-                                </View>
-                              </>
-                            ) : null}
-                            {item.deliveryFee ? (
-                              <>
-                                <View style={styles.cineMetaDot} />
-                                <View style={styles.cineMetaItem}>
-                                  <AppIcon name="bike" size={14} color={COLORS.primary} />
-                                  <Text style={[styles.cineMetaText, { color: COLORS.primary }]}>
-                                    {item.deliveryFee}
-                                  </Text>
-                                </View>
-                              </>
-                            ) : null}
+                          <AppIcon name="chevron-right" size={18} color={THEME.colors.inkSubtle} />
+                        </View>
+
+                        <View style={styles.resDivider} />
+
+                        <View style={styles.resMetaRow}>
+                          <View style={styles.resRatingInline}>
+                            <AppIcon name="star" size={13} color={THEME.colors.star} filled />
+                            <Text style={styles.resMetaBold}>{item.rating}</Text>
                           </View>
+                          {item.location ? (
+                            <Text style={styles.resMetaMuted} numberOfLines={1}>
+                              · {item.location}
+                            </Text>
+                          ) : null}
+                          {item.deliveryFee ? (
+                            <Text style={styles.resMetaGreen} numberOfLines={1}>
+                              · {item.deliveryFee}
+                            </Text>
+                          ) : null}
                         </View>
                       </View>
                     </ScaleButton>
-                  </View>
-                ))
+                  );
+                })
               ) : (
                 <View style={styles.emptyState}>
-                  <AppIcon name="store-off" size={38} color={COLORS.lightGray} />
-                  <Text style={{ color: COLORS.gray, marginTop: 10 }}>
-                    No approved restaurants found.
+                  <AppIcon name="store-off" size={36} color={THEME.colors.inkSubtle} />
+                  <Text style={styles.emptyStateTitle}>No kitchens match your filter</Text>
+                  <Text style={styles.emptyText}>
+                    Try clearing your search or choosing another category.
                   </Text>
                 </View>
               )}
@@ -694,30 +713,46 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: THEME.colors.canvas },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 12,
-    paddingBottom: 8,
-    gap: 10,
+    paddingBottom: 10,
+    gap: 12,
   },
-  headerLeft: {
+  locationTrigger: {
     flex: 1,
+    minHeight: THEME.hitTarget,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  deliverLabel: { fontSize: 12, color: COLORS.gray, fontWeight: '600', marginBottom: 2 },
-  locRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  locText: { fontSize: 15, fontWeight: '800', color: COLORS.dark, maxWidth: 230 },
+  locationTextCol: { flex: 1 },
+  deliverLabel: {
+    fontFamily: THEME.font,
+    fontSize: 11.5,
+    color: THEME.colors.inkMuted,
+    fontWeight: '500',
+  },
+  locRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
+  locText: {
+    fontFamily: THEME.font,
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    letterSpacing: -0.2,
+    flexShrink: 1,
+  },
   bellBtn: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    width: 44,
-    height: 44,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: 13,
+    width: THEME.hitTarget,
+    height: THEME.hitTarget,
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
@@ -726,66 +761,57 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -4,
-    backgroundColor: COLORS.danger,
-    width: 18,
+    backgroundColor: THEME.colors.danger,
+    minWidth: 18,
     height: 18,
     borderRadius: 9,
+    paddingHorizontal: 4,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: THEME.colors.canvas,
     zIndex: 10,
   },
-  bellBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: 'bold' },
-  searchWrapper: { paddingHorizontal: SCREEN_PADDING, marginTop: 8, marginBottom: 14 },
+  bellBadgeText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+    ...TABULAR_NUMS,
+  },
+  searchWrapper: { paddingHorizontal: SCREEN_PADDING, marginTop: 4, marginBottom: 14 },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    paddingHorizontal: 14,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.md,
+    paddingLeft: 14,
+    paddingRight: 6,
     height: 48,
   },
-  input: { flex: 1, marginLeft: 10, fontSize: 15, color: COLORS.dark },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: SCREEN_PADDING,
-    marginBottom: 12,
-    alignItems: 'center',
+  input: {
+    fontFamily: THEME.font,
+    flex: 1,
+    marginLeft: 10,
+    fontSize: 14.5,
+    fontWeight: '500',
+    color: THEME.colors.ink,
   },
-  sectionTitle: { fontSize: 19, fontWeight: '800', color: COLORS.dark },
-  seeAllText: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
-  emptyState: {
-    padding: 36,
+  clearBtn: {
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
   },
-  emptyCard: { padding: 20, alignItems: 'center' },
   promoSection: { marginBottom: 18 },
   promoCard: {
-    width: 312,
-    height: 158,
+    width: 304,
+    height: 146,
     marginRight: 14,
-    borderRadius: 22,
+    borderRadius: THEME.radius.xl,
     overflow: 'hidden',
-    position: 'relative',
-  },
-  promoOrbOuter: {
-    position: 'absolute',
-    right: -28,
-    top: -32,
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-  },
-  promoOrbInner: {
-    position: 'absolute',
-    right: -12,
-    bottom: -44,
-    width: 132,
-    height: 132,
-    borderRadius: 66,
   },
   promoInnerRow: {
     flex: 1,
@@ -800,24 +826,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   promoKicker: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.1,
+    fontFamily: THEME.font,
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   promoTitle: {
-    fontFamily: JAKARTA_FONT,
-    fontSize: 17.5,
+    fontFamily: THEME.font,
+    fontSize: 17,
     fontWeight: '800',
-    lineHeight: 21.5,
-    marginTop: 4,
-    letterSpacing: -0.2,
+    lineHeight: 21,
+    marginTop: 3,
+    letterSpacing: -0.3,
   },
   promoDesc: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     marginTop: 4,
-    fontSize: 11.5,
-    lineHeight: 15.5,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '500',
   },
   promoCtaBtn: {
@@ -826,142 +851,317 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
-    paddingVertical: 6.5,
+    paddingVertical: 6,
     borderRadius: 10,
   },
   promoCtaText: {
-    fontFamily: JAKARTA_FONT,
+    fontFamily: THEME.font,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   promoMediaFrame: {
-    width: 98,
-    height: 98,
-    borderRadius: 22,
+    width: 92,
+    height: 92,
+    borderRadius: 20,
     overflow: 'hidden',
-    borderWidth: 2.5,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 2,
+    backgroundColor: 'rgba(255,255,255,0.14)',
   },
   promoMediaImg: {
     width: '100%',
     height: '100%',
     resizeMode: 'cover',
   },
+  promoMediaFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   categorySection: { marginBottom: 22 },
   catScroll: {
     paddingHorizontal: SCREEN_PADDING,
-    gap: 10,
+    gap: 9,
   },
   catTile: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingVertical: 8,
-    paddingLeft: 8,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.md,
+    paddingVertical: 7,
+    paddingLeft: 7,
     paddingRight: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    minHeight: 48,
-    gap: 9,
+    borderColor: THEME.colors.border,
+    minHeight: THEME.hitTarget,
+    gap: 8,
   },
   catTileActive: {
-    backgroundColor: COLORS.dark,
-    borderColor: COLORS.dark,
+    backgroundColor: THEME.colors.ink,
+    borderColor: THEME.colors.ink,
   },
   catIconTile: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
   catLabel: {
+    fontFamily: THEME.font,
     fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.dark,
+    fontWeight: '600',
+    color: THEME.colors.ink,
   },
   catLabelActive: {
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontWeight: '700',
   },
-  mealCardWrapper: { width: 175 },
-  cineMealCard: {
-    width: '100%',
-    height: 225,
-    borderRadius: 18,
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: SCREEN_PADDING,
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  sectionTitle: {
+    fontFamily: THEME.font,
+    fontSize: 18.5,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    letterSpacing: -0.3,
+  },
+  seeAllBtn: {
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingLeft: 8,
+  },
+  seeAllText: {
+    fontFamily: THEME.font,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: THEME.colors.primaryDark,
+  },
+  mealCard: {
+    width: 174,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.lg,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     overflow: 'hidden',
-    backgroundColor: COLORS.lightGray,
+  },
+  mealMediaWrap: {
+    height: 112,
+    width: '100%',
+    backgroundColor: THEME.colors.surfaceSubtle,
     position: 'relative',
   },
-  mealBgImg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%', resizeMode: 'cover' },
-  cineHeartIcon: { position: 'absolute', top: 10, right: 10, zIndex: 10 },
-  cineMealOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: COLORS.overlay,
-    padding: 12,
+  mealImg: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
-  cineMealTitle: { fontSize: 14, fontWeight: '800', color: '#FFFFFF', marginBottom: 2 },
-  cineMealRestaurant: { fontSize: 11, color: COLORS.lightGray, fontWeight: '600', marginBottom: 8 },
-  cineMealMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  cineMealPrice: { fontSize: 13, fontWeight: '900', color: COLORS.primary },
-  cineRatingBox: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
-  cineRatingText: { fontSize: 11, fontWeight: 'bold', marginLeft: 3, color: '#FFFFFF' },
-  cineAddBtn: {
-    backgroundColor: COLORS.primary,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+  mealImgFallback: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bigResCardWrapper: { borderRadius: 20 },
-  cineResCard: {
-    width: '100%',
-    height: 245,
-    borderRadius: 20,
+  heartWrap: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    zIndex: 10,
+  },
+  mealBody: {
+    padding: 12,
+  },
+  mealTitle: {
+    fontFamily: THEME.font,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+  },
+  mealRestaurant: {
+    fontFamily: THEME.font,
+    fontSize: 12,
+    color: THEME.colors.inkMuted,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  mealMetaLine: {
+    fontFamily: THEME.font,
+    fontSize: 11.5,
+    color: THEME.colors.inkMuted,
+    fontWeight: '500',
+    marginTop: 4,
+    marginBottom: 10,
+    ...TABULAR_NUMS,
+  },
+  mealFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  mealPrice: {
+    fontFamily: THEME.font,
+    fontSize: 14,
+    fontWeight: '800',
+    color: THEME.colors.primaryDark,
+    ...TABULAR_NUMS,
+  },
+  addBtn: {
+    backgroundColor: THEME.colors.primary,
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  section: { marginTop: 4, paddingBottom: 16 },
+  resCard: {
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.xl,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     overflow: 'hidden',
-    backgroundColor: COLORS.dark,
+    marginBottom: 16,
+  },
+  resMediaWrap: {
+    height: 164,
+    width: '100%',
+    backgroundColor: THEME.colors.surfaceSubtle,
     position: 'relative',
   },
-  cineTopBadge: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    zIndex: 5,
+  resBannerImg: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
-  cineTopBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
-  cineResOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: COLORS.overlay,
-    padding: 16,
+  resBannerFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  cineResHeaderContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  cineResLogo: {
+  resTimeChip: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(10, 37, 51, 0.78)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  resTimeChipText: {
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '600',
+    ...TABULAR_NUMS,
+  },
+  resBody: {
+    padding: 15,
+  },
+  resTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  resLogo: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    marginRight: 12,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderRadius: 13,
+    backgroundColor: THEME.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
   },
-  cineResHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
-  cineResName: { fontSize: 19, fontWeight: '900', color: '#FFFFFF', flex: 1, marginRight: 8 },
-  cineResSlogan: { color: '#CBD5E1', fontSize: 12, fontWeight: '500' },
-  cineResMetaRow: { flexDirection: 'row', alignItems: 'center' },
-  cineMetaItem: { flexDirection: 'row', alignItems: 'center', maxWidth: '42%' },
-  cineMetaText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700', marginLeft: 5 },
-  cineMetaDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: COLORS.gray, marginHorizontal: 10 },
-  section: { marginTop: 6, paddingBottom: 20 },
+  resLogoFallback: {
+    backgroundColor: THEME.colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  resName: {
+    fontFamily: THEME.font,
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: THEME.colors.ink,
+    letterSpacing: -0.2,
+    flexShrink: 1,
+  },
+  resSlogan: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    color: THEME.colors.inkMuted,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  resDivider: {
+    height: 1,
+    backgroundColor: THEME.colors.hairline,
+    marginVertical: 11,
+  },
+  resMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  resRatingInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  resMetaBold: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    ...TABULAR_NUMS,
+  },
+  resMetaMuted: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: THEME.colors.inkMuted,
+    flexShrink: 1,
+  },
+  resMetaGreen: {
+    fontFamily: THEME.font,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: THEME.colors.primaryDark,
+    ...TABULAR_NUMS,
+  },
+  emptyState: {
+    padding: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.lg,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+  },
+  emptyStateTitle: {
+    fontFamily: THEME.font,
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: THEME.colors.ink,
+    marginTop: 10,
+  },
+  emptyText: {
+    fontFamily: THEME.font,
+    fontSize: 13,
+    color: THEME.colors.inkMuted,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  emptyCard: { padding: 20, alignItems: 'center' },
 });
