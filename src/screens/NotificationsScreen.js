@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '../navigation/Navigator';
 import { NotificationContext } from '../context/NotificationContext';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import ScreenHeader from '../components/ScreenHeader';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
@@ -282,21 +282,21 @@ const styles = StyleSheet.create({
   },
   pushTitle: {
     fontFamily: THEME.font,
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '800',
     color: THEME.colors.ink,
   },
   pushSub: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     marginTop: 2,
-    lineHeight: 20,
+    lineHeight: rlh(20),
   },
   pushBtnRow: { flexDirection: 'row', gap: 10 },
   pushToggleBtn: {
     flex: 1,
-    height: 46,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -306,12 +306,12 @@ const styles = StyleSheet.create({
   pushToggleText: {
     fontFamily: THEME.font,
     color: THEME.colors.white,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '700',
   },
   testPushBtn: {
     paddingHorizontal: 16,
-    height: 46,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
     borderRadius: THEME.radius.md,
     borderWidth: 1,
     borderColor: THEME.colors.border,
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
   testPushText: {
     fontFamily: THEME.font,
     color: THEME.colors.ink,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '700',
   },
   emptyBox: { alignItems: 'center', paddingTop: 64, paddingHorizontal: 28 },
@@ -339,19 +339,19 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontFamily: THEME.font,
-    fontSize: 19,
+    fontSize: rf(19),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginTop: 16,
   },
   emptySub: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     marginTop: 6,
     textAlign: 'center',
-    lineHeight: 22,
-    maxWidth: 290,
+    lineHeight: rlh(22),
+    maxWidth: 310,
   },
   card: {
     flexDirection: 'row',
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 12,
   },
-  cardBody: { flex: 1 },
+  cardBody: { flex: 1, minWidth: 0 },
   titleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -385,30 +385,32 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '700',
     color: THEME.colors.ink,
     flex: 1,
+    minWidth: 0,
   },
   titleUnread: {
     fontWeight: '800',
   },
   body: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     color: THEME.colors.inkSecondary,
-    lineHeight: 21,
+    lineHeight: rlh(21),
   },
   timeText: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: rf(13),
     color: THEME.colors.inkSubtle,
     fontWeight: '600',
+    flexShrink: 0,
     ...TABULAR_NUMS,
   },
   unreadLabel: {
     fontFamily: THEME.font,
-    fontSize: 12,
+    fontSize: rf(12),
     fontWeight: '700',
     color: THEME.colors.primaryDark,
     marginTop: 6,

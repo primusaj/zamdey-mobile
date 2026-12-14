@@ -17,7 +17,7 @@ import { CartContext } from '../context/CartContext';
 import { FavoritesContext } from '../context/FavoritesContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { updateUserProfile } from '../api/client';
-import { THEME, TABULAR_NUMS, CARD_SHADOW, ELEVATED_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, ELEVATED_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import ZamdeyLogo from '../components/ZamdeyLogo';
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
   },
   pageTitle: {
     fontFamily: THEME.font,
-    fontSize: 26,
+    fontSize: rf(26),
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.5,
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
   },
   guestTitle: {
     fontFamily: THEME.font,
-    fontSize: 25,
+    fontSize: rf(25),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginTop: 20,
@@ -420,17 +420,17 @@ const styles = StyleSheet.create({
   },
   guestSub: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     color: THEME.colors.inkMuted,
     textAlign: 'center',
-    lineHeight: 23,
+    lineHeight: rlh(23),
     marginBottom: 28,
-    maxWidth: 320,
+    maxWidth: 340,
   },
   loginBtn: {
     width: '100%',
-    maxWidth: 320,
-    height: 54,
+    maxWidth: 340,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
     backgroundColor: THEME.colors.primary,
     borderRadius: THEME.radius.md,
     flexDirection: 'row',
@@ -442,13 +442,13 @@ const styles = StyleSheet.create({
   loginBtnText: {
     fontFamily: THEME.font,
     color: THEME.colors.white,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '700',
   },
   guestTrackBtn: {
     width: '100%',
-    maxWidth: 320,
-    height: 50,
+    maxWidth: 340,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: THEME.colors.ink,
     fontWeight: '700',
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
   guestSupportBtn: {
     minHeight: THEME.hitTarget,
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: THEME.colors.inkMuted,
     fontWeight: '600',
-    fontSize: 15,
+    fontSize: rf(15),
   },
   headerCard: {
     flexDirection: 'row',
@@ -499,27 +499,27 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     fontFamily: THEME.font,
-    fontSize: 23,
+    fontSize: rf(23),
     fontWeight: '800',
     color: THEME.colors.white,
   },
-  userInfo: { flex: 1, marginLeft: 14, marginRight: 8 },
+  userInfo: { flex: 1, minWidth: 0, marginLeft: 14, marginRight: 8 },
   userName: {
     fontFamily: THEME.font,
-    fontSize: 19,
+    fontSize: rf(19),
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.3,
   },
   userEmail: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     color: THEME.colors.inkMuted,
     marginTop: 2,
   },
   userPhone: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.primaryDark,
     fontWeight: '700',
     marginTop: 2,
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
   sectionBox: { marginTop: 20, paddingHorizontal: 16 },
   sectionHeader: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: rf(13),
     fontWeight: '700',
     color: THEME.colors.inkMuted,
     textTransform: 'uppercase',
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
   menuOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 62,
+    minHeight: IS_NATIVE_MOBILE ? 66 : 62,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: THEME.colors.hairline,
@@ -570,16 +570,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 12,
   },
-  menuCopy: { flex: 1, paddingRight: 8 },
+  menuCopy: { flex: 1, minWidth: 0, paddingRight: 8 },
   menuTitle: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '700',
     color: THEME.colors.ink,
   },
   menuSub: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     fontWeight: '500',
     color: THEME.colors.inkMuted,
     marginTop: 2,
@@ -592,14 +592,14 @@ const styles = StyleSheet.create({
     borderRadius: THEME.radius.md,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    height: 50,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
     gap: 8,
     marginBottom: 10,
     ...CARD_SHADOW,
   },
   logoutText: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '700',
     color: THEME.colors.ink,
   },
@@ -612,7 +612,7 @@ const styles = StyleSheet.create({
   },
   deleteAccountText: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     fontWeight: '600',
     color: THEME.colors.danger,
   },
@@ -635,24 +635,24 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontFamily: THEME.font,
-    fontSize: 20,
+    fontSize: rf(20),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 14,
   },
   modalLabel: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     fontWeight: '700',
     color: THEME.colors.inkSecondary,
     marginBottom: 6,
   },
   deleteSub: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     marginBottom: 14,
-    lineHeight: 21,
+    lineHeight: rlh(21),
   },
   input: {
     fontFamily: THEME.font,
@@ -661,9 +661,9 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
     borderRadius: THEME.radius.md,
     paddingHorizontal: 14,
-    height: 50,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
     marginBottom: 12,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '600',
     color: THEME.colors.ink,
   },
@@ -675,7 +675,7 @@ const styles = StyleSheet.create({
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
   cancelBtn: {
     flex: 1,
-    height: 46,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
     backgroundColor: THEME.colors.canvasAlt,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
@@ -685,11 +685,11 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     fontWeight: '700',
     color: THEME.colors.inkSecondary,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
   saveBtn: {
     flex: 1,
-    height: 46,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
     backgroundColor: THEME.colors.primary,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
@@ -699,6 +699,6 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     fontWeight: '700',
     color: THEME.colors.white,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
 });

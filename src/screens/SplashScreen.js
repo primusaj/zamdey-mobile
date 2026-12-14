@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { getZones } from '../api/client';
 import ZamdeyLogo from '../components/ZamdeyLogo';
-import { THEME } from '../constants/theme';
+import { THEME, rf } from '../constants/theme';
 
 export default function SplashScreen() {
   const navigation = useNavigation();
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: THEME.font,
     marginTop: 14,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '600',
     color: 'rgba(236, 253, 245, 0.82)',
     letterSpacing: 0.3,

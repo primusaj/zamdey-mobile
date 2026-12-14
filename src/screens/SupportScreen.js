@@ -19,7 +19,7 @@ import {
   submitSupportTicket,
   getMySupportTickets,
 } from '../api/client';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import ScreenHeader from '../components/ScreenHeader';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
@@ -302,7 +302,7 @@ export default function SupportScreen() {
           />
 
           <View style={styles.twoColRow}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.fieldLabel}>Phone</Text>
               <TextInput
                 style={[styles.input, TABULAR_NUMS]}
@@ -313,7 +313,7 @@ export default function SupportScreen() {
                 onChangeText={setPhone}
               />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.fieldLabel}>Email</Text>
               <TextInput
                 style={styles.input}
@@ -437,24 +437,24 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     fontFamily: THEME.font,
-    fontSize: 20,
+    fontSize: rf(20),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 6,
   },
   heroSub: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     textAlign: 'center',
-    lineHeight: 21,
+    lineHeight: rlh(21),
     marginBottom: 16,
   },
   contactRow: { flexDirection: 'row', gap: 10, width: '100%' },
   whatsappBtn: {
     flex: 1,
     backgroundColor: THEME.colors.primary,
-    height: 48,
+    height: IS_NATIVE_MOBILE ? 52 : 48,
     borderRadius: THEME.radius.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
   callBtn: {
     flex: 1,
     backgroundColor: THEME.colors.ink,
-    height: 48,
+    height: IS_NATIVE_MOBILE ? 52 : 48,
     borderRadius: THEME.radius.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: THEME.colors.white,
     fontWeight: '700',
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
   formCard: {
     backgroundColor: THEME.colors.surface,
@@ -494,7 +494,7 @@ const styles = StyleSheet.create({
   },
   formTitle: {
     fontFamily: THEME.font,
-    fontSize: 18.5,
+    fontSize: rf(18.5),
     fontWeight: '800',
     color: THEME.colors.ink,
   },
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
   },
   linkedOrderText: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     fontWeight: '700',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -531,21 +531,21 @@ const styles = StyleSheet.create({
   },
   confirmationTitle: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
   },
   confirmationSub: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkSecondary,
     marginTop: 2,
-    lineHeight: 19,
+    lineHeight: rlh(19),
   },
   fieldLabel: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     fontWeight: '700',
     color: THEME.colors.inkSecondary,
     marginBottom: 6,
@@ -553,7 +553,7 @@ const styles = StyleSheet.create({
   topicBtn: {
     backgroundColor: THEME.colors.canvasAlt,
     paddingHorizontal: 14,
-    minHeight: 40,
+    minHeight: IS_NATIVE_MOBILE ? 44 : 40,
     borderRadius: THEME.radius.md,
     justifyContent: 'center',
     alignItems: 'center',
@@ -566,7 +566,7 @@ const styles = StyleSheet.create({
   },
   topicText: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     fontWeight: '600',
     color: THEME.colors.inkSecondary,
   },
@@ -581,14 +581,14 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
     borderRadius: THEME.radius.md,
     paddingHorizontal: 14,
-    height: 50,
-    fontSize: 16,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
+    fontSize: rf(16),
     fontWeight: '600',
     color: THEME.colors.ink,
     marginBottom: 12,
   },
   textArea: {
-    height: 108,
+    height: IS_NATIVE_MOBILE ? 116 : 108,
     paddingTop: 12,
     paddingBottom: 12,
   },
@@ -598,7 +598,7 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 52,
+    height: IS_NATIVE_MOBILE ? 56 : 52,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -608,11 +608,11 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: THEME.colors.white,
     fontWeight: '700',
-    fontSize: 16,
+    fontSize: rf(16),
   },
   sectionTitle: {
     fontFamily: THEME.font,
-    fontSize: 17.5,
+    fontSize: rf(17.5),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 10,
@@ -634,21 +634,23 @@ const styles = StyleSheet.create({
   },
   ticketSubject: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '700',
     color: THEME.colors.ink,
     flex: 1,
+    minWidth: 0,
   },
   statusText: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: rf(12.5),
     fontWeight: '800',
     letterSpacing: 0.4,
     textTransform: 'uppercase',
+    flexShrink: 0,
   },
   ticketMeta: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
     marginTop: 4,
@@ -657,9 +659,9 @@ const styles = StyleSheet.create({
   },
   ticketMessage: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     color: THEME.colors.inkSecondary,
-    lineHeight: 21,
+    lineHeight: rlh(21),
   },
   faqCard: {
     backgroundColor: THEME.colors.surface,
@@ -678,7 +680,7 @@ const styles = StyleSheet.create({
   },
   faqQ: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     fontWeight: '700',
     color: THEME.colors.ink,
     flex: 1,
@@ -686,9 +688,9 @@ const styles = StyleSheet.create({
   },
   faqA: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     color: THEME.colors.inkSecondary,
-    lineHeight: 22,
+    lineHeight: rlh(22),
     marginTop: 10,
   },
 });

@@ -564,8 +564,11 @@ async function fetchUpstream(endpoint: string, init?: RequestInit) {
 
 function rewriteUploadUrl(raw: any) {
   if (!raw || typeof raw !== 'string') return raw;
-  const trimmed = raw.trim().replace(/\\/g, '/');
+  let trimmed = raw.trim().replace(/\\/g, '/');
   if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return null;
+  if (trimmed.startsWith('http://api.zamdey.com/')) {
+    trimmed = `https://${trimmed.slice('http://'.length)}`;
+  }
   if (trimmed.startsWith('data:') || trimmed.startsWith('/uploads/')) return trimmed;
   if (trimmed.startsWith('uploads/')) return `/${trimmed}`;
   if (trimmed.startsWith('public/uploads/') || trimmed.startsWith('/public/uploads/')) {
@@ -577,8 +580,8 @@ function rewriteUploadUrl(raw: any) {
   if (UPSTREAM_ORIGIN && trimmed.startsWith(`${UPSTREAM_ORIGIN}/uploads/`)) {
     return `/${trimmed.slice(UPSTREAM_ORIGIN.length).replace(/^\/+/, '')}`;
   }
-  if (trimmed.startsWith('http://api.zamdey.com/')) {
-    return `https://${trimmed.slice('http://'.length)}`;
+  if (UPSTREAM_ORIGIN && trimmed.startsWith(`${UPSTREAM_ORIGIN}/api/uploads/`)) {
+    return `/${trimmed.slice(UPSTREAM_ORIGIN.length).replace(/^\/?api\//, '').replace(/^\/+/, '')}`;
   }
   return trimmed;
 }
@@ -603,7 +606,52 @@ function normalizeMenuMedia(m: any) {
     image_url: rewriteUploadUrl(m.image_url),
     image: rewriteUploadUrl(m.image),
     photo_url: rewriteUploadUrl(m.photo_url),
+    restaurant:
+      m.restaurant && typeof m.restaurant === 'object'
+        ? {
+            ...m.restaurant,
+            logo_url: rewriteUploadUrl(m.restaurant.logo_url),
+            logo: rewriteUploadUrl(m.restaurant.logo),
+          }
+        : m.restaurant,
   };
+}
+
+function detectImageMimeType(buf: Buffer, headerContentType: string): string | null {
+  const ct = String(headerContentType || '').split(';')[0].trim().toLowerCase();
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ) {
+    return 'image/png';
+  }
+  if (buf.length >= 4 && buf.subarray(0, 4).toString('ascii') === 'GIF8') {
+    return 'image/gif';
+  }
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  const headText = buf.subarray(0, 128).toString('utf8').trimStart().toLowerCase();
+  if (headText.startsWith('<svg') || (headText.startsWith('<?xml') && headText.includes('<svg'))) {
+    return 'image/svg+xml';
+  }
+  if (ct.startsWith('image/')) {
+    return ct;
+  }
+  if (ct === 'application/octet-stream' && buf.length > 0) {
+    return 'image/jpeg';
+  }
+  return null;
 }
 
 function hasBearerToken(req: express.Request): boolean {
@@ -640,10 +688,12 @@ app.get('/uploads/{*splat}', async (req, res) => {
         const upstream = await fetch(targetUrl, {
           signal: AbortSignal.timeout(6000),
         });
-        const ct = String(upstream.headers.get('content-type') || '').toLowerCase();
-        if (upstream.ok && (ct.startsWith('image/') || ct === 'application/octet-stream')) {
-          const buf = Buffer.from(await upstream.arrayBuffer());
-          res.setHeader('Content-Type', ct === 'application/octet-stream' ? 'image/jpeg' : ct);
+        if (!upstream.ok) continue;
+        const ct = String(upstream.headers.get('content-type') || '');
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        const detectedMime = detectImageMimeType(buf, ct);
+        if (detectedMime) {
+          res.setHeader('Content-Type', detectedMime);
           res.setHeader('Cache-Control', 'public, max-age=3600');
           return res.status(200).send(buf);
         }
@@ -930,7 +980,13 @@ app.get('/api/content/home', async (_req, res) => {
       const approvedIds = new Set(rests.filter(isApprovedRestaurant).map((r: any) => String(r.id)));
       const promos = (contentRes.json?.promotions || [])
         .filter((p: any) => !p.restaurant_id || approvedIds.has(String(p.restaurant_id)))
-        .map((p: any) => ({ ...p, image_url: rewriteUploadUrl(p.image_url) }));
+        .map((p: any) => ({
+          ...p,
+          image_url: rewriteUploadUrl(p.image_url),
+          image: rewriteUploadUrl(p.image),
+          banner_url: rewriteUploadUrl(p.banner_url),
+          photo_url: rewriteUploadUrl(p.photo_url),
+        }));
       return res.json({
         success: true,
         categories: contentRes.json?.categories || [],

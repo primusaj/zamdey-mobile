@@ -15,7 +15,7 @@ import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { linkAllGuestOrdersToUser } from '../api/client';
 import { validateCameroonPhone } from '../services/pawapay';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import { ZamdeyBadge } from '../components/ZamdeyLogo';
@@ -152,7 +152,12 @@ export default function AuthScreen() {
               onPress={() => switchMode(true)}
               activeOpacity={0.85}
             >
-              <Text style={[styles.segmentText, isLogin && styles.segmentTextActive]}>
+              <Text
+                style={[styles.segmentText, isLogin && styles.segmentTextActive]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+              >
                 Sign In
               </Text>
             </TouchableOpacity>
@@ -162,7 +167,12 @@ export default function AuthScreen() {
               onPress={() => switchMode(false)}
               activeOpacity={0.85}
             >
-              <Text style={[styles.segmentText, !isLogin && styles.segmentTextActive]}>
+              <Text
+                style={[styles.segmentText, !isLogin && styles.segmentTextActive]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+              >
                 Create Account
               </Text>
             </TouchableOpacity>
@@ -367,7 +377,7 @@ const styles = StyleSheet.create({
   },
   brandText: {
     fontFamily: THEME.font,
-    fontSize: 20,
+    fontSize: rf(20),
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.4,
@@ -378,7 +388,7 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     fontFamily: THEME.font,
-    fontSize: 28,
+    fontSize: rf(28),
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.6,
@@ -386,9 +396,9 @@ const styles = StyleSheet.create({
   },
   heroSub: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     color: THEME.colors.inkMuted,
-    lineHeight: 22,
+    lineHeight: rlh(22),
     fontWeight: '500',
   },
   card: {
@@ -408,7 +418,9 @@ const styles = StyleSheet.create({
   },
   segmentBtn: {
     flex: 1,
-    minHeight: 44,
+    minWidth: 0,
+    minHeight: IS_NATIVE_MOBILE ? 48 : 44,
+    paddingHorizontal: 8,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -421,7 +433,7 @@ const styles = StyleSheet.create({
   },
   segmentText: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '600',
     color: THEME.colors.inkMuted,
   },
@@ -444,17 +456,17 @@ const styles = StyleSheet.create({
   errorBannerText: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: 14,
+    fontSize: rf(14),
     fontWeight: '600',
     color: THEME.colors.danger,
-    lineHeight: 19,
+    lineHeight: rlh(19),
   },
   fieldBlock: {
     marginBottom: 16,
   },
   fieldLabel: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 7,
@@ -467,7 +479,7 @@ const styles = StyleSheet.create({
     borderRadius: THEME.radius.md,
     paddingLeft: 14,
     paddingRight: 6,
-    height: 54,
+    height: IS_NATIVE_MOBILE ? 56 : 54,
     borderWidth: 1.5,
     borderColor: THEME.colors.border,
     gap: 10,
@@ -483,7 +495,7 @@ const styles = StyleSheet.create({
   },
   prefixText: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '700',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -491,7 +503,7 @@ const styles = StyleSheet.create({
   input: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '600',
     color: THEME.colors.ink,
   },
@@ -503,14 +515,14 @@ const styles = StyleSheet.create({
   },
   fieldHint: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: rf(13),
     color: THEME.colors.inkMuted,
     marginTop: 6,
     marginLeft: 2,
   },
   submitBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 54,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -524,7 +536,7 @@ const styles = StyleSheet.create({
   submitBtnText: {
     fontFamily: THEME.font,
     color: THEME.colors.white,
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
   },
   footerSwitchRow: {
@@ -536,7 +548,7 @@ const styles = StyleSheet.create({
   },
   footerSwitchLabel: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
   },
@@ -547,7 +559,7 @@ const styles = StyleSheet.create({
   },
   footerSwitchAction: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.primaryDark,
     fontWeight: '700',
   },

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Text, StyleSheet } from 'react-native';
-import { THEME, TABULAR_NUMS } from '../constants/theme';
+import { THEME, TABULAR_NUMS, IS_NATIVE_MOBILE, rf } from '../constants/theme';
 
 export default function AnimatedCartBadge({ count = 0 }) {
   const scale = useRef(new Animated.Value(1)).current;
@@ -25,9 +25,9 @@ export default function AnimatedCartBadge({ count = 0 }) {
 
 const styles = StyleSheet.create({
   badge: {
-    minWidth: 19,
-    height: 19,
-    borderRadius: 10,
+    minWidth: IS_NATIVE_MOBILE ? 21 : 19,
+    height: IS_NATIVE_MOBILE ? 21 : 19,
+    borderRadius: 11,
     backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -38,7 +38,7 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: rf(11),
     fontWeight: '700',
     ...TABULAR_NUMS,
   },

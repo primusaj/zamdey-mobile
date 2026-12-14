@@ -5,7 +5,7 @@ import { useNavigation } from '../navigation/Navigator';
 import { ZamdeyBadge } from '../components/ZamdeyLogo';
 import AppIcon from '../components/AppIcon';
 import ScaleButton from '../components/ScaleButton';
-import { THEME } from '../constants/theme';
+import { THEME, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 
 const SLIDES = [
   {
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   brandName: {
     fontFamily: THEME.font,
-    fontSize: 20,
+    fontSize: rf(20),
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.4,
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   },
   skipText: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     color: THEME.colors.inkMuted,
     fontWeight: '600',
   },
@@ -217,27 +217,27 @@ const styles = StyleSheet.create({
   },
   kicker: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     fontWeight: '700',
     color: THEME.colors.primaryDark,
     marginBottom: 8,
   },
   title: {
     fontFamily: THEME.font,
-    fontSize: 27,
+    fontSize: rf(27),
     fontWeight: '800',
     color: THEME.colors.ink,
     textAlign: 'center',
-    lineHeight: 34,
+    lineHeight: rlh(34),
     letterSpacing: -0.5,
     marginBottom: 12,
   },
   desc: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     color: THEME.colors.inkMuted,
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: rlh(24),
     fontWeight: '400',
   },
   footer: {
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
   },
   btn: {
     backgroundColor: THEME.colors.primary,
-    height: 54,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
   btnText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 17,
+    fontSize: rf(17),
     fontWeight: '700',
   },
   signInLinkRow: {
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   },
   signInPromptText: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
   },

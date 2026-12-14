@@ -13,7 +13,7 @@ import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
 import RemoteImage from '../components/RemoteImage';
-import { THEME, TABULAR_NUMS } from '../constants/theme';
+import { THEME, TABULAR_NUMS, IS_NATIVE_MOBILE, rf, rlh } from '../constants/theme';
 import { pickMediaUrl } from '../api/client';
 
 export default function MealDetailsScreen() {
@@ -119,7 +119,7 @@ export default function MealDetailsScreen() {
           <View style={styles.divider} />
 
           <View style={styles.quantitySection}>
-            <View>
+            <View style={styles.quantityCopy}>
               <Text style={styles.sectionTitle}>Quantity</Text>
               <Text style={styles.quantitySub}>Adjust portions before adding to basket</Text>
             </View>
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     color: THEME.colors.inkMuted,
     fontWeight: '600',
   },
@@ -181,6 +181,7 @@ const styles = StyleSheet.create({
   },
   backLinkText: {
     fontFamily: THEME.font,
+    fontSize: rf(15.5),
     color: '#FFFFFF',
     fontWeight: '700',
   },
@@ -229,7 +230,7 @@ const styles = StyleSheet.create({
   },
   restaurantName: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.primaryDark,
     fontWeight: '700',
   },
@@ -243,48 +244,49 @@ const styles = StyleSheet.create({
   mealName: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: 25,
+    fontSize: rf(25),
     fontWeight: '800',
     color: THEME.colors.ink,
-    lineHeight: 31,
+    lineHeight: rlh(31),
     letterSpacing: -0.45,
   },
   mealPrice: {
     fontFamily: THEME.font,
-    fontSize: 21,
+    fontSize: rf(21),
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     marginTop: 2,
+    flexShrink: 0,
     ...TABULAR_NUMS,
   },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   metaInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     fontWeight: '600',
     color: THEME.colors.inkMuted,
     ...TABULAR_NUMS,
   },
   metaSep: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     color: THEME.colors.inkSubtle,
     fontWeight: '700',
   },
   divider: { height: 1, backgroundColor: THEME.colors.hairline, marginVertical: 20 },
   sectionTitle: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: rf(18),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 6,
   },
   descriptionText: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     color: THEME.colors.inkSecondary,
-    lineHeight: 24,
+    lineHeight: rlh(24),
   },
   quantitySection: {
     flexDirection: 'row',
@@ -292,14 +294,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  quantityCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
   quantitySub: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
+    lineHeight: rlh(20),
     color: THEME.colors.inkMuted,
   },
   counterRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     backgroundColor: THEME.colors.canvas,
     borderRadius: 16,
     padding: 4,
@@ -318,7 +326,7 @@ const styles = StyleSheet.create({
   quantityDisplay: { width: 40, alignItems: 'center' },
   quantityText: {
     fontFamily: THEME.font,
-    fontSize: 17.5,
+    fontSize: rf(17.5),
     fontWeight: '800',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -336,7 +344,7 @@ const styles = StyleSheet.create({
   },
   basketBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 56,
+    height: IS_NATIVE_MOBILE ? 58 : 56,
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -346,13 +354,13 @@ const styles = StyleSheet.create({
   basketBtnText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
   },
   basketBtnPrice: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '800',
     ...TABULAR_NUMS,
   },

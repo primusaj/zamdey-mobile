@@ -12,7 +12,7 @@ import { NotificationProvider } from './src/context/NotificationContext';
 import AnimatedCartBadge from './src/components/AnimatedCartBadge';
 import AnimatedFavoriteTabIcon from './src/components/AnimatedFavoriteTabIcon';
 import AppIcon from './src/components/AppIcon';
-import { THEME } from './src/constants/theme';
+import { THEME, IS_NATIVE_MOBILE, rf } from './src/constants/theme';
 
 import SplashScreen from './src/screens/SplashScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.surface,
     borderTopWidth: 1,
     borderTopColor: THEME.colors.border,
-    height: 66,
+    height: IS_NATIVE_MOBILE ? 70 : 66,
     paddingBottom: 6,
     alignItems: 'center',
     justifyContent: 'space-around',
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: rf(12.5),
     fontWeight: '600',
     color: THEME.colors.inkSubtle,
     letterSpacing: -0.1,

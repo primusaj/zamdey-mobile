@@ -14,7 +14,7 @@ import { useNavigation } from '../navigation/Navigator';
 import { getZones } from '../api/client';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 
 export default function ManualLocationScreen() {
   const navigation = useNavigation();
@@ -126,7 +126,7 @@ export default function ManualLocationScreen() {
                 <View style={styles.iconBox}>
                   <AppIcon name="map-marker-outline" size={19} color={THEME.colors.primaryDark} />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.cityText}>{item.name}</Text>
                   <Text style={styles.feeText}>
                     Delivery ·{' '}
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
     paddingLeft: 14,
     paddingRight: 6,
-    height: 50,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
     borderRadius: THEME.radius.md,
     marginBottom: 18,
   },
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     flex: 1,
     marginLeft: 10,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '500',
     color: THEME.colors.ink,
   },
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     fontWeight: '700',
     color: THEME.colors.inkMuted,
     marginBottom: 12,
@@ -201,18 +201,18 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: rf(18),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginTop: 12,
   },
   statusText: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     textAlign: 'center',
     marginTop: 6,
-    lineHeight: 22,
+    lineHeight: rlh(22),
   },
   cityRow: {
     flexDirection: 'row',
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.surface,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    minHeight: 64,
+    minHeight: IS_NATIVE_MOBILE ? 68 : 64,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: THEME.radius.lg,
@@ -237,13 +237,13 @@ const styles = StyleSheet.create({
   },
   cityText: {
     fontFamily: THEME.font,
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
     color: THEME.colors.ink,
   },
   feeText: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     marginTop: 2,
     ...TABULAR_NUMS,

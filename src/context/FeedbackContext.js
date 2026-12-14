@@ -1,6 +1,6 @@
 import React, { createContext, useState, useCallback, useEffect } from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { THEME, ELEVATED_SHADOW } from '../constants/theme';
+import { THEME, ELEVATED_SHADOW, rf, rlh } from '../constants/theme';
 
 export const FeedbackContext = createContext(null);
 
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   toastText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: THEME.font,
-    fontSize: 20,
+    fontSize: rf(20),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 8,
@@ -140,9 +140,9 @@ const styles = StyleSheet.create({
   },
   message: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     color: THEME.colors.inkMuted,
-    lineHeight: 22,
+    lineHeight: rlh(22),
     marginBottom: 20,
   },
   actions: {
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: '#FFFFFF',
     fontWeight: '700',
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
   btnCancelText: {
     color: THEME.colors.inkSecondary,

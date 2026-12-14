@@ -23,10 +23,16 @@ export const normalizeMediaUrl = (url, fallback = null) => {
   }
 
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    if (trimmed.startsWith('http://api.zamdey.com')) {
-      return `https://${trimmed.slice('http://'.length)}`;
+    const httpsUrl = trimmed.startsWith('http://api.zamdey.com')
+      ? `https://${trimmed.slice('http://'.length)}`
+      : trimmed;
+    if (Platform.OS === 'web' && httpsUrl.startsWith('https://api.zamdey.com/uploads/')) {
+      return `/${httpsUrl.slice('https://api.zamdey.com/'.length)}`;
     }
-    return trimmed;
+    if (Platform.OS === 'web' && httpsUrl.startsWith('https://api.zamdey.com/api/uploads/')) {
+      return `/${httpsUrl.slice('https://api.zamdey.com/api/'.length)}`;
+    }
+    return httpsUrl;
   }
 
   let cleanPath = trimmed.replace(/^\/+/, '');

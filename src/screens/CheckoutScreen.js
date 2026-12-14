@@ -20,7 +20,7 @@ import { NotificationContext } from '../context/NotificationContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, IS_NATIVE_MOBILE, rf, rlh } from '../constants/theme';
 import { createOrder, getOrderPreview, getRestaurants, trackOrderStatus } from '../api/client';
 import {
   initiatePayment,
@@ -321,6 +321,8 @@ export default function CheckoutScreen() {
             />
             <Text
               style={[styles.segmentText, deliveryMode === 'delivery' && styles.segmentTextActive]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
             >
               Delivery
             </Text>
@@ -338,6 +340,8 @@ export default function CheckoutScreen() {
             />
             <Text
               style={[styles.segmentText, deliveryMode === 'pickup' && styles.segmentTextActive]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
             >
               Pick Up (Free)
             </Text>
@@ -449,6 +453,8 @@ export default function CheckoutScreen() {
                 styles.segmentText,
                 paymentMethod === 'MTN_MOMO_CMR' && styles.segmentTextActive,
               ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
             >
               MTN MoMo
             </Text>
@@ -476,6 +482,8 @@ export default function CheckoutScreen() {
                 styles.segmentText,
                 paymentMethod === 'CASH_ON_DELIVERY' && styles.segmentTextActive,
               ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
             >
               Cash on Delivery
             </Text>
@@ -677,12 +685,13 @@ const styles = StyleSheet.create({
   },
   segmentBtn: {
     flex: 1,
-    minHeight: THEME.hitTarget,
+    minHeight: IS_NATIVE_MOBILE ? 48 : THEME.hitTarget,
+    paddingHorizontal: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 11,
-    gap: 7,
+    gap: 6,
   },
   segmentBtnActive: {
     backgroundColor: THEME.colors.surface,
@@ -693,12 +702,13 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     fontWeight: '600',
     color: THEME.colors.inkMuted,
-    fontSize: 15,
+    fontSize: rf(14.5),
+    flexShrink: 1,
   },
   segmentTextActive: { color: THEME.colors.ink, fontWeight: '700' },
   sectionLabel: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 8,
@@ -725,14 +735,14 @@ const styles = StyleSheet.create({
   },
   dynamicResName: {
     fontFamily: THEME.font,
-    fontSize: 17.5,
+    fontSize: rf(17.5),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 2,
   },
   dynamicText: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
   },
@@ -747,13 +757,13 @@ const styles = StyleSheet.create({
   },
   phoneCaption: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: rf(13),
     fontWeight: '600',
     color: THEME.colors.inkMuted,
   },
   restaurantPhoneValue: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginTop: 2,
@@ -768,18 +778,18 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     gap: 6,
   },
-  callVendorText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: 14.5 },
+  callVendorText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: rf(14.5) },
   pickupHint: {
     fontFamily: THEME.font,
     marginTop: 10,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
-    lineHeight: 20,
+    lineHeight: rlh(20),
   },
   inputLabel: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     fontWeight: '600',
     color: THEME.colors.inkSecondary,
     marginBottom: 7,
@@ -787,7 +797,7 @@ const styles = StyleSheet.create({
   asterisk: { color: THEME.colors.danger },
   inputField: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     color: THEME.colors.ink,
     fontWeight: '600',
     backgroundColor: THEME.colors.surfaceSubtle,
@@ -795,7 +805,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
-    height: 50,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
   },
   fieldDivider: { height: 12 },
   mtnBadgeMini: {
@@ -804,7 +814,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 5,
   },
-  mtnBadgeMiniText: { fontFamily: THEME.font, fontSize: 11, fontWeight: '800', color: '#000000' },
+  mtnBadgeMiniText: { fontFamily: THEME.font, fontSize: rf(11), fontWeight: '800', color: '#000000' },
   mtnHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -822,9 +832,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mtnLogoText: { fontFamily: THEME.font, color: '#000000', fontWeight: '800', fontSize: 12 },
-  mtnTitle: { fontFamily: THEME.font, fontSize: 17, fontWeight: '700', color: THEME.colors.ink },
-  mtnSub: { fontFamily: THEME.font, fontSize: 13.5, color: THEME.colors.inkMuted, marginTop: 1 },
+  mtnLogoText: { fontFamily: THEME.font, color: '#000000', fontWeight: '800', fontSize: rf(12) },
+  mtnTitle: { fontFamily: THEME.font, fontSize: rf(17), fontWeight: '700', color: THEME.colors.ink },
+  mtnSub: { fontFamily: THEME.font, fontSize: rf(13.5), color: THEME.colors.inkMuted, marginTop: 1 },
   phoneInputShell: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -832,7 +842,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.colors.border,
     borderRadius: 12,
-    height: 52,
+    height: IS_NATIVE_MOBILE ? 56 : 52,
     paddingHorizontal: 12,
     gap: 10,
   },
@@ -843,7 +853,7 @@ const styles = StyleSheet.create({
   },
   prefixText: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     fontWeight: '700',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -851,7 +861,7 @@ const styles = StyleSheet.create({
   phoneInput: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -859,13 +869,13 @@ const styles = StyleSheet.create({
   phoneErrorHint: {
     fontFamily: THEME.font,
     marginTop: 8,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     fontWeight: '600',
     color: THEME.colors.danger,
   },
   cashHelperNote: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     marginTop: 8,
     fontWeight: '500',
@@ -879,24 +889,26 @@ const styles = StyleSheet.create({
   },
   basketQty: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     fontWeight: '700',
     color: THEME.colors.primaryDark,
-    width: 32,
+    minWidth: 32,
     ...TABULAR_NUMS,
   },
   basketName: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: 15,
+    minWidth: 0,
+    fontSize: rf(15),
     fontWeight: '600',
     color: THEME.colors.ink,
   },
   basketPrice: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '700',
     color: THEME.colors.ink,
+    flexShrink: 0,
     ...TABULAR_NUMS,
   },
   summaryDivider: {
@@ -910,19 +922,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  summaryLabel: { fontFamily: THEME.font, color: THEME.colors.inkMuted, fontSize: 15.5, fontWeight: '500' },
+  summaryLabel: { fontFamily: THEME.font, color: THEME.colors.inkMuted, fontSize: rf(15.5), fontWeight: '500' },
   summaryValue: {
     fontFamily: THEME.font,
     color: THEME.colors.ink,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '700',
     ...TABULAR_NUMS,
   },
-  totalLabel: { fontFamily: THEME.font, color: THEME.colors.ink, fontSize: 18, fontWeight: '800' },
+  totalLabel: { fontFamily: THEME.font, color: THEME.colors.ink, fontSize: rf(18), fontWeight: '800' },
   totalValue: {
     fontFamily: THEME.font,
     color: THEME.colors.ink,
-    fontSize: 20.5,
+    fontSize: rf(20.5),
     fontWeight: '800',
     ...TABULAR_NUMS,
   },
@@ -939,7 +951,7 @@ const styles = StyleSheet.create({
   },
   payBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 54,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
     borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
@@ -948,7 +960,7 @@ const styles = StyleSheet.create({
   payBtnText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
     ...TABULAR_NUMS,
   },
@@ -978,7 +990,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontFamily: THEME.font,
-    fontSize: 21,
+    fontSize: rf(21),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 8,
@@ -986,33 +998,33 @@ const styles = StyleSheet.create({
   },
   modalText: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     textAlign: 'center',
     color: THEME.colors.inkSecondary,
-    lineHeight: 22,
+    lineHeight: rlh(22),
     marginBottom: 18,
   },
   retryBtn: {
     width: '100%',
     backgroundColor: THEME.colors.primary,
-    height: 50,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
   },
-  retryBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: 16 },
+  retryBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: rf(16) },
   switchBtn: {
     width: '100%',
     backgroundColor: THEME.colors.canvas,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    height: 50,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  switchBtnText: { fontFamily: THEME.font, color: THEME.colors.ink, fontWeight: '700', fontSize: 15 },
+  switchBtnText: { fontFamily: THEME.font, color: THEME.colors.ink, fontWeight: '700', fontSize: rf(15) },
   editNumBtn: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
-  editNumText: { fontFamily: THEME.font, color: THEME.colors.inkMuted, fontWeight: '600', fontSize: 15 },
+  editNumText: { fontFamily: THEME.font, color: THEME.colors.inkMuted, fontWeight: '600', fontSize: rf(15) },
 });

@@ -15,7 +15,7 @@ import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { updateUserProfile } from '../api/client';
 import { validateCameroonPhone } from '../services/pawapay';
-import { THEME, TABULAR_NUMS, CARD_SHADOW, ELEVATED_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, ELEVATED_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import ScreenHeader from '../components/ScreenHeader';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
@@ -197,19 +197,19 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontFamily: THEME.font,
-    fontSize: 19,
+    fontSize: rf(19),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginTop: 16,
   },
   emptySub: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     marginTop: 6,
     textAlign: 'center',
-    lineHeight: 22,
-    maxWidth: 290,
+    lineHeight: rlh(22),
+    maxWidth: 310,
   },
   card: {
     flexDirection: 'row',
@@ -223,8 +223,8 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
   },
   badgeBox: {
-    width: 46,
-    height: 46,
+    width: IS_NATIVE_MOBILE ? 50 : 46,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
     borderRadius: 12,
     backgroundColor: THEME.colors.mtnYellow,
     alignItems: 'center',
@@ -233,21 +233,21 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: rf(13),
     fontWeight: '800',
     color: THEME.colors.ink,
   },
-  cardCopy: { flex: 1, paddingRight: 8 },
+  cardCopy: { flex: 1, minWidth: 0, paddingRight: 8 },
   label: {
     fontFamily: THEME.font,
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 2,
   },
   phone: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     fontWeight: '600',
     ...TABULAR_NUMS,
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
   },
   addBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 54,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
     borderRadius: THEME.radius.md,
     flexDirection: 'row',
     justifyContent: 'center',
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   addBtnText: {
     fontFamily: THEME.font,
     color: THEME.colors.white,
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
   },
   modalOverlay: {
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontFamily: THEME.font,
-    fontSize: 20,
+    fontSize: rf(20),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 14,
@@ -329,18 +329,20 @@ const styles = StyleSheet.create({
   providerBadgeText: {
     fontFamily: THEME.font,
     fontWeight: '800',
-    fontSize: 12.5,
+    fontSize: rf(12.5),
     color: THEME.colors.ink,
   },
   providerTitle: {
     fontFamily: THEME.font,
+    flex: 1,
+    minWidth: 0,
     fontWeight: '700',
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.ink,
   },
   modalLabel: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     fontWeight: '700',
     color: THEME.colors.inkSecondary,
     marginBottom: 6,
@@ -353,7 +355,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
     borderRadius: THEME.radius.md,
     paddingHorizontal: 14,
-    height: 50,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
     marginBottom: 12,
     gap: 10,
   },
@@ -364,7 +366,7 @@ const styles = StyleSheet.create({
   },
   prefixText: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '700',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -372,7 +374,7 @@ const styles = StyleSheet.create({
   phoneInput: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '600',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -384,16 +386,16 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
     borderRadius: THEME.radius.md,
     paddingHorizontal: 14,
-    height: 50,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
     marginBottom: 14,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '600',
     color: THEME.colors.ink,
   },
   modalActions: { flexDirection: 'row', gap: 10 },
   cancelBtn: {
     flex: 1,
-    height: 46,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
     backgroundColor: THEME.colors.canvasAlt,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
@@ -403,11 +405,11 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     fontWeight: '700',
     color: THEME.colors.inkSecondary,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
   saveBtn: {
     flex: 1,
-    height: 46,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
     backgroundColor: THEME.colors.primary,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
@@ -417,6 +419,6 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     fontWeight: '700',
     color: THEME.colors.white,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
 });

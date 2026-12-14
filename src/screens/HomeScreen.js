@@ -23,7 +23,7 @@ import { ZamdeyBadge } from '../components/ZamdeyLogo';
 
 import { CartContext } from '../context/CartContext';
 import { NotificationContext } from '../context/NotificationContext';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, IS_NATIVE_MOBILE, rf, rlh } from '../constants/theme';
 import {
   getMenu,
   getRestaurants,
@@ -33,6 +33,7 @@ import {
   normalizeMediaUrl,
   pickMediaUrl,
 } from '../api/client';
+import { mixMealsAcrossVendors } from '../utils/mealMix';
 
 const SCREEN_PADDING = 20;
 
@@ -305,7 +306,12 @@ export default function HomeScreen() {
       const restaurantById = new Map(approvedRestaurants.map((r) => [String(r.id), r]));
 
       const formattedMeals = (mealsData || [])
-        .filter((item) => approvedIds.has(String(item.restaurant_id || item.restaurantId)))
+        .filter(
+          (item) =>
+            approvedIds.has(String(item.restaurant_id || item.restaurantId)) &&
+            item.is_available !== false &&
+            item.is_available !== 0,
+        )
         .map((item) => {
           const resId = item.restaurant_id || item.restaurantId;
           const res = restaurantById.get(String(resId));
@@ -319,6 +325,8 @@ export default function HomeScreen() {
             prep_time: item.prep_time || '20-30 min',
             description: item.description || '',
             restaurant_id: resId,
+            restaurant_zone_id: res?.zone_id ? String(res.zone_id) : null,
+            restaurant_rating: res?.rating || 4.8,
             restaurant_name:
               item.restaurant_name ||
               res?.name ||
@@ -328,11 +336,13 @@ export default function HomeScreen() {
             restaurant_phone:
               res?.phone || res?.restaurant_phone || res?.contact_phone || res?.phone_number || '',
             restaurant_location: res?.location || res?.address || '',
-            isAvailable: item.is_available !== false && item.is_available !== 0,
+            isAvailable: true,
           };
         });
 
-      setPopularMeals(formattedMeals);
+      setPopularMeals(
+        mixMealsAcrossVendors(formattedMeals, { userZoneId, restaurantById }),
+      );
       hasLoadedOnceRef.current = true;
     } catch (error) {
       console.error('Failed to load home data', error);
@@ -401,12 +411,12 @@ export default function HomeScreen() {
   const handleSeeAll = (section) => {
     navigation.navigate('SeeAll', {
       title: section === 'Meals' ? 'Popular Dishes' : 'Approved Kitchens',
-      data: section === 'Meals' ? popularMeals : allRestaurants,
+      data: section === 'Meals' ? filteredMeals : filteredRestaurants,
       type: section,
     });
   };
 
-  const filteredMeals = filterList(popularMeals);
+  const filteredMeals = mixMealsAcrossVendors(filterList(popularMeals), { userZoneId });
   const filteredRestaurants = filterList(allRestaurants);
   const displayedPromos = dynamicPromos.length > 0 ? dynamicPromos : PLACEHOLDER_PROMOS;
   const displayedCategories =
@@ -878,14 +888,14 @@ const styles = StyleSheet.create({
   locationTextCol: { flex: 1 },
   deliverLabel: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: rf(13),
     color: THEME.colors.inkMuted,
     fontWeight: '600',
   },
   locRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
   locText: {
     fontFamily: THEME.font,
-    fontSize: 17,
+    fontSize: rf(17),
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.25,
@@ -907,9 +917,9 @@ const styles = StyleSheet.create({
     top: -4,
     right: -4,
     backgroundColor: THEME.colors.danger,
-    minWidth: 19,
-    height: 19,
-    borderRadius: 10,
+    minWidth: IS_NATIVE_MOBILE ? 21 : 19,
+    height: IS_NATIVE_MOBILE ? 21 : 19,
+    borderRadius: 11,
     paddingHorizontal: 4,
     justifyContent: 'center',
     alignItems: 'center',
@@ -920,7 +930,7 @@ const styles = StyleSheet.create({
   bellBadgeText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: rf(11),
     fontWeight: '700',
     ...TABULAR_NUMS,
   },
@@ -934,13 +944,13 @@ const styles = StyleSheet.create({
     borderRadius: THEME.radius.md,
     paddingLeft: 14,
     paddingRight: 6,
-    height: 50,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
   },
   input: {
     fontFamily: THEME.font,
     flex: 1,
     marginLeft: 10,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '500',
     color: THEME.colors.ink,
   },
@@ -952,8 +962,8 @@ const styles = StyleSheet.create({
   },
   promoSection: { marginBottom: 18 },
   promoSkeletonCard: {
-    width: 308,
-    height: 138,
+    width: IS_NATIVE_MOBILE ? 326 : 308,
+    height: IS_NATIVE_MOBILE ? 156 : 138,
     marginRight: 14,
     borderRadius: THEME.radius.xl,
     backgroundColor: THEME.colors.canvasAlt,
@@ -961,8 +971,8 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
   },
   promoCard: {
-    width: 308,
-    height: 138,
+    width: IS_NATIVE_MOBILE ? 326 : 308,
+    minHeight: IS_NATIVE_MOBILE ? 156 : 138,
     marginRight: 14,
     borderRadius: THEME.radius.xl,
     overflow: 'hidden',
@@ -981,31 +991,32 @@ const styles = StyleSheet.create({
   },
   promoLeftCol: {
     flex: 1,
+    minWidth: 0,
     justifyContent: 'center',
     gap: 4,
   },
   promoKicker: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: rf(12.5),
     fontWeight: '700',
     letterSpacing: 0.15,
   },
   promoTitle: {
     fontFamily: THEME.font,
-    fontSize: 18.5,
+    fontSize: rf(18.5),
     fontWeight: '800',
-    lineHeight: 24,
+    lineHeight: rlh(24),
     letterSpacing: -0.35,
   },
   promoDesc: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
-    lineHeight: 18.5,
+    fontSize: rf(13.5),
+    lineHeight: rlh(18.5),
     fontWeight: '500',
   },
   promoMediaFrame: {
-    width: 82,
-    height: 82,
+    width: IS_NATIVE_MOBILE ? 76 : 82,
+    height: IS_NATIVE_MOBILE ? 76 : 82,
     borderRadius: 18,
     overflow: 'hidden',
     borderWidth: 1.5,
@@ -1038,12 +1049,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: THEME.colors.surface,
     borderRadius: THEME.radius.md,
-    paddingVertical: 7,
+    paddingVertical: IS_NATIVE_MOBILE ? 8 : 7,
     paddingLeft: 8,
     paddingRight: 15,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    minHeight: 46,
+    minHeight: IS_NATIVE_MOBILE ? 50 : 46,
     gap: 9,
   },
   catTileActive: {
@@ -1059,7 +1070,7 @@ const styles = StyleSheet.create({
   },
   catLabel: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     fontWeight: '600',
     color: THEME.colors.ink,
   },
@@ -1076,7 +1087,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: THEME.font,
-    fontSize: 21.5,
+    fontSize: rf(21.5),
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.4,
@@ -1090,12 +1101,12 @@ const styles = StyleSheet.create({
   },
   seeAllText: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '700',
     color: THEME.colors.primaryDark,
   },
   mealCard: {
-    width: 184,
+    width: IS_NATIVE_MOBILE ? 202 : 184,
     backgroundColor: THEME.colors.surface,
     borderRadius: THEME.radius.lg,
     borderWidth: 1,
@@ -1129,21 +1140,21 @@ const styles = StyleSheet.create({
   },
   mealTitle: {
     fontFamily: THEME.font,
-    fontSize: 16.5,
-    lineHeight: 22,
+    fontSize: rf(16.5),
+    lineHeight: rlh(22),
     fontWeight: '700',
     color: THEME.colors.ink,
   },
   mealRestaurant: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
     marginTop: 2,
   },
   mealMetaLine: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: rf(13),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
     marginTop: 4,
@@ -1154,10 +1165,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   mealPrice: {
+    flex: 1,
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
@@ -1166,6 +1179,7 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.primary,
     width: 36,
     height: 36,
+    flexShrink: 0,
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1210,7 +1224,7 @@ const styles = StyleSheet.create({
   resTimeChipText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: rf(13),
     fontWeight: '600',
     ...TABULAR_NUMS,
   },
@@ -1242,7 +1256,7 @@ const styles = StyleSheet.create({
   },
   resName: {
     fontFamily: THEME.font,
-    fontSize: 19,
+    fontSize: rf(19),
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.25,
@@ -1250,7 +1264,7 @@ const styles = StyleSheet.create({
   },
   resSlogan: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
     marginTop: 3,
@@ -1273,21 +1287,21 @@ const styles = StyleSheet.create({
   },
   resMetaBold: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     fontWeight: '700',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
   },
   resMetaMuted: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     fontWeight: '500',
     color: THEME.colors.inkMuted,
     flexShrink: 1,
   },
   resMetaGreen: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     fontWeight: '700',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
@@ -1303,14 +1317,14 @@ const styles = StyleSheet.create({
   },
   emptyStateTitle: {
     fontFamily: THEME.font,
-    fontSize: 17,
+    fontSize: rf(17),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginTop: 10,
   },
   emptyText: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     color: THEME.colors.inkMuted,
     marginTop: 4,
     textAlign: 'center',

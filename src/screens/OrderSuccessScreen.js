@@ -5,7 +5,7 @@ import { useNavigation, useRoute, CommonActions } from '../navigation/Navigator'
 import { AuthContext } from '../context/AuthContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 
 export default function OrderSuccessScreen() {
   const navigation = useNavigation();
@@ -109,7 +109,7 @@ export default function OrderSuccessScreen() {
 
         {!user && (
           <View style={styles.guestBox}>
-            <View style={{ flex: 1, marginRight: 10 }}>
+            <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
               <Text style={styles.guestTitle}>Save this order</Text>
               <Text style={styles.guestDesc}>
                 Sign up to keep receipts and reorder in one tap.
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: THEME.font,
-    fontSize: 27,
+    fontSize: rf(27),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 8,
@@ -162,10 +162,10 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     color: THEME.colors.inkMuted,
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: rlh(22),
     marginBottom: 22,
   },
   summaryCard: {
@@ -178,19 +178,21 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     gap: 10,
   },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardLabel: { fontFamily: THEME.font, fontSize: 15, fontWeight: '500', color: THEME.colors.inkMuted },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  cardLabel: { fontFamily: THEME.font, fontSize: rf(15), fontWeight: '500', color: THEME.colors.inkMuted, flexShrink: 0 },
   cardValue: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '700',
     color: THEME.colors.ink,
+    flexShrink: 1,
+    textAlign: 'right',
     ...TABULAR_NUMS,
   },
-  statusText: { fontFamily: THEME.font, fontSize: 14.5, fontWeight: '700' },
+  statusText: { fontFamily: THEME.font, fontSize: rf(14.5), fontWeight: '700', flex: 1, minWidth: 0, textAlign: 'right' },
   amountValue: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: rf(18),
     fontWeight: '800',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -204,20 +206,20 @@ const styles = StyleSheet.create({
   },
   pinLabel: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     fontWeight: '600',
     color: 'rgba(255,255,255,0.75)',
   },
   pinValue: {
     fontFamily: THEME.font,
-    fontSize: 32,
+    fontSize: rf(32),
     fontWeight: '800',
     color: '#4ADE80',
     letterSpacing: 7,
     marginVertical: 6,
     ...TABULAR_NUMS,
   },
-  pinHint: { fontFamily: THEME.font, fontSize: 13, color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
+  pinHint: { fontFamily: THEME.font, fontSize: rf(13), color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
   guestBox: {
     width: '100%',
     flexDirection: 'row',
@@ -229,20 +231,21 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 16,
   },
-  guestTitle: { fontFamily: THEME.font, fontSize: 15, fontWeight: '700', color: THEME.colors.ink },
-  guestDesc: { fontFamily: THEME.font, fontSize: 13.5, color: THEME.colors.inkSecondary, marginTop: 2 },
+  guestTitle: { fontFamily: THEME.font, fontSize: rf(15), fontWeight: '700', color: THEME.colors.ink },
+  guestDesc: { fontFamily: THEME.font, fontSize: rf(13.5), color: THEME.colors.inkSecondary, marginTop: 2 },
   guestBtn: {
     backgroundColor: THEME.colors.ink,
-    minHeight: 42,
+    minHeight: IS_NATIVE_MOBILE ? 46 : 42,
     paddingHorizontal: 15,
     borderRadius: 10,
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  guestBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  guestBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontSize: rf(14), fontWeight: '700' },
   trackBtn: {
     width: '100%',
     backgroundColor: THEME.colors.primary,
-    height: 54,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -250,7 +253,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 8,
   },
-  trackBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontSize: 16.5, fontWeight: '700' },
+  trackBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontSize: rf(16.5), fontWeight: '700' },
   homeBtn: { minHeight: THEME.hitTarget, justifyContent: 'center', paddingHorizontal: 16 },
-  homeBtnText: { fontFamily: THEME.font, color: THEME.colors.inkMuted, fontSize: 15.5, fontWeight: '600' },
+  homeBtnText: { fontFamily: THEME.font, color: THEME.colors.inkMuted, fontSize: rf(15.5), fontWeight: '600' },
 });

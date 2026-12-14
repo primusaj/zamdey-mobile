@@ -19,7 +19,7 @@ import { FeedbackContext } from '../context/FeedbackContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 
 export default function OrderHistoryScreen() {
   const navigation = useNavigation();
@@ -233,7 +233,7 @@ export default function OrderHistoryScreen() {
 
                 <View style={styles.cardFooter}>
                   <Text style={styles.totalText}>{totalAmt.toLocaleString()} XAF</Text>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     <TouchableOpacity
                       style={styles.helpSmallBtn}
                       onPress={() =>
@@ -279,24 +279,24 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
     paddingLeft: 14,
     paddingRight: 5,
-    height: 52,
+    height: IS_NATIVE_MOBILE ? 56 : 52,
     gap: 8,
   },
   lookupInput: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     fontWeight: '500',
     color: THEME.colors.ink,
   },
   lookupBtn: {
     backgroundColor: THEME.colors.ink,
-    minHeight: 40,
+    minHeight: IS_NATIVE_MOBILE ? 44 : 40,
     paddingHorizontal: 15,
     borderRadius: 10,
     justifyContent: 'center',
   },
-  lookupBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  lookupBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontSize: rf(14), fontWeight: '700' },
   guestNotice: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -309,18 +309,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  guestNoticeText: { fontFamily: THEME.font, fontSize: 14, color: THEME.colors.inkSecondary, fontWeight: '500' },
-  guestSyncLink: { fontFamily: THEME.font, fontSize: 14, color: THEME.colors.primaryDark, fontWeight: '700' },
+  guestNoticeText: { fontFamily: THEME.font, fontSize: rf(14), color: THEME.colors.inkSecondary, fontWeight: '500' },
+  guestSyncLink: { fontFamily: THEME.font, fontSize: rf(14), color: THEME.colors.primaryDark, fontWeight: '700' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24 },
-  emptyTitle: { fontFamily: THEME.font, fontSize: 19, fontWeight: '700', color: THEME.colors.ink, marginTop: 14 },
+  emptyTitle: { fontFamily: THEME.font, fontSize: rf(19), fontWeight: '700', color: THEME.colors.ink, marginTop: 14 },
   emptySub: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     marginTop: 6,
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: rlh(22),
   },
   card: {
     backgroundColor: THEME.colors.surface,
@@ -331,11 +331,11 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  resName: { fontFamily: THEME.font, fontSize: 18, fontWeight: '700', color: THEME.colors.ink, flex: 1 },
-  statusText: { fontFamily: THEME.font, fontSize: 13.5, fontWeight: '700' },
+  resName: { fontFamily: THEME.font, fontSize: rf(18), fontWeight: '700', color: THEME.colors.ink, flex: 1, minWidth: 0 },
+  statusText: { fontFamily: THEME.font, fontSize: rf(13.5), fontWeight: '700', flexShrink: 0 },
   metaText: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     marginTop: 4,
     marginBottom: 10,
@@ -348,11 +348,11 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.hairline,
     marginBottom: 12,
   },
-  itemLine: { fontFamily: THEME.font, fontSize: 15, color: THEME.colors.inkSecondary, fontWeight: '500', marginBottom: 3 },
-  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  itemLine: { fontFamily: THEME.font, fontSize: rf(15), color: THEME.colors.inkSecondary, fontWeight: '500', marginBottom: 3 },
+  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   totalText: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: rf(18),
     fontWeight: '800',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -361,26 +361,26 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.canvas,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    minHeight: 40,
+    minHeight: IS_NATIVE_MOBILE ? 44 : 40,
     paddingHorizontal: 13,
     borderRadius: 10,
     justifyContent: 'center',
   },
-  helpSmallText: { fontFamily: THEME.font, color: THEME.colors.ink, fontWeight: '600', fontSize: 14 },
+  helpSmallText: { fontFamily: THEME.font, color: THEME.colors.ink, fontWeight: '600', fontSize: rf(14) },
   trackSmallBtn: {
     backgroundColor: THEME.colors.ink,
-    minHeight: 40,
+    minHeight: IS_NATIVE_MOBILE ? 44 : 40,
     paddingHorizontal: 15,
     borderRadius: 10,
     justifyContent: 'center',
   },
-  trackSmallText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  trackSmallText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: rf(14) },
   reorderBtn: {
     backgroundColor: THEME.colors.primary,
-    minHeight: 40,
+    minHeight: IS_NATIVE_MOBILE ? 44 : 40,
     paddingHorizontal: 15,
     borderRadius: 10,
     justifyContent: 'center',
   },
-  reorderText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  reorderText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: rf(14) },
 });

@@ -15,7 +15,7 @@ import { useNavigation } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { updateUserProfile } from '../api/client';
-import { THEME, CARD_SHADOW, ELEVATED_SHADOW } from '../constants/theme';
+import { THEME, CARD_SHADOW, ELEVATED_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import ScreenHeader from '../components/ScreenHeader';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
@@ -197,19 +197,19 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontFamily: THEME.font,
-    fontSize: 19,
+    fontSize: rf(19),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginTop: 16,
   },
   emptySub: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     marginTop: 6,
     textAlign: 'center',
-    lineHeight: 22,
-    maxWidth: 290,
+    lineHeight: rlh(22),
+    maxWidth: 310,
   },
   card: {
     flexDirection: 'row',
@@ -231,19 +231,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 12,
   },
-  cardCopy: { flex: 1, paddingRight: 8 },
+  cardCopy: { flex: 1, minWidth: 0, paddingRight: 8 },
   label: {
     fontFamily: THEME.font,
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 2,
   },
   address: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     color: THEME.colors.inkMuted,
-    lineHeight: 20,
+    lineHeight: rlh(20),
   },
   deleteBtn: {
     width: THEME.hitTarget,
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   },
   addBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 54,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
     borderRadius: THEME.radius.md,
     flexDirection: 'row',
     justifyContent: 'center',
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   addBtnText: {
     fontFamily: THEME.font,
     color: THEME.colors.white,
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
   },
   modalOverlay: {
@@ -297,14 +297,14 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontFamily: THEME.font,
-    fontSize: 20,
+    fontSize: rf(20),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 14,
   },
   modalLabel: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     fontWeight: '700',
     color: THEME.colors.inkSecondary,
     marginBottom: 6,
@@ -316,21 +316,21 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
     borderRadius: THEME.radius.md,
     paddingHorizontal: 14,
-    height: 50,
+    height: IS_NATIVE_MOBILE ? 54 : 50,
     marginBottom: 12,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '600',
     color: THEME.colors.ink,
   },
   textArea: {
-    height: 88,
+    height: IS_NATIVE_MOBILE ? 94 : 88,
     paddingTop: 12,
     paddingBottom: 12,
   },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   cancelBtn: {
     flex: 1,
-    height: 46,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
     backgroundColor: THEME.colors.canvasAlt,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
@@ -340,11 +340,11 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     fontWeight: '700',
     color: THEME.colors.inkSecondary,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
   saveBtn: {
     flex: 1,
-    height: 46,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
     backgroundColor: THEME.colors.primary,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
@@ -354,6 +354,6 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     fontWeight: '700',
     color: THEME.colors.white,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
 });

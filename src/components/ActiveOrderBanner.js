@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useNavigation } from '../navigation/Navigator';
 import { CartContext } from '../context/CartContext';
 import AppIcon from './AppIcon';
-import { THEME, CARD_SHADOW } from '../constants/theme';
+import { THEME, CARD_SHADOW, rf } from '../constants/theme';
 
 export default function ActiveOrderBanner() {
   const navigation = useNavigation();
@@ -59,14 +59,14 @@ const styles = StyleSheet.create({
   textContainer: { flex: 1 },
   title: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 2,
   },
   subtitle: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     fontWeight: '500',
     color: THEME.colors.primaryDark,
   },

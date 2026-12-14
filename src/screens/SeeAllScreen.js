@@ -15,8 +15,9 @@ import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
 import RemoteImage from '../components/RemoteImage';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, IS_NATIVE_MOBILE } from '../constants/theme';
 import { pickMediaUrl } from '../api/client';
+import { mixMealsAcrossVendors } from '../utils/mealMix';
 
 export default function SeeAllScreen() {
   const navigation = useNavigation();
@@ -27,12 +28,14 @@ export default function SeeAllScreen() {
   const { addToCart } = useContext(CartContext);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredData = data.filter(
+  const filteredRaw = data.filter(
     (item) =>
       (item.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (item.restaurant_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (item.tags && item.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()))) ||
       (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase())),
   );
+  const filteredData = isRestaurantMode ? filteredRaw : mixMealsAcrossVendors(filteredRaw);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -182,7 +185,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.colors.border,
     borderRadius: THEME.radius.md,
-    height: 48,
+    height: IS_NATIVE_MOBILE ? 52 : 48,
     paddingLeft: 14,
     paddingRight: 6,
   },
@@ -190,7 +193,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     flex: 1,
     marginLeft: 10,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '500',
     color: THEME.colors.ink,
   },
@@ -208,20 +211,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.colors.border,
     overflow: 'hidden',
-    minHeight: 108,
+    minHeight: IS_NATIVE_MOBILE ? 116 : 108,
     marginBottom: 14,
   },
-  restImage: { width: 108, minHeight: 108, alignSelf: 'stretch' },
+  restImage: { width: 108, minHeight: IS_NATIVE_MOBILE ? 116 : 108, alignSelf: 'stretch' },
   restImageFallback: {
     width: 108,
     backgroundColor: THEME.colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  restContent: { flex: 1, padding: 14, justifyContent: 'center' },
+  restContent: { flex: 1, minWidth: 0, padding: 14, justifyContent: 'center' },
   restName: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: rf(18),
     fontWeight: '700',
     color: THEME.colors.ink,
     flex: 1,
@@ -229,14 +232,14 @@ const styles = StyleSheet.create({
   },
   tags: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     marginTop: 3,
     marginBottom: 8,
   },
   metaText: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     fontWeight: '600',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
@@ -261,13 +264,13 @@ const styles = StyleSheet.create({
   mealContent: { padding: 15 },
   mealName: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: rf(18),
     fontWeight: '700',
     color: THEME.colors.ink,
   },
   mealDesc: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     marginTop: 3,
     marginBottom: 10,
@@ -275,7 +278,9 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   mealPrice: {
     fontFamily: THEME.font,
-    fontSize: 17.5,
+    flex: 1,
+    marginRight: 8,
+    fontSize: rf(17.5),
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
@@ -287,12 +292,13 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   emptyState: { alignItems: 'center', marginTop: 80 },
   emptyText: {
     fontFamily: THEME.font,
     color: THEME.colors.inkMuted,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '600',
     marginTop: 12,
   },

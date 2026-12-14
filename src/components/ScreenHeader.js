@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import AppIcon from './AppIcon';
-import { THEME } from '../constants/theme';
+import { THEME, rf } from '../constants/theme';
 
 export default function ScreenHeader({
   title,
@@ -80,14 +80,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: THEME.font,
-    fontSize: 19,
+    fontSize: rf(19),
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.3,
   },
   subtitle: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: rf(13.5),
     fontWeight: '500',
     color: THEME.colors.inkMuted,
     marginTop: 1,

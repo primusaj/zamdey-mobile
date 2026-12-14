@@ -6,7 +6,7 @@ import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
 import RemoteImage from '../components/RemoteImage';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import { pickMediaUrl } from '../api/client';
 
 export default function FavoritesScreen() {
@@ -80,14 +80,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    minHeight: 60,
+    minHeight: IS_NATIVE_MOBILE ? 64 : 60,
     backgroundColor: THEME.colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: THEME.colors.hairline,
   },
   title: {
     fontFamily: THEME.font,
-    fontSize: 22,
+    fontSize: rf(22),
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.35,
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: THEME.colors.inkMuted,
     fontWeight: '600',
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     ...TABULAR_NUMS,
   },
   cardWrapper: { marginBottom: 12 },
@@ -123,23 +123,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  content: { flex: 1, marginLeft: 14, marginRight: 8, justifyContent: 'center' },
+  content: { flex: 1, minWidth: 0, marginLeft: 14, marginRight: 8, justifyContent: 'center' },
   name: {
     fontFamily: THEME.font,
-    fontSize: 17,
+    fontSize: rf(17),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 3,
   },
   desc: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     marginBottom: 6,
   },
   price: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
@@ -164,16 +164,16 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontFamily: THEME.font,
-    fontSize: 19,
+    fontSize: rf(19),
     fontWeight: '700',
     color: THEME.colors.ink,
   },
   emptySub: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     color: THEME.colors.inkMuted,
     marginTop: 6,
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: rlh(22),
   },
 });

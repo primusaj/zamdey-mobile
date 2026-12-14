@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, View, Text, StyleSheet } from 'react-native';
 import AppIcon from './AppIcon';
-import { THEME, TABULAR_NUMS } from '../constants/theme';
+import { THEME, TABULAR_NUMS, IS_NATIVE_MOBILE, rf } from '../constants/theme';
 
 export default function AnimatedFavoriteTabIcon({ count = 0, active = false }) {
   const iconScale = useRef(new Animated.Value(1)).current;
@@ -68,9 +68,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -6,
     right: -6,
-    minWidth: 19,
-    height: 19,
-    borderRadius: 10,
+    minWidth: IS_NATIVE_MOBILE ? 21 : 19,
+    height: IS_NATIVE_MOBILE ? 21 : 19,
+    borderRadius: 11,
     backgroundColor: THEME.colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   badgeText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: rf(11),
     fontWeight: '700',
     ...TABULAR_NUMS,
   },

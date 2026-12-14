@@ -16,7 +16,7 @@ import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
 import RemoteImage from '../components/RemoteImage';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, IS_NATIVE_MOBILE, rf, rlh } from '../constants/theme';
 import { pickMediaUrl } from '../api/client';
 
 export default function CartScreen() {
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   },
   clearText: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '700',
     color: THEME.colors.danger,
   },
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   },
   resBannerText: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '700',
     color: THEME.colors.primaryDark,
     flex: 1,
@@ -250,22 +250,22 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontFamily: THEME.font,
-    fontSize: 21,
+    fontSize: rf(21),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 8,
   },
   emptySubtitle: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     color: THEME.colors.inkMuted,
     textAlign: 'center',
     marginBottom: 24,
-    lineHeight: 23,
+    lineHeight: rlh(23),
   },
   browseBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 52,
+    height: IS_NATIVE_MOBILE ? 56 : 52,
     paddingHorizontal: 28,
     borderRadius: 15,
     alignItems: 'center',
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: '#FFFFFF',
     fontWeight: '700',
-    fontSize: 16,
+    fontSize: rf(16),
   },
   cartItemCard: {
     flexDirection: 'row',
@@ -301,18 +301,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  itemDetails: { flex: 1, marginLeft: 12, marginRight: 6 },
+  itemDetails: { flex: 1, minWidth: 0, marginLeft: 12, marginRight: 6 },
   itemName: {
     fontFamily: THEME.font,
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 4,
-    lineHeight: 22,
+    lineHeight: rlh(22),
   },
   itemPrice: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
@@ -320,6 +320,7 @@ const styles = StyleSheet.create({
   qtyContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     backgroundColor: THEME.colors.canvas,
     borderWidth: 1,
     borderColor: THEME.colors.border,
@@ -338,7 +339,7 @@ const styles = StyleSheet.create({
   qtyText: {
     fontFamily: THEME.font,
     marginHorizontal: 10,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     fontWeight: '700',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -346,6 +347,7 @@ const styles = StyleSheet.create({
   deleteBtn: {
     width: THEME.hitTarget,
     height: THEME.hitTarget,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -365,13 +367,13 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     color: THEME.colors.inkMuted,
     fontWeight: '600',
   },
   totalValue: {
     fontFamily: THEME.font,
-    fontSize: 21,
+    fontSize: rf(21),
     color: THEME.colors.ink,
     fontWeight: '800',
     ...TABULAR_NUMS,
@@ -379,7 +381,7 @@ const styles = StyleSheet.create({
   checkoutBtn: {
     backgroundColor: THEME.colors.primary,
     flexDirection: 'row',
-    height: 54,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
     borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
@@ -388,7 +390,7 @@ const styles = StyleSheet.create({
   checkoutBtnText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
   },
   modalOverlay: {
@@ -417,21 +419,21 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontFamily: THEME.font,
-    fontSize: 22,
+    fontSize: rf(22),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 6,
   },
   modalSubtitle: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     color: THEME.colors.inkMuted,
     marginBottom: 22,
-    lineHeight: 22,
+    lineHeight: rlh(22),
   },
   modalPrimaryBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 52,
+    height: IS_NATIVE_MOBILE ? 56 : 52,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
@@ -440,11 +442,11 @@ const styles = StyleSheet.create({
   modalPrimaryText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '700',
   },
   modalSecondaryBtn: {
-    height: 52,
+    height: IS_NATIVE_MOBILE ? 56 : 52,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
@@ -455,7 +457,7 @@ const styles = StyleSheet.create({
   modalSecondaryText: {
     fontFamily: THEME.font,
     color: THEME.colors.ink,
-    fontSize: 16,
+    fontSize: rf(16),
     fontWeight: '700',
   },
 });

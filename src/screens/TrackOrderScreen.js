@@ -16,7 +16,7 @@ import { FeedbackContext } from '../context/FeedbackContext';
 import { NotificationContext } from '../context/NotificationContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
-import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, IS_NATIVE_MOBILE } from '../constants/theme';
 
 const DELIVERY_STEPS = [
   { step: 1, title: 'Order received', desc: 'Waiting for kitchen confirmation', icon: 'receipt' },
@@ -238,7 +238,7 @@ export default function TrackOrderScreen() {
             <View style={styles.riderAvatar}>
               <AppIcon name="account-tie" size={22} color={THEME.colors.ink} />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.riderName}>{order.rider.name}</Text>
               <Text style={styles.riderPlate}>{order.rider.plate}</Text>
             </View>
@@ -348,8 +348,8 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.canvas,
     padding: 24,
   },
-  loadingText: { fontFamily: THEME.font, fontSize: 15.5, marginTop: 14, color: THEME.colors.inkMuted, fontWeight: '600' },
-  emptyTitle: { fontFamily: THEME.font, fontSize: 20, fontWeight: '700', color: THEME.colors.ink, marginTop: 14 },
+  loadingText: { fontFamily: THEME.font, fontSize: rf(15.5), marginTop: 14, color: THEME.colors.inkMuted, fontWeight: '600' },
+  emptyTitle: { fontFamily: THEME.font, fontSize: rf(20), fontWeight: '700', color: THEME.colors.ink, marginTop: 14 },
   heroHeader: {
     backgroundColor: THEME.colors.ink,
     paddingHorizontal: 18,
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: '#FFFFFF',
     fontWeight: '700',
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     ...TABULAR_NUMS,
   },
   heroStatusBox: { alignItems: 'center' },
@@ -394,21 +394,23 @@ const styles = StyleSheet.create({
   },
   heroStatusTitle: {
     fontFamily: THEME.font,
-    fontSize: 23,
+    fontSize: rf(23),
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: -0.3,
+    textAlign: 'center',
   },
   heroSubtitle: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: rf(14.5),
     color: 'rgba(255,255,255,0.84)',
     marginTop: 4,
     fontWeight: '500',
+    textAlign: 'center',
   },
   refreshBtn: {
     marginTop: 12,
-    minHeight: 40,
+    minHeight: IS_NATIVE_MOBILE ? 44 : 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -416,23 +418,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     borderRadius: 11,
   },
-  refreshText: { fontFamily: THEME.font, color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  refreshText: { fontFamily: THEME.font, color: '#FFFFFF', fontSize: rf(14), fontWeight: '700' },
   scrollBody: { padding: 20, paddingBottom: 56 },
   pinCard: { borderRadius: THEME.radius.lg, padding: 18, alignItems: 'center', marginBottom: 14 },
   pinCardLocked: { backgroundColor: THEME.colors.ink },
   pinCardActive: { backgroundColor: '#064E3B' },
   pinHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pinTitle: { fontFamily: THEME.font, color: '#94A3B8', fontSize: 13.5, fontWeight: '700' },
+  pinTitle: { fontFamily: THEME.font, color: '#94A3B8', fontSize: rf(13.5), fontWeight: '700' },
   pinCode: {
     fontFamily: THEME.font,
-    fontSize: 32,
+    fontSize: rf(32),
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 7,
     marginVertical: 6,
     ...TABULAR_NUMS,
   },
-  pinDesc: { fontFamily: THEME.font, color: 'rgba(255,255,255,0.78)', fontSize: 13.5, textAlign: 'center' },
+  pinDesc: { fontFamily: THEME.font, color: 'rgba(255,255,255,0.78)', fontSize: rf(13.5), textAlign: 'center' },
   riderCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -452,8 +454,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 12,
   },
-  riderName: { fontFamily: THEME.font, fontSize: 17, fontWeight: '700', color: THEME.colors.ink },
-  riderPlate: { fontFamily: THEME.font, fontSize: 14, color: THEME.colors.inkMuted, fontWeight: '500', marginTop: 1 },
+  riderName: { fontFamily: THEME.font, fontSize: rf(17), fontWeight: '700', color: THEME.colors.ink },
+  riderPlate: { fontFamily: THEME.font, fontSize: rf(14), color: THEME.colors.inkMuted, fontWeight: '500', marginTop: 1 },
   contactIconBtn: {
     width: THEME.hitTarget,
     height: THEME.hitTarget,
@@ -471,12 +473,12 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: rf(18),
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 14,
   },
-  stepRow: { flexDirection: 'row', minHeight: 54 },
+  stepRow: { flexDirection: 'row', minHeight: IS_NATIVE_MOBILE ? 58 : 54 },
   stepLeftCol: { alignItems: 'center', width: 32, marginRight: 12 },
   stepDot: {
     width: 30,
@@ -490,34 +492,36 @@ const styles = StyleSheet.create({
   stepDotCurrent: { backgroundColor: THEME.colors.primary },
   stepLine: { width: 2, flex: 1, backgroundColor: THEME.colors.border, marginVertical: 4 },
   stepLineDone: { backgroundColor: THEME.colors.primary },
-  stepRightCol: { flex: 1, paddingBottom: 14 },
-  stepTitle: { fontFamily: THEME.font, fontSize: 15.5, fontWeight: '700', color: THEME.colors.inkMuted },
-  stepDesc: { fontFamily: THEME.font, fontSize: 14, color: THEME.colors.inkMuted, marginTop: 2 },
-  receiptRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  receiptItem: { fontFamily: THEME.font, fontSize: 15, fontWeight: '500', color: THEME.colors.ink },
+  stepRightCol: { flex: 1, minWidth: 0, paddingBottom: 14 },
+  stepTitle: { fontFamily: THEME.font, fontSize: rf(15.5), fontWeight: '700', color: THEME.colors.inkMuted },
+  stepDesc: { fontFamily: THEME.font, fontSize: rf(14), color: THEME.colors.inkMuted, marginTop: 2 },
+  receiptRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
+  receiptItem: { flex: 1, minWidth: 0, marginRight: 10, fontFamily: THEME.font, fontSize: rf(15), fontWeight: '500', color: THEME.colors.ink },
   receiptPrice: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: rf(15),
     fontWeight: '700',
     color: THEME.colors.ink,
+    flexShrink: 0,
     ...TABULAR_NUMS,
   },
   receiptDivider: { height: 1, backgroundColor: THEME.colors.hairline, marginVertical: 10 },
-  receiptTotalLabel: { fontFamily: THEME.font, fontSize: 16, fontWeight: '700', color: THEME.colors.ink },
+  receiptTotalLabel: { flex: 1, minWidth: 0, marginRight: 10, fontFamily: THEME.font, fontSize: rf(16), fontWeight: '700', color: THEME.colors.ink },
   receiptTotalValue: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: rf(18),
     fontWeight: '800',
     color: THEME.colors.primaryDark,
+    flexShrink: 0,
     ...TABULAR_NUMS,
   },
   doneBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 54,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
   },
-  doneBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: 16 },
+  doneBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: rf(16) },
 });

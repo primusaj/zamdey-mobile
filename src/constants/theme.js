@@ -1,6 +1,16 @@
 import { Platform } from 'react-native';
 import { JAKARTA_FONT } from './typography';
 
+export const IS_NATIVE_MOBILE = false;
+
+export function rf(size) {
+  return size;
+}
+
+export function rlh(lineHeight) {
+  return lineHeight;
+}
+
 export const THEME = {
   colors: {
     // 60% Neutral Canvas
@@ -52,16 +62,16 @@ export const THEME = {
   },
   hitTarget: 44,
   type: {
-    hero: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6 },
-    h1: { fontSize: 24, lineHeight: 30, fontWeight: '800', letterSpacing: -0.45 },
-    h2: { fontSize: 21, lineHeight: 27, fontWeight: '800', letterSpacing: -0.35 },
-    h3: { fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.25 },
-    cardTitle: { fontSize: 16.5, lineHeight: 22, fontWeight: '700' },
-    body: { fontSize: 15.5, lineHeight: 23, fontWeight: '500' },
-    button: { fontSize: 16, lineHeight: 21, fontWeight: '700' },
-    label: { fontSize: 14, lineHeight: 19, fontWeight: '600' },
-    meta: { fontSize: 13.5, lineHeight: 19, fontWeight: '500' },
-    caption: { fontSize: 12.5, lineHeight: 17, fontWeight: '600' },
+    hero: { fontSize: rf(28), lineHeight: rlh(34), fontWeight: '800', letterSpacing: -0.6 },
+    h1: { fontSize: rf(24), lineHeight: rlh(30), fontWeight: '800', letterSpacing: -0.45 },
+    h2: { fontSize: rf(21), lineHeight: rlh(27), fontWeight: '800', letterSpacing: -0.35 },
+    h3: { fontSize: rf(18), lineHeight: rlh(24), fontWeight: '800', letterSpacing: -0.25 },
+    cardTitle: { fontSize: rf(16.5), lineHeight: rlh(22), fontWeight: '700' },
+    body: { fontSize: rf(15.5), lineHeight: rlh(23), fontWeight: '500' },
+    button: { fontSize: rf(16), lineHeight: rlh(21), fontWeight: '700' },
+    label: { fontSize: rf(14), lineHeight: rlh(19), fontWeight: '600' },
+    meta: { fontSize: rf(13.5), lineHeight: rlh(19), fontWeight: '500' },
+    caption: { fontSize: rf(12.5), lineHeight: rlh(17), fontWeight: '600' },
   },
 };
 

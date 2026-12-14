@@ -15,7 +15,7 @@ import { useNavigation } from '../navigation/Navigator';
 import { getZones } from '../api/client';
 import AppIcon from '../components/AppIcon';
 import ScaleButton from '../components/ScaleButton';
-import { THEME, TABULAR_NUMS } from '../constants/theme';
+import { THEME, TABULAR_NUMS, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 
 const LiveLocationIllustration = () => {
   const pulse = useRef(new Animated.Value(0)).current;
@@ -217,7 +217,7 @@ export default function LocationPermissionScreen() {
                     <View style={styles.zoneIcon}>
                       <AppIcon name="map-marker" size={19} color={THEME.colors.primaryDark} />
                     </View>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.zoneName}>{item.name}</Text>
                       <Text style={styles.zoneFee}>
                         Delivery ·{' '}
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   textBlock: { alignItems: 'center', marginBottom: 32 },
   title: {
     fontFamily: THEME.font,
-    fontSize: 27,
+    fontSize: rf(27),
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 10,
@@ -298,15 +298,15 @@ const styles = StyleSheet.create({
   },
   subText: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: rf(16),
     color: THEME.colors.inkMuted,
     textAlign: 'center',
-    lineHeight: 23,
+    lineHeight: rlh(23),
   },
   btnContainer: { width: '100%' },
   mainBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 54,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
   mainBtnText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
   },
   secondaryBtn: {
@@ -328,13 +328,13 @@ const styles = StyleSheet.create({
   secondaryBtnText: {
     fontFamily: THEME.font,
     color: THEME.colors.ink,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
     fontWeight: '700',
   },
   loadingHint: {
     fontFamily: THEME.font,
     color: THEME.colors.inkMuted,
-    fontSize: 14,
+    fontSize: rf(14),
     marginTop: 6,
   },
   modalOverlay: {
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontFamily: THEME.font,
-    fontSize: 20,
+    fontSize: rf(20),
     fontWeight: '800',
     color: THEME.colors.ink,
   },
@@ -390,10 +390,10 @@ const styles = StyleSheet.create({
     color: THEME.colors.inkMuted,
     textAlign: 'center',
     marginTop: 10,
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
   retryBtn: {
-    minHeight: 44,
+    minHeight: IS_NATIVE_MOBILE ? 48 : 44,
     justifyContent: 'center',
     paddingHorizontal: 16,
     marginTop: 8,
@@ -402,12 +402,12 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: THEME.colors.primaryDark,
     fontWeight: '700',
-    fontSize: 15.5,
+    fontSize: rf(15.5),
   },
   zoneItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 64,
+    minHeight: IS_NATIVE_MOBILE ? 68 : 64,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: THEME.colors.hairline,
@@ -423,13 +423,13 @@ const styles = StyleSheet.create({
   },
   zoneName: {
     fontFamily: THEME.font,
-    fontSize: 16.5,
+    fontSize: rf(16.5),
     fontWeight: '700',
     color: THEME.colors.ink,
   },
   zoneFee: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: rf(14),
     color: THEME.colors.inkMuted,
     marginTop: 2,
     ...TABULAR_NUMS,
