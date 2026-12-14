@@ -8,17 +8,20 @@ import {
   FlatList,
   ActivityIndicator,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { getZones } from '../api/client';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
+import { KeyboardSafeView, dismissKeyboard } from '../components/KeyboardUX';
 import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 
 export default function ManualLocationScreen() {
   const navigation = useNavigation();
   const [searchText, setSearchText] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [zones, setZones] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -72,42 +75,53 @@ export default function ManualLocationScreen() {
         }
       />
 
-      <View style={styles.content}>
-        <View style={styles.inputBox}>
-          <AppIcon name="magnify" size={19} color={THEME.colors.inkSubtle} />
-          <TextInput
-            style={styles.input}
-            placeholder="Search quarters and zones..."
-            placeholderTextColor={THEME.colors.inkSubtle}
-            value={searchText}
-            onChangeText={setSearchText}
-          />
-          {searchText.length > 0 && (
-            <TouchableOpacity
-              onPress={() => setSearchText('')}
-              style={styles.clearBtn}
-              accessibilityLabel="Clear search"
-            >
-              <AppIcon name="close-circle" size={18} color={THEME.colors.inkSubtle} />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <Text style={styles.sectionTitle}>
-          Active serviced zones · {filtered.length}
-        </Text>
-
-        {loading ? (
-          <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color={THEME.colors.primary} />
-            <Text style={styles.statusText}>Loading delivery zones...</Text>
+      <KeyboardSafeView>
+        <View style={styles.content}>
+          <View style={[styles.inputBox, searchFocused && styles.inputBoxFocused]}>
+            <AppIcon
+              name="magnify"
+              size={19}
+              color={searchFocused ? THEME.colors.primary : THEME.colors.inkSubtle}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Search quarters and zones..."
+              placeholderTextColor={THEME.colors.inkSubtle}
+              value={searchText}
+              onChangeText={setSearchText}
+              returnKeyType="search"
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              onSubmitEditing={dismissKeyboard}
+            />
+            {searchText.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setSearchText('')}
+                style={styles.clearBtn}
+                accessibilityLabel="Clear search"
+              >
+                <AppIcon name="close-circle" size={18} color={THEME.colors.inkSubtle} />
+              </TouchableOpacity>
+            )}
           </View>
-        ) : (
-          <FlatList
-            data={filtered}
-            keyExtractor={(item) => item.id.toString()}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 32 }}
+
+          <Text style={styles.sectionTitle}>
+            Active serviced zones · {filtered.length}
+          </Text>
+
+          {loading ? (
+            <View style={styles.centerBox}>
+              <ActivityIndicator size="large" color={THEME.colors.primary} />
+              <Text style={styles.statusText}>Loading delivery zones...</Text>
+            </View>
+          ) : (
+            <FlatList
+              data={filtered}
+              keyExtractor={(item) => item.id.toString()}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+              contentContainerStyle={{ paddingBottom: 32 }}
             ListEmptyComponent={
               <View style={styles.centerBox}>
                 <AppIcon name="map-marker-off" size={42} color={THEME.colors.inkSubtle} />
@@ -139,8 +153,9 @@ export default function ManualLocationScreen() {
               </TouchableOpacity>
             )}
           />
-        )}
-      </View>
+          )}
+        </View>
+      </KeyboardSafeView>
     </SafeAreaView>
   );
 }
@@ -169,6 +184,10 @@ const styles = StyleSheet.create({
     height: IS_NATIVE_MOBILE ? 54 : 50,
     borderRadius: THEME.radius.md,
     marginBottom: 18,
+  },
+  inputBoxFocused: {
+    borderColor: THEME.colors.primary,
+    borderWidth: 1.5,
   },
   input: {
     fontFamily: THEME.font,

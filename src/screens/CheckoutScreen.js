@@ -10,6 +10,7 @@ import {
   Text,
   SafeAreaView,
   Linking,
+  Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useRoute } from '../navigation/Navigator';
@@ -20,6 +21,12 @@ import { NotificationContext } from '../context/NotificationContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
+import {
+  KeyboardSafeView,
+  useFormAutoScroll,
+  useKeyboardStatus,
+  dismissKeyboard,
+} from '../components/KeyboardUX';
 import { THEME, TABULAR_NUMS, CARD_SHADOW, IS_NATIVE_MOBILE, rf, rlh } from '../constants/theme';
 import { createOrder, getOrderPreview, getRestaurants, trackOrderStatus } from '../api/client';
 import {
@@ -61,7 +68,16 @@ export default function CheckoutScreen() {
 
   const [restaurantDetails, setRestaurantDetails] = useState(null);
   const [pendingOrder, setPendingOrder] = useState(null);
+  const [focusedField, setFocusedField] = useState(null);
   const idempotencyKeyRef = useRef(`idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+
+  const addressInputRef = useRef(null);
+  const descriptionInputRef = useRef(null);
+  const phoneInputRef = useRef(null);
+
+  const { keyboardVisible } = useKeyboardStatus();
+  const hideStickyFooter = keyboardVisible && Platform.OS !== 'web';
+  const { scrollViewRef, setOffset, scrollToField } = useFormAutoScroll(18);
 
   useEffect(() => {
     const initUserData = async () => {
@@ -303,11 +319,15 @@ export default function CheckoutScreen() {
         onBack={() => navigation.goBack()}
       />
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Fulfillment Mode Segmented Toggle */}
+      <KeyboardSafeView>
+        <ScrollView
+          ref={scrollViewRef}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        >
+          {/* Fulfillment Mode Segmented Toggle */}
         <View style={styles.segmentedTrack}>
           <TouchableOpacity
             style={[styles.segmentBtn, deliveryMode === 'delivery' && styles.segmentBtnActive]}
@@ -395,41 +415,85 @@ export default function CheckoutScreen() {
         <Text style={styles.sectionLabel}>
           {deliveryMode === 'delivery' ? 'Contact & delivery details' : 'Your contact details'}
         </Text>
-        <View style={[styles.card, CARD_SHADOW]}>
-          <Text style={styles.inputLabel}>
-            Full name <Text style={styles.asterisk}>*</Text>
-          </Text>
-          <TextInput
-            style={styles.inputField}
-            value={name}
-            onChangeText={setName}
-            placeholder="e.g. Amina Ndi"
-            placeholderTextColor={THEME.colors.inkSubtle}
-          />
+        <View
+          style={[styles.card, CARD_SHADOW]}
+          onLayout={(e) => setOffset('contactCard', e.nativeEvent.layout.y)}
+        >
+          <View onLayout={(e) => setOffset('name', e.nativeEvent.layout.y)}>
+            <Text style={styles.inputLabel}>
+              Full name <Text style={styles.asterisk}>*</Text>
+            </Text>
+            <TextInput
+              style={[styles.inputField, focusedField === 'name' && styles.inputFieldFocused]}
+              value={name}
+              onChangeText={setName}
+              placeholder="e.g. Amina Ndi"
+              placeholderTextColor={THEME.colors.inkSubtle}
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onFocus={() => {
+                setFocusedField('name');
+                scrollToField('name', 'contactCard');
+              }}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => {
+                if (deliveryMode === 'delivery') {
+                  addressInputRef.current?.focus();
+                } else {
+                  phoneInputRef.current?.focus();
+                }
+              }}
+            />
+          </View>
 
           {deliveryMode === 'delivery' && (
             <>
               <View style={styles.fieldDivider} />
-              <Text style={styles.inputLabel}>
-                Delivery address <Text style={styles.asterisk}>*</Text>
-              </Text>
-              <TextInput
-                style={styles.inputField}
-                value={address}
-                onChangeText={setAddress}
-                placeholder="Commercial Avenue, Bamenda"
-                placeholderTextColor={THEME.colors.inkSubtle}
-              />
+              <View onLayout={(e) => setOffset('address', e.nativeEvent.layout.y)}>
+                <Text style={styles.inputLabel}>
+                  Delivery address <Text style={styles.asterisk}>*</Text>
+                </Text>
+                <TextInput
+                  ref={addressInputRef}
+                  style={[styles.inputField, focusedField === 'address' && styles.inputFieldFocused]}
+                  value={address}
+                  onChangeText={setAddress}
+                  placeholder="Commercial Avenue, Bamenda"
+                  placeholderTextColor={THEME.colors.inkSubtle}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onFocus={() => {
+                    setFocusedField('address');
+                    scrollToField('address', 'contactCard');
+                  }}
+                  onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={() => descriptionInputRef.current?.focus()}
+                />
+              </View>
 
               <View style={styles.fieldDivider} />
-              <Text style={styles.inputLabel}>Landmark or gate note (optional)</Text>
-              <TextInput
-                style={styles.inputField}
-                value={description}
-                onChangeText={setDescription}
-                placeholder="e.g. Blue gate opposite pharmacy"
-                placeholderTextColor={THEME.colors.inkSubtle}
-              />
+              <View onLayout={(e) => setOffset('description', e.nativeEvent.layout.y)}>
+                <Text style={styles.inputLabel}>Landmark or gate note (optional)</Text>
+                <TextInput
+                  ref={descriptionInputRef}
+                  style={[
+                    styles.inputField,
+                    focusedField === 'description' && styles.inputFieldFocused,
+                  ]}
+                  value={description}
+                  onChangeText={setDescription}
+                  placeholder="e.g. Blue gate opposite pharmacy"
+                  placeholderTextColor={THEME.colors.inkSubtle}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onFocus={() => {
+                    setFocusedField('description');
+                    scrollToField('description', 'contactCard');
+                  }}
+                  onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={() => phoneInputRef.current?.focus()}
+                />
+              </View>
             </>
           )}
         </View>
@@ -491,7 +555,10 @@ export default function CheckoutScreen() {
         </View>
 
         {paymentMethod !== 'CASH_ON_DELIVERY' ? (
-          <View style={[styles.card, CARD_SHADOW]}>
+          <View
+            style={[styles.card, CARD_SHADOW]}
+            onLayout={(e) => setOffset('paymentCard', e.nativeEvent.layout.y)}
+          >
             <View style={styles.mtnHeaderRow}>
               <View style={styles.mtnLogo}>
                 <Text style={styles.mtnLogoText}>MTN</Text>
@@ -503,21 +570,36 @@ export default function CheckoutScreen() {
               <AppIcon name="check-circle" size={20} color={THEME.colors.primary} />
             </View>
 
-            <Text style={styles.inputLabel}>
-              9-digit MTN MoMo number <Text style={styles.asterisk}>*</Text>
-            </Text>
-            <View style={styles.phoneInputShell}>
-              <View style={styles.prefixTag}>
-                <Text style={styles.prefixText}>+237</Text>
+            <View onLayout={(e) => setOffset('phone', e.nativeEvent.layout.y)}>
+              <Text style={styles.inputLabel}>
+                9-digit MTN MoMo number <Text style={styles.asterisk}>*</Text>
+              </Text>
+              <View
+                style={[
+                  styles.phoneInputShell,
+                  focusedField === 'phone' && styles.inputFieldFocused,
+                ]}
+              >
+                <View style={styles.prefixTag}>
+                  <Text style={styles.prefixText}>+237</Text>
+                </View>
+                <TextInput
+                  ref={phoneInputRef}
+                  style={styles.phoneInput}
+                  value={phoneNumber}
+                  onChangeText={setPhoneNumber}
+                  placeholder="670 12 34 56"
+                  placeholderTextColor={THEME.colors.inkSubtle}
+                  keyboardType="phone-pad"
+                  returnKeyType="done"
+                  onFocus={() => {
+                    setFocusedField('phone');
+                    scrollToField('phone', 'paymentCard');
+                  }}
+                  onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={dismissKeyboard}
+                />
               </View>
-              <TextInput
-                style={styles.phoneInput}
-                value={phoneNumber}
-                onChangeText={setPhoneNumber}
-                placeholder="670 12 34 56"
-                placeholderTextColor={THEME.colors.inkSubtle}
-                keyboardType="phone-pad"
-              />
             </View>
 
             {phoneNumber.length > 0 && !phoneValidation.valid && (
@@ -525,22 +607,40 @@ export default function CheckoutScreen() {
             )}
           </View>
         ) : (
-          <View style={[styles.card, CARD_SHADOW]}>
-            <Text style={styles.inputLabel}>
-              Contact phone for rider <Text style={styles.asterisk}>*</Text>
-            </Text>
-            <View style={styles.phoneInputShell}>
-              <View style={styles.prefixTag}>
-                <Text style={styles.prefixText}>+237</Text>
+          <View
+            style={[styles.card, CARD_SHADOW]}
+            onLayout={(e) => setOffset('paymentCard', e.nativeEvent.layout.y)}
+          >
+            <View onLayout={(e) => setOffset('phone', e.nativeEvent.layout.y)}>
+              <Text style={styles.inputLabel}>
+                Contact phone for rider <Text style={styles.asterisk}>*</Text>
+              </Text>
+              <View
+                style={[
+                  styles.phoneInputShell,
+                  focusedField === 'phone' && styles.inputFieldFocused,
+                ]}
+              >
+                <View style={styles.prefixTag}>
+                  <Text style={styles.prefixText}>+237</Text>
+                </View>
+                <TextInput
+                  ref={phoneInputRef}
+                  style={styles.phoneInput}
+                  value={phoneNumber}
+                  onChangeText={setPhoneNumber}
+                  placeholder="670 12 34 56"
+                  placeholderTextColor={THEME.colors.inkSubtle}
+                  keyboardType="phone-pad"
+                  returnKeyType="done"
+                  onFocus={() => {
+                    setFocusedField('phone');
+                    scrollToField('phone', 'paymentCard');
+                  }}
+                  onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={dismissKeyboard}
+                />
               </View>
-              <TextInput
-                style={styles.phoneInput}
-                value={phoneNumber}
-                onChangeText={setPhoneNumber}
-                placeholder="670 12 34 56"
-                placeholderTextColor={THEME.colors.inkSubtle}
-                keyboardType="phone-pad"
-              />
             </View>
             <Text style={styles.cashHelperNote}>
               Pay {total.toLocaleString()} XAF in cash when your order arrives.
@@ -594,28 +694,31 @@ export default function CheckoutScreen() {
             <Text style={styles.totalValue}>{total.toLocaleString()} XAF</Text>
           </View>
         </View>
-      </ScrollView>
+        </ScrollView>
 
-      <View style={styles.fixedBottomContainer}>
-        <ScaleButton
-          onPress={handlePlaceOrder}
-          style={styles.payBtn}
-          disabled={loading || isCalculating}
-        >
-          {loading ? (
-            <Text style={styles.payBtnText}>Creating Order...</Text>
-          ) : (
-            <View style={styles.payRow}>
-              <Text style={styles.payBtnText}>
-                {paymentMethod === 'CASH_ON_DELIVERY'
-                  ? `Place Order · ${total.toLocaleString()} XAF`
-                  : `Pay ${total.toLocaleString()} XAF`}
-              </Text>
-              <AppIcon name="lock" size={16} color="#FFFFFF" />
-            </View>
-          )}
-        </ScaleButton>
-      </View>
+        {!hideStickyFooter && (
+          <View style={styles.fixedBottomContainer}>
+            <ScaleButton
+              onPress={handlePlaceOrder}
+              style={styles.payBtn}
+              disabled={loading || isCalculating}
+            >
+              {loading ? (
+                <Text style={styles.payBtnText}>Creating Order...</Text>
+              ) : (
+                <View style={styles.payRow}>
+                  <Text style={styles.payBtnText}>
+                    {paymentMethod === 'CASH_ON_DELIVERY'
+                      ? `Place Order · ${total.toLocaleString()} XAF`
+                      : `Pay ${total.toLocaleString()} XAF`}
+                  </Text>
+                  <AppIcon name="lock" size={16} color="#FFFFFF" />
+                </View>
+              )}
+            </ScaleButton>
+          </View>
+        )}
+      </KeyboardSafeView>
 
       <Modal visible={Boolean(paymentStage)} transparent animationType="fade">
         <View style={styles.modalOverlay}>
@@ -675,7 +778,7 @@ export default function CheckoutScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.colors.canvas },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 112 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 28 },
   segmentedTrack: {
     flexDirection: 'row',
     backgroundColor: THEME.colors.canvasAlt,
@@ -806,6 +909,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     height: IS_NATIVE_MOBILE ? 54 : 50,
+  },
+  inputFieldFocused: {
+    backgroundColor: THEME.colors.surface,
+    borderColor: THEME.colors.primary,
+    borderWidth: 1.5,
   },
   fieldDivider: { height: 12 },
   mtnBadgeMini: {
@@ -939,10 +1047,6 @@ const styles = StyleSheet.create({
     ...TABULAR_NUMS,
   },
   fixedBottomContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     paddingHorizontal: 20,
     paddingVertical: 14,
     backgroundColor: THEME.colors.surface,

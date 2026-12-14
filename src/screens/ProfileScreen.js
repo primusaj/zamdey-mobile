@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext, useState, useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -21,6 +21,7 @@ import { THEME, TABULAR_NUMS, CARD_SHADOW, ELEVATED_SHADOW, rf, rlh, IS_NATIVE_M
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import ZamdeyLogo from '../components/ZamdeyLogo';
+import { KeyboardSafeModal, dismissKeyboard } from '../components/KeyboardUX';
 
 const MenuOption = ({ icon, title, subtitle, onPress, color = THEME.colors.ink, bgColor = THEME.colors.canvas, isLast }) => (
   <TouchableOpacity
@@ -55,6 +56,10 @@ export default function ProfileScreen() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [focusedField, setFocusedField] = useState(null);
+
+  const editEmailRef = useRef(null);
+  const editPhoneRef = useRef(null);
 
   useEffect(() => {
     if (user) {
@@ -293,42 +298,80 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
 
-      <Modal visible={editModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+      <Modal
+        visible={editModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditModalVisible(false)}
+      >
+        <KeyboardSafeModal>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Edit Profile</Text>
             <Text style={styles.modalLabel}>Full Name</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, focusedField === 'editName' && styles.inputFocused]}
               placeholder="Full Name"
               placeholderTextColor={THEME.colors.inkSubtle}
               value={editName}
               onChangeText={setEditName}
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onFocus={() => setFocusedField('editName')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => editEmailRef.current?.focus()}
             />
             <Text style={styles.modalLabel}>Email Address</Text>
             <TextInput
-              style={styles.input}
+              ref={editEmailRef}
+              style={[styles.input, focusedField === 'editEmail' && styles.inputFocused]}
               placeholder="Email Address"
               placeholderTextColor={THEME.colors.inkSubtle}
               value={editEmail}
               onChangeText={setEditEmail}
               keyboardType="email-address"
               autoCapitalize="none"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onFocus={() => setFocusedField('editEmail')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => editPhoneRef.current?.focus()}
             />
             <Text style={styles.modalLabel}>Phone Number</Text>
             <TextInput
-              style={[styles.input, TABULAR_NUMS]}
+              ref={editPhoneRef}
+              style={[
+                styles.input,
+                TABULAR_NUMS,
+                focusedField === 'editPhone' && styles.inputFocused,
+              ]}
               placeholder="Phone Number (e.g. 670 12 34 56)"
               placeholderTextColor={THEME.colors.inkSubtle}
               value={editPhone}
               onChangeText={setEditPhone}
               keyboardType="phone-pad"
+              returnKeyType="done"
+              onFocus={() => setFocusedField('editPhone')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={dismissKeyboard}
             />
             <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setEditModalVisible(false)}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => {
+                  dismissKeyboard();
+                  setEditModalVisible(false);
+                }}
+              >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.saveBtn} onPress={handleSaveProfile} disabled={saving}>
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={() => {
+                  dismissKeyboard();
+                  handleSaveProfile();
+                }}
+                disabled={saving}
+              >
                 {saving ? (
                   <ActivityIndicator color={THEME.colors.white} size="small" />
                 ) : (
@@ -337,31 +380,53 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardSafeModal>
       </Modal>
 
-      <Modal visible={deleteModalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
+      <Modal
+        visible={deleteModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteModalVisible(false)}
+      >
+        <KeyboardSafeModal>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Delete Account?</Text>
             <Text style={styles.deleteSub}>
               Type DELETE below to permanently remove your account, saved addresses, payment numbers, and order history.
             </Text>
             <TextInput
-              style={[styles.input, styles.deleteConfirmInput]}
+              style={[
+                styles.input,
+                styles.deleteConfirmInput,
+                focusedField === 'deleteConfirm' && styles.inputFocused,
+              ]}
               placeholder="Type DELETE"
               placeholderTextColor={THEME.colors.inkSubtle}
               value={deleteConfirmText}
               onChangeText={setDeleteConfirmText}
               autoCapitalize="characters"
+              returnKeyType="done"
+              onFocus={() => setFocusedField('deleteConfirm')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={dismissKeyboard}
             />
             <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setDeleteModalVisible(false)}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => {
+                  dismissKeyboard();
+                  setDeleteModalVisible(false);
+                }}
+              >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.saveBtn, { backgroundColor: THEME.colors.danger }]}
-                onPress={handleConfirmDeleteAccount}
+                onPress={() => {
+                  dismissKeyboard();
+                  handleConfirmDeleteAccount();
+                }}
                 disabled={deleting}
               >
                 {deleting ? (
@@ -372,7 +437,7 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardSafeModal>
       </Modal>
     </SafeAreaView>
   );
@@ -666,6 +731,11 @@ const styles = StyleSheet.create({
     fontSize: rf(16),
     fontWeight: '600',
     color: THEME.colors.ink,
+  },
+  inputFocused: {
+    backgroundColor: THEME.colors.surface,
+    borderColor: THEME.colors.primary,
+    borderWidth: 1.5,
   },
   deleteConfirmInput: {
     textAlign: 'center',

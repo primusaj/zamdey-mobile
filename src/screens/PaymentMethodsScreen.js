@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -19,6 +19,7 @@ import { THEME, TABULAR_NUMS, CARD_SHADOW, ELEVATED_SHADOW, rf, rlh, IS_NATIVE_M
 import ScreenHeader from '../components/ScreenHeader';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
+import { KeyboardSafeModal, dismissKeyboard } from '../components/KeyboardUX';
 
 export default function PaymentMethodsScreen() {
   const navigation = useNavigation();
@@ -31,6 +32,8 @@ export default function PaymentMethodsScreen() {
 
   const [phone, setPhone] = useState('');
   const [label, setLabel] = useState('');
+  const [focusedField, setFocusedField] = useState(null);
+  const labelInputRef = useRef(null);
 
   useEffect(() => {
     if (user?.payment_methods) {
@@ -129,8 +132,13 @@ export default function PaymentMethodsScreen() {
         </ScaleButton>
       </View>
 
-      <Modal visible={modalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <KeyboardSafeModal>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Add MTN MoMo Number</Text>
 
@@ -142,7 +150,12 @@ export default function PaymentMethodsScreen() {
             </View>
 
             <Text style={styles.modalLabel}>Phone Number</Text>
-            <View style={styles.phoneShell}>
+            <View
+              style={[
+                styles.phoneShell,
+                focusedField === 'phone' && styles.inputFocused,
+              ]}
+            >
               <View style={styles.prefixTag}>
                 <Text style={styles.prefixText}>+237</Text>
               </View>
@@ -153,28 +166,53 @@ export default function PaymentMethodsScreen() {
                 value={phone}
                 onChangeText={setPhone}
                 keyboardType="phone-pad"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onFocus={() => setFocusedField('phone')}
+                onBlur={() => setFocusedField(null)}
+                onSubmitEditing={() => labelInputRef.current?.focus()}
               />
             </View>
 
             <Text style={styles.modalLabel}>Label (Optional)</Text>
             <TextInput
-              style={styles.input}
+              ref={labelInputRef}
+              style={[styles.input, focusedField === 'label' && styles.inputFocused]}
               placeholder="e.g. Personal MoMo"
               placeholderTextColor={THEME.colors.inkSubtle}
               value={label}
               onChangeText={setLabel}
+              returnKeyType="done"
+              onFocus={() => setFocusedField('label')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => {
+                dismissKeyboard();
+                handleAddMethod();
+              }}
             />
 
             <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => {
+                  dismissKeyboard();
+                  setModalVisible(false);
+                }}
+              >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.saveBtn} onPress={handleAddMethod}>
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={() => {
+                  dismissKeyboard();
+                  handleAddMethod();
+                }}
+              >
                 <Text style={styles.saveBtnText}>Save Number</Text>
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardSafeModal>
       </Modal>
     </SafeAreaView>
   );
@@ -391,6 +429,11 @@ const styles = StyleSheet.create({
     fontSize: rf(16),
     fontWeight: '600',
     color: THEME.colors.ink,
+  },
+  inputFocused: {
+    backgroundColor: THEME.colors.surface,
+    borderColor: THEME.colors.primary,
+    borderWidth: 1.5,
   },
   modalActions: { flexDirection: 'row', gap: 10 },
   cancelBtn: {

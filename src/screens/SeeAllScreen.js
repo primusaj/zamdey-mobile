@@ -7,6 +7,7 @@ import {
   TextInput,
   Text,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import { useNavigation, useRoute } from '../navigation/Navigator';
 import { CartContext } from '../context/CartContext';
@@ -15,6 +16,7 @@ import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
 import RemoteImage from '../components/RemoteImage';
+import { KeyboardSafeView, dismissKeyboard } from '../components/KeyboardUX';
 import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, IS_NATIVE_MOBILE } from '../constants/theme';
 import { pickMediaUrl } from '../api/client';
 import { mixMealsAcrossVendors } from '../utils/mealMix';
@@ -27,6 +29,7 @@ export default function SeeAllScreen() {
 
   const { addToCart } = useContext(CartContext);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
 
   const filteredRaw = data.filter(
     (item) =>
@@ -45,33 +48,44 @@ export default function SeeAllScreen() {
         onBack={() => navigation.goBack()}
       />
 
-      <View style={styles.searchWrap}>
-        <View style={styles.searchBar}>
-          <AppIcon name="magnify" size={19} color={THEME.colors.inkSubtle} />
-          <TextInput
-            style={styles.input}
-            placeholder={`Search ${title.toLowerCase()}...`}
-            placeholderTextColor={THEME.colors.inkSubtle}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity
-              onPress={() => setSearchQuery('')}
-              style={styles.clearBtn}
-              accessibilityLabel="Clear search"
-            >
-              <AppIcon name="close-circle" size={18} color={THEME.colors.inkSubtle} />
-            </TouchableOpacity>
-          )}
+      <KeyboardSafeView>
+        <View style={styles.searchWrap}>
+          <View style={[styles.searchBar, searchFocused && styles.searchBarFocused]}>
+            <AppIcon
+              name="magnify"
+              size={19}
+              color={searchFocused ? THEME.colors.primary : THEME.colors.inkSubtle}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder={`Search ${title.toLowerCase()}...`}
+              placeholderTextColor={THEME.colors.inkSubtle}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              onSubmitEditing={dismissKeyboard}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setSearchQuery('')}
+                style={styles.clearBtn}
+                accessibilityLabel="Clear search"
+              >
+                <AppIcon name="close-circle" size={18} color={THEME.colors.inkSubtle} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
-      </View>
 
-      <FlatList
-        data={filteredData}
-        keyExtractor={(item) => (item.id || item.menu_item_id).toString()}
-        contentContainerStyle={styles.list}
-        showsVerticalScrollIndicator={false}
+        <FlatList
+          data={filteredData}
+          keyExtractor={(item) => (item.id || item.menu_item_id).toString()}
+          contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <AppIcon name="food-off" size={48} color={THEME.colors.inkSubtle} />
@@ -163,7 +177,8 @@ export default function SeeAllScreen() {
             </ScaleButton>
           );
         }}
-      />
+        />
+      </KeyboardSafeView>
     </SafeAreaView>
   );
 }
@@ -188,6 +203,11 @@ const styles = StyleSheet.create({
     height: IS_NATIVE_MOBILE ? 52 : 48,
     paddingLeft: 14,
     paddingRight: 6,
+  },
+  searchBarFocused: {
+    backgroundColor: THEME.colors.surface,
+    borderColor: THEME.colors.primary,
+    borderWidth: 1.5,
   },
   input: {
     fontFamily: THEME.font,

@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
@@ -19,6 +20,7 @@ import { FeedbackContext } from '../context/FeedbackContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
+import { KeyboardSafeView, dismissKeyboard } from '../components/KeyboardUX';
 import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 
 export default function OrderHistoryScreen() {
@@ -31,6 +33,7 @@ export default function OrderHistoryScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lookupRef, setLookupRef] = useState('');
+  const [lookupFocused, setLookupFocused] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
 
   const loadHistory = useCallback(async () => {
@@ -101,60 +104,75 @@ export default function OrderHistoryScreen() {
         onBack={() => navigation.goBack()}
       />
 
-      <View style={styles.lookupSection}>
-        <View style={styles.lookupBar}>
-          <AppIcon name="magnify" size={18} color={THEME.colors.inkSubtle} />
-          <TextInput
-            style={styles.lookupInput}
-            placeholder="Track by Order ID or Ticket # (e.g. 4821)"
-            placeholderTextColor={THEME.colors.inkSubtle}
-            value={lookupRef}
-            onChangeText={setLookupRef}
-            onSubmitEditing={handleLookup}
-            returnKeyType="search"
-          />
-          <TouchableOpacity
-            style={[styles.lookupBtn, (!lookupRef.trim() || lookingUp) && { opacity: 0.45 }]}
-            onPress={handleLookup}
-            disabled={!lookupRef.trim() || lookingUp}
-          >
-            {lookingUp ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.lookupBtnText}>Track</Text>
-            )}
-          </TouchableOpacity>
-        </View>
-
-        {!user && (
-          <View style={styles.guestNotice}>
-            <Text style={styles.guestNoticeText}>
-              Orders placed on this device appear below.{' '}
-            </Text>
-            <TouchableOpacity
-              onPress={async () => {
-                await AsyncStorage.setItem(
-                  'post_login_redirect',
-                  JSON.stringify({ screen: 'OrderHistory' }),
-                );
-                navigation.navigate('Auth');
+      <KeyboardSafeView>
+        <View style={styles.lookupSection}>
+          <View style={[styles.lookupBar, lookupFocused && styles.lookupBarFocused]}>
+            <AppIcon
+              name="magnify"
+              size={18}
+              color={lookupFocused ? THEME.colors.primary : THEME.colors.inkSubtle}
+            />
+            <TextInput
+              style={styles.lookupInput}
+              placeholder="Track by Order ID or Ticket # (e.g. 4821)"
+              placeholderTextColor={THEME.colors.inkSubtle}
+              value={lookupRef}
+              onChangeText={setLookupRef}
+              onFocus={() => setLookupFocused(true)}
+              onBlur={() => setLookupFocused(false)}
+              onSubmitEditing={() => {
+                dismissKeyboard();
+                handleLookup();
               }}
+              returnKeyType="search"
+            />
+            <TouchableOpacity
+              style={[styles.lookupBtn, (!lookupRef.trim() || lookingUp) && { opacity: 0.45 }]}
+              onPress={() => {
+                dismissKeyboard();
+                handleLookup();
+              }}
+              disabled={!lookupRef.trim() || lookingUp}
             >
-              <Text style={styles.guestSyncLink}>Sign in to sync</Text>
+              {lookingUp ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.lookupBtnText}>Track</Text>
+              )}
             </TouchableOpacity>
           </View>
-        )}
-      </View>
 
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={THEME.colors.primary} />
+          {!user && (
+            <View style={styles.guestNotice}>
+              <Text style={styles.guestNoticeText}>
+                Orders placed on this device appear below.{' '}
+              </Text>
+              <TouchableOpacity
+                onPress={async () => {
+                  await AsyncStorage.setItem(
+                    'post_login_redirect',
+                    JSON.stringify({ screen: 'OrderHistory' }),
+                  );
+                  navigation.navigate('Auth');
+                }}
+              >
+                <Text style={styles.guestSyncLink}>Sign in to sync</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
-      ) : (
-        <FlatList
-          data={orders}
-          keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 60 }}
+
+        {loading ? (
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color={THEME.colors.primary} />
+          </View>
+        ) : (
+          <FlatList
+            data={orders}
+            keyExtractor={(item) => item.id.toString()}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 60 }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -262,7 +280,8 @@ export default function OrderHistoryScreen() {
             );
           }}
         />
-      )}
+        )}
+      </KeyboardSafeView>
     </SafeAreaView>
   );
 }
@@ -281,6 +300,10 @@ const styles = StyleSheet.create({
     paddingRight: 5,
     height: IS_NATIVE_MOBILE ? 56 : 52,
     gap: 8,
+  },
+  lookupBarFocused: {
+    borderColor: THEME.colors.primary,
+    borderWidth: 1.5,
   },
   lookupInput: {
     fontFamily: THEME.font,

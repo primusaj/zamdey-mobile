@@ -11,6 +11,7 @@ import {
   Linking,
   ActivityIndicator,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useRoute } from '../navigation/Navigator';
@@ -29,6 +30,12 @@ import GradientBox from '../components/GradientBox';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
 import RemoteImage from '../components/RemoteImage';
+import {
+  KeyboardSafeView,
+  useFormAutoScroll,
+  useKeyboardStatus,
+  dismissKeyboard,
+} from '../components/KeyboardUX';
 import { THEME, TABULAR_NUMS, CARD_SHADOW, IS_NATIVE_MOBILE, rf, rlh } from '../constants/theme';
 
 const safeImageUri = (uri) => normalizeMediaUrl(uri, null);
@@ -47,7 +54,12 @@ export default function RestaurantMenuScreen() {
   const [fullMenu, setFullMenu] = useState([]);
   const [activeCat, setActiveCat] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
+
+  const { keyboardVisible } = useKeyboardStatus();
+  const hideFloatingBasket = keyboardVisible && Platform.OS !== 'web';
+  const { scrollViewRef, setOffset, scrollToField } = useFormAutoScroll(12);
 
   useEffect(() => {
     const loadRestaurantData = async () => {
@@ -211,6 +223,7 @@ export default function RestaurantMenuScreen() {
   const cartCount = cartItems.reduce((sum, item) => sum + Number(item.quantity || 1), 0);
 
   const focusSearch = () => {
+    scrollToField('controls');
     if (searchInputRef.current && typeof searchInputRef.current.focus === 'function') {
       searchInputRef.current.focus();
     }
@@ -227,10 +240,14 @@ export default function RestaurantMenuScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: cartCount > 0 ? 104 : 44 }}
-      >
+      <KeyboardSafeView>
+        <ScrollView
+          ref={scrollViewRef}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          contentContainerStyle={{ paddingBottom: cartCount > 0 && !hideFloatingBasket ? 104 : 44 }}
+        >
         <View style={styles.heroBanner}>
           <RemoteImage
             uri={restaurant.image}
@@ -367,9 +384,16 @@ export default function RestaurantMenuScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.controlsArea}>
-          <View style={styles.searchBar}>
-            <AppIcon name="magnify" size={18} color={THEME.colors.inkSubtle} />
+        <View
+          style={styles.controlsArea}
+          onLayout={(e) => setOffset('controls', e.nativeEvent.layout.y)}
+        >
+          <View style={[styles.searchBar, searchFocused && styles.searchBarFocused]}>
+            <AppIcon
+              name="magnify"
+              size={18}
+              color={searchFocused ? THEME.colors.primary : THEME.colors.inkSubtle}
+            />
             <TextInput
               ref={searchInputRef}
               style={styles.searchInput}
@@ -377,6 +401,13 @@ export default function RestaurantMenuScreen() {
               placeholderTextColor={THEME.colors.inkSubtle}
               value={searchQuery}
               onChangeText={setSearchQuery}
+              returnKeyType="search"
+              onFocus={() => {
+                setSearchFocused(true);
+                scrollToField('controls');
+              }}
+              onBlur={() => setSearchFocused(false)}
+              onSubmitEditing={dismissKeyboard}
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity
@@ -604,22 +635,23 @@ export default function RestaurantMenuScreen() {
             </View>
           )}
         </View>
-      </ScrollView>
+        </ScrollView>
 
-      {cartCount > 0 && (
-        <View style={styles.floatingBarWrap}>
-          <ScaleButton
-            style={styles.viewCartBtn}
-            onPress={() => navigation.navigate('Cart')}
-          >
-            <View style={styles.cartCountBox}>
-              <Text style={styles.cartCountText}>{cartCount}</Text>
-            </View>
-            <Text style={styles.viewCartText}>View Basket</Text>
-            <Text style={styles.cartTotalText}>{cartTotal.toLocaleString()} XAF</Text>
-          </ScaleButton>
-        </View>
-      )}
+        {cartCount > 0 && !hideFloatingBasket && (
+          <View style={styles.floatingBarWrap}>
+            <ScaleButton
+              style={styles.viewCartBtn}
+              onPress={() => navigation.navigate('Cart')}
+            >
+              <View style={styles.cartCountBox}>
+                <Text style={styles.cartCountText}>{cartCount}</Text>
+              </View>
+              <Text style={styles.viewCartText}>View Basket</Text>
+              <Text style={styles.cartTotalText}>{cartTotal.toLocaleString()} XAF</Text>
+            </ScaleButton>
+          </View>
+        )}
+      </KeyboardSafeView>
 
       <Modal
         visible={showInfoModal}
@@ -871,6 +903,10 @@ const styles = StyleSheet.create({
     paddingLeft: 14,
     paddingRight: 6,
     height: IS_NATIVE_MOBILE ? 52 : 48,
+  },
+  searchBarFocused: {
+    borderColor: THEME.colors.primary,
+    borderWidth: 1.5,
   },
   searchInput: {
     fontFamily: THEME.font,

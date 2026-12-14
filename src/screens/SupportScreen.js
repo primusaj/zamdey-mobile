@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext, useCallback } from 'react';
+import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Linking,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import { useNavigation, useRoute } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
@@ -23,6 +24,7 @@ import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../
 import ScreenHeader from '../components/ScreenHeader';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
+import { KeyboardSafeView, useFormAutoScroll } from '../components/KeyboardUX';
 
 const COMPLAINT_CATEGORIES = [
   'Missing Item',
@@ -86,6 +88,13 @@ export default function SupportScreen() {
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmittedTicket, setLastSubmittedTicket] = useState(null);
+  const [focusedField, setFocusedField] = useState(null);
+
+  const nameInputRef = useRef(null);
+  const phoneInputRef = useRef(null);
+  const emailInputRef = useRef(null);
+  const messageInputRef = useRef(null);
+  const { scrollViewRef, setOffset, scrollToField } = useFormAutoScroll(18);
 
   useEffect(() => {
     if (user) {
@@ -204,11 +213,14 @@ export default function SupportScreen() {
     <SafeAreaView style={styles.container}>
       <ScreenHeader title="Help & Complaints" onBack={() => navigation.goBack()} />
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardSafeView>
+        <ScrollView
+          ref={scrollViewRef}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        >
         <View style={styles.heroCard}>
           <View style={styles.iconCircle}>
             <AppIcon name="headset" size={26} color={THEME.colors.primaryDark} />
@@ -230,7 +242,10 @@ export default function SupportScreen() {
           </View>
         </View>
 
-        <View style={styles.formCard}>
+        <View
+          style={styles.formCard}
+          onLayout={(e) => setOffset('formCard', e.nativeEvent.layout.y)}
+        >
           <View style={styles.formHeaderRow}>
             <AppIcon name="alert-circle-outline" size={20} color={THEME.colors.primaryDark} />
             <Text style={styles.formTitle}>Submit a Complaint</Text>
@@ -283,61 +298,119 @@ export default function SupportScreen() {
             })}
           </ScrollView>
 
-          <Text style={styles.fieldLabel}>Subject</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Brief summary of the issue"
-            placeholderTextColor={THEME.colors.inkSubtle}
-            value={subject}
-            onChangeText={setSubject}
-          />
+          <View onLayout={(e) => setOffset('subject', e.nativeEvent.layout.y)}>
+            <Text style={styles.fieldLabel}>Subject</Text>
+            <TextInput
+              style={[styles.input, focusedField === 'subject' && styles.inputFocused]}
+              placeholder="Brief summary of the issue"
+              placeholderTextColor={THEME.colors.inkSubtle}
+              value={subject}
+              onChangeText={setSubject}
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onFocus={() => {
+                setFocusedField('subject');
+                scrollToField('subject', 'formCard');
+              }}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => nameInputRef.current?.focus()}
+            />
+          </View>
 
-          <Text style={styles.fieldLabel}>Your Name</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Full Name"
-            placeholderTextColor={THEME.colors.inkSubtle}
-            value={name}
-            onChangeText={setName}
-          />
+          <View onLayout={(e) => setOffset('name', e.nativeEvent.layout.y)}>
+            <Text style={styles.fieldLabel}>Your Name</Text>
+            <TextInput
+              ref={nameInputRef}
+              style={[styles.input, focusedField === 'name' && styles.inputFocused]}
+              placeholder="Full Name"
+              placeholderTextColor={THEME.colors.inkSubtle}
+              value={name}
+              onChangeText={setName}
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onFocus={() => {
+                setFocusedField('name');
+                scrollToField('name', 'formCard');
+              }}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => phoneInputRef.current?.focus()}
+            />
+          </View>
 
-          <View style={styles.twoColRow}>
+          <View
+            style={styles.twoColRow}
+            onLayout={(e) => setOffset('contactRow', e.nativeEvent.layout.y)}
+          >
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.fieldLabel}>Phone</Text>
               <TextInput
-                style={[styles.input, TABULAR_NUMS]}
+                ref={phoneInputRef}
+                style={[
+                  styles.input,
+                  TABULAR_NUMS,
+                  focusedField === 'phone' && styles.inputFocused,
+                ]}
                 placeholder="670 00 00 00"
                 placeholderTextColor={THEME.colors.inkSubtle}
                 keyboardType="phone-pad"
                 value={phone}
                 onChangeText={setPhone}
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onFocus={() => {
+                  setFocusedField('phone');
+                  scrollToField('contactRow', 'formCard');
+                }}
+                onBlur={() => setFocusedField(null)}
+                onSubmitEditing={() => emailInputRef.current?.focus()}
               />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.fieldLabel}>Email</Text>
               <TextInput
-                style={styles.input}
+                ref={emailInputRef}
+                style={[styles.input, focusedField === 'email' && styles.inputFocused]}
                 placeholder="you@example.com"
                 placeholderTextColor={THEME.colors.inkSubtle}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={email}
                 onChangeText={setEmail}
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onFocus={() => {
+                  setFocusedField('email');
+                  scrollToField('contactRow', 'formCard');
+                }}
+                onBlur={() => setFocusedField(null)}
+                onSubmitEditing={() => messageInputRef.current?.focus()}
               />
             </View>
           </View>
 
-          <Text style={styles.fieldLabel}>Describe Your Complaint</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            placeholder="Tell us what happened (order details, payment reference, or delivery feedback)..."
-            placeholderTextColor={THEME.colors.inkSubtle}
-            multiline
-            numberOfLines={4}
-            textAlignVertical="top"
-            value={message}
-            onChangeText={setMessage}
-          />
+          <View onLayout={(e) => setOffset('message', e.nativeEvent.layout.y)}>
+            <Text style={styles.fieldLabel}>Describe Your Complaint</Text>
+            <TextInput
+              ref={messageInputRef}
+              style={[
+                styles.input,
+                styles.textArea,
+                focusedField === 'message' && styles.inputFocused,
+              ]}
+              placeholder="Tell us what happened (order details, payment reference, or delivery feedback)..."
+              placeholderTextColor={THEME.colors.inkSubtle}
+              multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              value={message}
+              onChangeText={setMessage}
+              onFocus={() => {
+                setFocusedField('message');
+                scrollToField('message', 'formCard');
+              }}
+              onBlur={() => setFocusedField(null)}
+            />
+          </View>
 
           <ScaleButton
             style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
@@ -408,7 +481,8 @@ export default function SupportScreen() {
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+        </ScrollView>
+      </KeyboardSafeView>
     </SafeAreaView>
   );
 }
@@ -586,6 +660,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: THEME.colors.ink,
     marginBottom: 12,
+  },
+  inputFocused: {
+    backgroundColor: THEME.colors.surface,
+    borderColor: THEME.colors.primary,
+    borderWidth: 1.5,
   },
   textArea: {
     height: IS_NATIVE_MOBILE ? 116 : 108,

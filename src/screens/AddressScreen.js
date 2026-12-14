@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -19,6 +19,7 @@ import { THEME, CARD_SHADOW, ELEVATED_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '
 import ScreenHeader from '../components/ScreenHeader';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
+import { KeyboardSafeModal, dismissKeyboard } from '../components/KeyboardUX';
 
 export default function AddressScreen() {
   const navigation = useNavigation();
@@ -30,6 +31,8 @@ export default function AddressScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [newLabel, setNewLabel] = useState('');
   const [newAddress, setNewAddress] = useState('');
+  const [focusedField, setFocusedField] = useState(null);
+  const addressInputRef = useRef(null);
 
   useEffect(() => {
     if (Array.isArray(user?.addresses)) {
@@ -143,38 +146,67 @@ export default function AddressScreen() {
         </ScaleButton>
       </View>
 
-      <Modal visible={modalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <KeyboardSafeModal>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>New Delivery Address</Text>
             <Text style={styles.modalLabel}>Label</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, focusedField === 'label' && styles.inputFocused]}
               placeholder="e.g. Home, Hostel, Office"
               placeholderTextColor={THEME.colors.inkSubtle}
               value={newLabel}
               onChangeText={setNewLabel}
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onFocus={() => setFocusedField('label')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => addressInputRef.current?.focus()}
             />
             <Text style={styles.modalLabel}>Street / Landmark</Text>
             <TextInput
-              style={[styles.input, styles.textArea]}
+              ref={addressInputRef}
+              style={[
+                styles.input,
+                styles.textArea,
+                focusedField === 'address' && styles.inputFocused,
+              ]}
               placeholder="e.g. Mile 4 Nkwen, Blue Gate"
               placeholderTextColor={THEME.colors.inkSubtle}
               value={newAddress}
               onChangeText={setNewAddress}
               multiline
               textAlignVertical="top"
+              onFocus={() => setFocusedField('address')}
+              onBlur={() => setFocusedField(null)}
             />
             <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => {
+                  dismissKeyboard();
+                  setModalVisible(false);
+                }}
+              >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.saveBtn} onPress={handleAddAddress}>
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={() => {
+                  dismissKeyboard();
+                  handleAddAddress();
+                }}
+              >
                 <Text style={styles.saveBtnText}>Save Address</Text>
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardSafeModal>
       </Modal>
     </SafeAreaView>
   );
@@ -321,6 +353,11 @@ const styles = StyleSheet.create({
     fontSize: rf(16),
     fontWeight: '600',
     color: THEME.colors.ink,
+  },
+  inputFocused: {
+    backgroundColor: THEME.colors.surface,
+    borderColor: THEME.colors.primary,
+    borderWidth: 1.5,
   },
   textArea: {
     height: IS_NATIVE_MOBILE ? 94 : 88,

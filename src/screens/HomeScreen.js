@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useFocusEffect } from '../navigation/Navigator';
@@ -20,6 +21,7 @@ import ActiveOrderBanner from '../components/ActiveOrderBanner';
 import AppIcon from '../components/AppIcon';
 import RemoteImage from '../components/RemoteImage';
 import { ZamdeyBadge } from '../components/ZamdeyLogo';
+import { KeyboardSafeView, dismissKeyboard } from '../components/KeyboardUX';
 
 import { CartContext } from '../context/CartContext';
 import { NotificationContext } from '../context/NotificationContext';
@@ -166,6 +168,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [locationName, setLocationName] = useState('Select delivery zone');
   const [userZoneId, setUserZoneId] = useState(null);
   const [activeFilter, setActiveFilter] = useState('All');
@@ -465,40 +468,51 @@ export default function HomeScreen() {
         </ScaleButton>
       </View>
 
-      {/* Search Bar */}
-      <View style={styles.searchWrapper}>
-        <View style={styles.searchBar}>
-          <AppIcon name="magnify" size={19} color={THEME.colors.inkSubtle} />
-          <TextInput
-            placeholder="Search dishes or local kitchens..."
-            style={styles.input}
-            placeholderTextColor={THEME.colors.inkSubtle}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity
-              onPress={() => setSearchQuery('')}
-              style={styles.clearBtn}
-              accessibilityLabel="Clear search"
-            >
-              <AppIcon name="close-circle" size={18} color={THEME.colors.inkSubtle} />
-            </TouchableOpacity>
-          )}
+      <KeyboardSafeView>
+        {/* Search Bar */}
+        <View style={styles.searchWrapper}>
+          <View style={[styles.searchBar, searchFocused && styles.searchBarFocused]}>
+            <AppIcon
+              name="magnify"
+              size={19}
+              color={searchFocused ? THEME.colors.primary : THEME.colors.inkSubtle}
+            />
+            <TextInput
+              placeholder="Search dishes or local kitchens..."
+              style={styles.input}
+              placeholderTextColor={THEME.colors.inkSubtle}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              onSubmitEditing={dismissKeyboard}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setSearchQuery('')}
+                style={styles.clearBtn}
+                accessibilityLabel="Clear search"
+              >
+                <AppIcon name="close-circle" size={18} color={THEME.colors.inkSubtle} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
-      </View>
 
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: 96 }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            colors={[THEME.colors.primary]}
-          />
-        }
-      >
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: 96 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              colors={[THEME.colors.primary]}
+            />
+          }
+        >
         <ActiveOrderBanner />
 
         {/* Promotions Carousel (Shows placeholders until live promotions launch) */}
@@ -862,7 +876,8 @@ export default function HomeScreen() {
             </View>
           )}
         </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardSafeView>
     </SafeAreaView>
   );
 }
@@ -945,6 +960,10 @@ const styles = StyleSheet.create({
     paddingLeft: 14,
     paddingRight: 6,
     height: IS_NATIVE_MOBILE ? 54 : 50,
+  },
+  searchBarFocused: {
+    borderColor: THEME.colors.primary,
+    borderWidth: 1.5,
   },
   input: {
     fontFamily: THEME.font,

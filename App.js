@@ -12,6 +12,7 @@ import { NotificationProvider } from './src/context/NotificationContext';
 import AnimatedCartBadge from './src/components/AnimatedCartBadge';
 import AnimatedFavoriteTabIcon from './src/components/AnimatedFavoriteTabIcon';
 import AppIcon from './src/components/AppIcon';
+import { useKeyboardStatus } from './src/components/KeyboardUX';
 import { THEME, IS_NATIVE_MOBILE, rf } from './src/constants/theme';
 
 import SplashScreen from './src/screens/SplashScreen';
@@ -41,6 +42,8 @@ function MainTabs() {
   const { favorites = [] } = useContext(FavoritesContext) || {};
   const cartCount = getTotalCount();
   const favCount = favorites.length;
+  const { keyboardVisible } = useKeyboardStatus();
+  const hideTabBar = keyboardVisible && Platform.OS !== 'web';
 
   useEffect(() => {
     AsyncStorage.multiSet([
@@ -65,7 +68,8 @@ function MainTabs() {
     <View style={styles.tabsContainer}>
       <View style={styles.tabBody}>{renderTabContent()}</View>
 
-      <View style={styles.tabBar}>
+      {!hideTabBar && (
+        <View style={styles.tabBar}>
         <TouchableOpacity
           style={styles.tabItem}
           onPress={() => setActiveTab('HomeTab')}
@@ -134,7 +138,8 @@ function MainTabs() {
             Profile
           </Text>
         </TouchableOpacity>
-      </View>
+        </View>
+      )}
     </View>
   );
 }

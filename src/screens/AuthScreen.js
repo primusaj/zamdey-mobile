@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   ScrollView,
   ActivityIndicator,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, CommonActions } from '../navigation/Navigator';
@@ -19,6 +20,7 @@ import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import { ZamdeyBadge } from '../components/ZamdeyLogo';
+import { KeyboardSafeView, useFormAutoScroll, dismissKeyboard } from '../components/KeyboardUX';
 
 export default function AuthScreen() {
   const navigation = useNavigation();
@@ -35,6 +37,11 @@ export default function AuthScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState('');
+
+  const emailInputRef = useRef(null);
+  const phoneInputRef = useRef(null);
+  const passwordInputRef = useRef(null);
+  const { scrollViewRef, setOffset, scrollToField } = useFormAutoScroll(18);
 
   const switchMode = (nextIsLogin) => {
     setIsLogin(nextIsLogin);
@@ -110,11 +117,14 @@ export default function AuthScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardSafeView>
+        <ScrollView
+          ref={scrollViewRef}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        >
         <View style={styles.topNav}>
           <TouchableOpacity
             onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('MainTabs'))}
@@ -145,7 +155,10 @@ export default function AuthScreen() {
           </Text>
         </View>
 
-        <View style={styles.card}>
+        <View
+          style={styles.card}
+          onLayout={(e) => setOffset('card', e.nativeEvent.layout.y)}
+        >
           <View style={styles.segmentedWrap}>
             <TouchableOpacity
               style={[styles.segmentBtn, isLogin && styles.segmentBtnActive]}
@@ -186,7 +199,10 @@ export default function AuthScreen() {
           ) : null}
 
           {!isLogin && (
-            <View style={styles.fieldBlock}>
+            <View
+              style={styles.fieldBlock}
+              onLayout={(e) => setOffset('name', e.nativeEvent.layout.y)}
+            >
               <Text style={styles.fieldLabel}>Full Name</Text>
               <View
                 style={[
@@ -205,14 +221,23 @@ export default function AuthScreen() {
                   placeholderTextColor={THEME.colors.inkSubtle}
                   value={name}
                   onChangeText={setName}
-                  onFocus={() => setFocusedField('name')}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onFocus={() => {
+                    setFocusedField('name');
+                    scrollToField('name', 'card');
+                  }}
                   onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={() => emailInputRef.current?.focus()}
                 />
               </View>
             </View>
           )}
 
-          <View style={styles.fieldBlock}>
+          <View
+            style={styles.fieldBlock}
+            onLayout={(e) => setOffset('email', e.nativeEvent.layout.y)}
+          >
             <Text style={styles.fieldLabel}>Email Address</Text>
             <View
               style={[
@@ -226,6 +251,7 @@ export default function AuthScreen() {
                 color={focusedField === 'email' ? THEME.colors.primary : THEME.colors.inkSubtle}
               />
               <TextInput
+                ref={emailInputRef}
                 style={styles.input}
                 placeholder="you@example.com"
                 placeholderTextColor={THEME.colors.inkSubtle}
@@ -233,14 +259,29 @@ export default function AuthScreen() {
                 autoCapitalize="none"
                 value={email}
                 onChangeText={setEmail}
-                onFocus={() => setFocusedField('email')}
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onFocus={() => {
+                  setFocusedField('email');
+                  scrollToField('email', 'card');
+                }}
                 onBlur={() => setFocusedField(null)}
+                onSubmitEditing={() => {
+                  if (!isLogin) {
+                    phoneInputRef.current?.focus();
+                  } else {
+                    passwordInputRef.current?.focus();
+                  }
+                }}
               />
             </View>
           </View>
 
           {!isLogin && (
-            <View style={styles.fieldBlock}>
+            <View
+              style={styles.fieldBlock}
+              onLayout={(e) => setOffset('phone', e.nativeEvent.layout.y)}
+            >
               <Text style={styles.fieldLabel}>MTN MoMo / Phone Number</Text>
               <View
                 style={[
@@ -252,14 +293,21 @@ export default function AuthScreen() {
                   <Text style={styles.prefixText}>+237</Text>
                 </View>
                 <TextInput
+                  ref={phoneInputRef}
                   style={[styles.input, TABULAR_NUMS]}
                   placeholder="670 12 34 56"
                   placeholderTextColor={THEME.colors.inkSubtle}
                   keyboardType="phone-pad"
                   value={phone}
                   onChangeText={setPhone}
-                  onFocus={() => setFocusedField('phone')}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onFocus={() => {
+                    setFocusedField('phone');
+                    scrollToField('phone', 'card');
+                  }}
                   onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={() => passwordInputRef.current?.focus()}
                 />
               </View>
               <Text style={styles.fieldHint}>
@@ -268,7 +316,10 @@ export default function AuthScreen() {
             </View>
           )}
 
-          <View style={styles.fieldBlock}>
+          <View
+            style={styles.fieldBlock}
+            onLayout={(e) => setOffset('password', e.nativeEvent.layout.y)}
+          >
             <Text style={styles.fieldLabel}>Password</Text>
             <View
               style={[
@@ -282,14 +333,23 @@ export default function AuthScreen() {
                 color={focusedField === 'password' ? THEME.colors.primary : THEME.colors.inkSubtle}
               />
               <TextInput
+                ref={passwordInputRef}
                 style={styles.input}
                 placeholder={isLogin ? 'Enter your password' : 'Minimum 6 characters'}
                 placeholderTextColor={THEME.colors.inkSubtle}
                 secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={setPassword}
-                onFocus={() => setFocusedField('password')}
+                returnKeyType="done"
+                onFocus={() => {
+                  setFocusedField('password');
+                  scrollToField('password', 'card');
+                }}
                 onBlur={() => setFocusedField(null)}
+                onSubmitEditing={() => {
+                  dismissKeyboard();
+                  handleSubmit();
+                }}
               />
               <TouchableOpacity
                 onPress={() => setShowPassword((v) => !v)}
@@ -337,7 +397,8 @@ export default function AuthScreen() {
             </Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardSafeView>
     </SafeAreaView>
   );
 }
