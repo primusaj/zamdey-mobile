@@ -537,7 +537,7 @@ export default function CheckoutScreen() {
                 <Text style={styles.phoneErrorHint}>{phoneValidation.error}</Text>
               )}
               <Text style={styles.helperNote}>
-                Tip: Numbers ending in 0000 simulate a declined payment so you can test retry.
+                Approve the MTN Mobile Money USSD prompt on your phone to confirm payment.
               </Text>
             </GradientBox>
           ) : (

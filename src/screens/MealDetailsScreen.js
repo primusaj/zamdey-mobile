@@ -12,6 +12,7 @@ import { CartContext } from '../context/CartContext';
 import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
+import { normalizeMediaUrl } from '../api/client';
 
 const COLORS = {
   primary: '#00B14F',
@@ -57,7 +58,7 @@ export default function MealDetailsScreen() {
     <View style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
         <View style={styles.imageContainer}>
-          <Image source={{ uri: meal.image }} style={styles.mealImage} />
+          <Image source={{ uri: normalizeMediaUrl(meal.image || meal.image_url) }} style={styles.mealImage} />
           <View style={styles.topBar}>
             <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
               <AppIcon name="chevron-left" size={24} color={COLORS.dark} />

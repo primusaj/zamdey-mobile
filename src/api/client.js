@@ -1,5 +1,26 @@
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL as BASE_URL } from '../config/api';
+
+const BASE_URL =
+  Platform.OS === 'web'
+    ? '/api'
+    : process.env.EXPO_PUBLIC_API_URL || 'https://api.zamdey.com/api';
+
+const ORIGIN_URL =
+  Platform.OS === 'web'
+    ? ''
+    : BASE_URL.replace(/\/api\/?$/, '');
+
+export const normalizeMediaUrl = (url, fallback = null) => {
+  if (!url || typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('data:') || trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+  const normalizedPath = `/${trimmed.replace(/^\/+/, '')}`;
+  return Platform.OS === 'web' ? normalizedPath : `${ORIGIN_URL}${normalizedPath}`;
+};
 
 const handleNetworkError = (error) => {
   if (error.message && error.message.includes('Network request failed')) {
@@ -74,25 +95,6 @@ export const getMenu = async () => {
         String(m.name || '').trim() &&
         Number(m.price) > 0 &&
         (m.restaurant_id || m.restaurantId),
-    );
-  } catch {
-    return [];
-  }
-};
-
-export const getRestaurantMenu = async (restaurantId) => {
-  if (!restaurantId) return [];
-  try {
-    const response = await fetch(`${BASE_URL}/restaurant/${encodeURIComponent(restaurantId)}/menu`);
-    if (!response.ok) return [];
-    const json = await response.json();
-    const list = Array.isArray(json) ? json : Array.isArray(json?.items) ? json.items : [];
-    return list.filter(
-      (m) =>
-        m &&
-        (m.id || m.menu_item_id) &&
-        String(m.name || '').trim() &&
-        Number(m.price) > 0,
     );
   } catch {
     return [];
@@ -221,13 +223,7 @@ const resolveUserZoneId = async (explicitZoneId) => {
 
 export const getOrderPreview = async (previewData) => {
   try {
-    if (previewData?.delivery_mode !== 'pickup' && !previewData?.restaurant_id) {
-      return null;
-    }
     const userZoneId = await resolveUserZoneId(previewData?.user_zone_id);
-    if (previewData?.delivery_mode !== 'pickup' && !userZoneId) {
-      return null;
-    }
     const response = await fetch(`${BASE_URL}/orders/preview`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -290,7 +286,8 @@ export const lookupOrderByReference = async (ref) => {
   if (!cleanRef) return null;
   try {
     const token = await AsyncStorage.getItem('token');
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const headers = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
     const response = await fetch(`${BASE_URL}/orders/lookup/${encodeURIComponent(cleanRef)}`, {
       headers,
     });
@@ -386,7 +383,7 @@ export const getUserProfile = async () => {
         'Content-Type': 'application/json',
       },
     });
-    if (response.status === 401 || response.status === 403 || response.status === 404) {
+    if (response.status === 401 || response.status === 404) {
       return { user: null, unauthorized: true };
     }
     const json = await response.json();
@@ -412,20 +409,13 @@ export const updateUserProfile = async (userId, userData) => {
     const token = await AsyncStorage.getItem('token');
     if (!token) throw new Error('Please log in again to save your profile.');
 
-    const payload = {
-      ...userData,
-      ...(userData?.name !== undefined || userData?.full_name !== undefined
-        ? { name: userData.name || userData.full_name }
-        : {}),
-    };
-
     const response = await fetch(`${BASE_URL}/auth/profile`, {
       method: 'PATCH',
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(userData),
     });
     const json = await response.json();
     if (!response.ok) throw new Error(json.error || json.message || 'Could not save profile.');

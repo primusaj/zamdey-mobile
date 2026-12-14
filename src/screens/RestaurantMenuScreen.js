@@ -17,7 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useRoute } from '../navigation/Navigator';
 import { CartContext } from '../context/CartContext';
 import { FeedbackContext } from '../context/FeedbackContext';
-import { getMenu, getRestaurants, getZones, isApprovedRestaurant } from '../api/client';
+import { getMenu, getRestaurants, getZones, isApprovedRestaurant, normalizeMediaUrl } from '../api/client';
 import ScaleButton from '../components/ScaleButton';
 import GradientBox from '../components/GradientBox';
 import AnimatedHeart from '../components/AnimatedHeart';
@@ -39,7 +39,7 @@ const COLORS = {
   redSoft: '#FEF2F2',
 };
 
-const safeImageUri = (uri) => (typeof uri === 'string' && uri.trim().length > 4 ? uri.trim() : null);
+const safeImageUri = (uri) => normalizeMediaUrl(uri, null);
 
 export default function RestaurantMenuScreen() {
   const navigation = useNavigation();

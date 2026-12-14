@@ -5,6 +5,7 @@ import { useNavigation } from '../navigation/Navigator';
 import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
+import { normalizeMediaUrl } from '../api/client';
 
 const COLORS = { primary: '#00B14F', dark: '#0A2533', background: '#F5F7FA', gray: '#97A1A7' };
 
@@ -40,7 +41,7 @@ export default function FavoritesScreen() {
               style={styles.cardWrapper}
             >
               <View style={styles.card}>
-                <Image source={{ uri: item.image }} style={styles.image} />
+                <Image source={{ uri: normalizeMediaUrl(item.image || item.image_url) }} style={styles.image} />
                 <View style={styles.content}>
                   <Text style={styles.name} numberOfLines={1}>
                     {item.name}

@@ -15,6 +15,7 @@ import { CartContext } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
+import { normalizeMediaUrl } from '../api/client';
 
 const COLORS = {
   primary: '#00B14F',
@@ -90,7 +91,7 @@ export default function CartScreen() {
             showsVerticalScrollIndicator={false}
             renderItem={({ item }) => (
               <View style={styles.cartItemCard}>
-                <Image source={{ uri: item.image }} style={styles.itemImage} />
+                <Image source={{ uri: normalizeMediaUrl(item.image || item.image_url) }} style={styles.itemImage} />
                 <View style={styles.itemDetails}>
                   <Text style={styles.itemName} numberOfLines={2}>
                     {item.name}

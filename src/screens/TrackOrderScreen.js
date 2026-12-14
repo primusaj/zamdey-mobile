@@ -104,11 +104,15 @@ export default function TrackOrderScreen() {
     };
   }, [effectiveOrderId, clearActiveOrder, refreshNotifications]);
 
+  const isLocalSandboxOrder = String(effectiveOrderId || '').startsWith('ORD-');
+
   const handleAdvanceDemo = async () => {
     if (!effectiveOrderId || advancing) return;
     setAdvancing(true);
     try {
-      const res = await advanceOrderStep(effectiveOrderId);
+      const res = isLocalSandboxOrder
+        ? await advanceOrderStep(effectiveOrderId)
+        : await trackOrderStatus(effectiveOrderId);
       if (res?.order) {
         lastStepRef.current = res.order.currentStep;
         setOrder(res.order);
@@ -216,7 +220,11 @@ export default function TrackOrderScreen() {
           {!isDelivered && (
             <TouchableOpacity style={styles.demoAdvanceBtn} onPress={handleAdvanceDemo} disabled={advancing}>
               <Text style={styles.demoAdvanceText}>
-                {advancing ? 'Updating...' : 'Simulate Next Stage →'}
+                {advancing
+                  ? 'Updating...'
+                  : isLocalSandboxOrder
+                    ? 'Simulate Next Stage →'
+                    : 'Refresh Live Status'}
               </Text>
             </TouchableOpacity>
           )}

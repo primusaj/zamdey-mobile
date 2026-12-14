@@ -29,6 +29,7 @@ import {
   getHomeContent,
   getZones,
   isApprovedRestaurant,
+  normalizeMediaUrl,
 } from '../api/client';
 
 const SCREEN_PADDING = 20;
@@ -46,11 +47,44 @@ const COLORS = {
   overlay: 'rgba(10, 37, 51, 0.88)',
 };
 
-const formatImageUrl = (url) => {
-  if (!url || typeof url !== 'string') {
-    return 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800';
+const DEFAULT_FOOD_IMG =
+  'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800';
+
+const formatImageUrl = (url) => normalizeMediaUrl(url, DEFAULT_FOOD_IMG);
+
+const CATEGORY_SYNONYMS = {
+  traditional: ['traditional', 'local', 'ndole', 'ndolé', 'achu', 'eru', 'kati', 'groundnut', 'plantain', 'fufu'],
+  local: ['local', 'traditional', 'ndole', 'ndolé', 'achu', 'eru', 'kati', 'plantain', 'fufu'],
+  grill: ['grill', 'grilled', 'grills', 'bbq', 'brochette', 'brochettes', 'suya', 'roasted', 'charcoal', 'fish'],
+  grills: ['grill', 'grilled', 'grills', 'bbq', 'brochette', 'brochettes', 'suya', 'roasted', 'charcoal', 'fish'],
+  bbq: ['bbq', 'grill', 'grilled', 'grills', 'brochette', 'brochettes', 'suya', 'roasted'],
+  fast: ['fast', 'burger', 'fries', 'fried', 'shawarma', 'combo', 'combos', 'crispy'],
+  rice: ['rice', 'jollof', 'fried'],
+  drinks: ['drink', 'drinks', 'juice', 'folere', 'cooler', 'beverage'],
+};
+
+const matchesCategoryToken = (filterName, haystackText, tagsList) => {
+  const filterNorm = String(filterName || '').toLowerCase().trim();
+  if (!filterNorm || filterNorm === 'all') return true;
+  if (haystackText.includes(filterNorm)) return true;
+  if (tagsList.some((t) => t && (t.includes(filterNorm) || filterNorm.includes(t)))) {
+    return true;
   }
-  return url;
+
+  const tokens = filterNorm
+    .split(/[\s&/,+-]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && t !== 'and' && t !== 'the');
+
+  for (const tok of tokens) {
+    if (haystackText.includes(tok)) return true;
+    if (tagsList.some((t) => t.includes(tok))) return true;
+    const syns = CATEGORY_SYNONYMS[tok];
+    if (syns && syns.some((s) => haystackText.includes(s) || tagsList.some((t) => t.includes(s)))) {
+      return true;
+    }
+  }
+  return false;
 };
 
 const isLightHex = (hex) => {
@@ -249,20 +283,26 @@ export default function HomeScreen() {
     if (!list) return [];
     if (!searchQuery && activeFilter === 'All') return list;
 
-    const term = searchQuery.toLowerCase();
-    const filterTerm = activeFilter.toLowerCase();
+    const term = searchQuery.trim().toLowerCase();
 
     return list.filter((item) => {
       const name = (item.name || '').toLowerCase();
       const cat = (item.category || '').toLowerCase();
+      const desc = (item.description || '').toLowerCase();
       const resName = (item.restaurant_name || '').toLowerCase();
-      const tags = item.tags ? item.tags.map((t) => (typeof t === 'string' ? t.toLowerCase() : '')) : [];
+      const tags = Array.isArray(item.tags)
+        ? item.tags.map((t) => (typeof t === 'string' ? t.toLowerCase() : '')).filter(Boolean)
+        : [];
 
-      const matchesSearch = !term || name.includes(term) || resName.includes(term) || cat.includes(term);
-      const matchesCategory =
-        activeFilter === 'All' ||
-        cat.includes(filterTerm) ||
-        tags.some((t) => t.includes(filterTerm) || filterTerm.includes(t));
+      const matchesSearch =
+        !term ||
+        name.includes(term) ||
+        resName.includes(term) ||
+        cat.includes(term) ||
+        desc.includes(term);
+
+      const categoryHaystack = `${cat} ${name} ${desc}`.trim();
+      const matchesCategory = matchesCategoryToken(activeFilter, categoryHaystack, tags);
 
       return matchesSearch && matchesCategory;
     });

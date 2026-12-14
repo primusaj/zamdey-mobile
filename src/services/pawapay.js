@@ -1,4 +1,9 @@
-import { API_BASE_URL as API_BASE } from '../config/api';
+import { Platform } from 'react-native';
+
+const API_BASE =
+  Platform.OS === 'web'
+    ? '/api'
+    : process.env.EXPO_PUBLIC_API_URL || 'https://api.zamdey.com/api';
 
 export function validateCameroonPhone(rawPhone) {
   const digits = String(rawPhone || '').replace(/\D/g, '');
@@ -15,12 +20,7 @@ export function validateCameroonPhone(rawPhone) {
   return { valid: true, national, msisdn: `237${national}` };
 }
 
-export function detectProvider(rawPhone) {
-  const digits = String(rawPhone || '').replace(/\D/g, '');
-  const msisdn = digits.startsWith('237') && digits.length === 12 ? digits : `237${digits}`;
-  if (/^237(69|65[5-9])/.test(msisdn)) {
-    return 'ORANGE_MOMO_CMR';
-  }
+export function detectProvider() {
   return 'MTN_MOMO_CMR';
 }
 
@@ -44,13 +44,13 @@ export async function initiatePayment({ phone, amount, orderId, provider }) {
       phone: validation.msisdn,
       amount,
       orderId,
-      provider: provider || detectProvider(validation.msisdn),
+      provider: provider || 'MTN_MOMO_CMR',
     }),
   });
 
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.success) {
-    throw new Error(data.error || 'Could not initiate Mobile Money payment.');
+    throw new Error(data.error || data.message || 'Could not initiate Mobile Money payment.');
   }
   return data;
 }
@@ -58,9 +58,9 @@ export async function initiatePayment({ phone, amount, orderId, provider }) {
 export async function getPaymentStatus(depositId, orderId = null) {
   const qs = orderId ? `?orderId=${encodeURIComponent(orderId)}` : '';
   const response = await fetch(`${API_BASE}/payments/status/${depositId}${qs}`);
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.success) {
-    throw new Error(data.error || 'Could not verify payment status.');
+    throw new Error(data.error || data.message || 'Could not verify payment status.');
   }
   return data;
 }
