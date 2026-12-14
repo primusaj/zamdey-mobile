@@ -43,7 +43,8 @@ const safeImageUri = (uri) => normalizeMediaUrl(uri, null);
 export default function RestaurantMenuScreen() {
   const navigation = useNavigation();
   const route = useRoute();
-  const { addToCart, updateQuantity, cartItems } = useContext(CartContext);
+  const { addToCart, updateQuantity, cartItems, activeVendorId, activeVendorName } =
+    useContext(CartContext);
   const feedback = useContext(FeedbackContext);
 
   const { restaurantId } = route.params || {};
@@ -221,6 +222,9 @@ export default function RestaurantMenuScreen() {
     0,
   );
   const cartCount = cartItems.reduce((sum, item) => sum + Number(item.quantity || 1), 0);
+  const isDifferentKitchenInCart = Boolean(
+    activeVendorId && restaurant?.id && String(activeVendorId) !== String(restaurant.id),
+  );
 
   const focusSearch = () => {
     scrollToField('controls');
@@ -388,6 +392,21 @@ export default function RestaurantMenuScreen() {
           style={styles.controlsArea}
           onLayout={(e) => setOffset('controls', e.nativeEvent.layout.y)}
         >
+          {isDifferentKitchenInCart && (
+            <View style={styles.otherVendorBanner}>
+              <AppIcon name="store" size={17} color={THEME.colors.primaryDark} />
+              <Text style={styles.otherVendorBannerText} numberOfLines={2}>
+                Basket holds dishes from <Text style={styles.otherVendorName}>{activeVendorName}</Text>. Adding here starts a new basket.
+              </Text>
+              <TouchableOpacity
+                style={styles.otherVendorLinkBtn}
+                onPress={() => navigation.navigate('Cart')}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.otherVendorLinkText}>View</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           <View style={[styles.searchBar, searchFocused && styles.searchBarFocused]}>
             <AppIcon
               name="magnify"
@@ -646,7 +665,9 @@ export default function RestaurantMenuScreen() {
               <View style={styles.cartCountBox}>
                 <Text style={styles.cartCountText}>{cartCount}</Text>
               </View>
-              <Text style={styles.viewCartText}>View Basket</Text>
+              <Text style={styles.viewCartText} numberOfLines={1}>
+                {isDifferentKitchenInCart ? `Basket · ${activeVendorName}` : 'View Basket'}
+              </Text>
               <Text style={styles.cartTotalText}>{cartTotal.toLocaleString()} XAF</Text>
             </ScaleButton>
           </View>
@@ -892,6 +913,49 @@ const styles = StyleSheet.create({
     color: THEME.colors.primaryDark,
   },
   controlsArea: { paddingTop: 16, paddingBottom: 6 },
+  otherVendorBanner: {
+    marginHorizontal: 20,
+    marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: THEME.colors.primarySoft,
+    borderWidth: 1,
+    borderColor: THEME.colors.primaryBorder,
+    borderRadius: THEME.radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  otherVendorBannerText: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: THEME.font,
+    fontSize: rf(13.5),
+    lineHeight: rlh(19),
+    color: THEME.colors.inkSecondary,
+    fontWeight: '500',
+  },
+  otherVendorName: {
+    fontWeight: '700',
+    color: THEME.colors.ink,
+  },
+  otherVendorLinkBtn: {
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.primaryBorder,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    minHeight: 34,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  otherVendorLinkText: {
+    fontFamily: THEME.font,
+    fontSize: rf(13),
+    fontWeight: '700',
+    color: THEME.colors.primaryDark,
+  },
   searchBar: {
     marginHorizontal: 20,
     flexDirection: 'row',
@@ -1145,7 +1209,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cartCountText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '800', fontSize: rf(14.5), ...TABULAR_NUMS },
-  viewCartText: { fontFamily: THEME.font, color: '#FFFFFF', fontSize: rf(16), fontWeight: '700' },
+  viewCartText: {
+    flex: 1,
+    textAlign: 'center',
+    marginHorizontal: 10,
+    fontFamily: THEME.font,
+    color: '#FFFFFF',
+    fontSize: rf(16),
+    fontWeight: '700',
+  },
   cartTotalText: { fontFamily: THEME.font, color: THEME.colors.primary, fontSize: rf(16), fontWeight: '800', ...TABULAR_NUMS },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(10, 37, 51, 0.52)', justifyContent: 'flex-end' },
   modalSheet: {

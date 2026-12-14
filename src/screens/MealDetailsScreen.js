@@ -36,8 +36,12 @@ export default function MealDetailsScreen() {
   }
 
   const handleAddToBasket = () => {
-    addToCart({ ...meal, quantity });
-    navigation.goBack();
+    addToCart(
+      { ...meal, quantity },
+      {
+        onSuccess: () => navigation.goBack(),
+      },
+    );
   };
 
   const totalPrice = Number(meal.price || 0) * quantity;

@@ -1443,13 +1443,13 @@ app.post('/api/orders', async (req, res) => {
     });
   }
 
-  const restaurantIds = new Set(
-    items.map((i: any) => {
-      const m = MENU_ITEMS.find((mi) => String(mi.id) === String(i.menu_item_id || i.id));
-      return m ? m.restaurant_id : restaurant_id;
-    }),
-  );
-  if (restaurantIds.size > 1) {
+  const targetResId = String(restaurant.id);
+  const hasMismatchedVendor = items.some((i: any) => {
+    const m = MENU_ITEMS.find((mi) => String(mi.id) === String(i.menu_item_id || i.id));
+    const itemResId = m ? m.restaurant_id : (i.restaurant_id ?? i.restaurantId ?? restaurant.id);
+    return String(itemResId) !== targetResId;
+  });
+  if (hasMismatchedVendor) {
     return res.status(400).json({
       success: false,
       error: 'Please order from one restaurant at a time.',

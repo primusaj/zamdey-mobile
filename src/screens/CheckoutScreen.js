@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useRoute } from '../navigation/Navigator';
-import { CartContext } from '../context/CartContext';
+import { CartContext, resolveRestaurantId } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { NotificationContext } from '../context/NotificationContext';
@@ -248,12 +248,22 @@ export default function CheckoutScreen() {
     }
     if (cartItems.length === 0) return;
 
+    const vendorIds = new Set(
+      cartItems.map((item) => resolveRestaurantId(item)).filter(Boolean),
+    );
+    if (vendorIds.size !== 1) {
+      feedback?.showAlert?.(
+        'Single Kitchen Required',
+        'Orders can only include dishes from one kitchen at a time. Please check your basket.',
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       let orderRecord = pendingOrder;
       if (!orderRecord) {
-        const resId =
-          cartItems[0]?.restaurant_id || cartItems[0]?.restaurantId || restaurantDetails?.id;
+        const resId = Array.from(vendorIds)[0] || restaurantDetails?.id;
         const payload = {
           restaurant_id: resId,
           items: cartItems.map((item) => ({

@@ -25,7 +25,7 @@ import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../
 
 export default function OrderHistoryScreen() {
   const navigation = useNavigation();
-  const { addToCart } = useContext(CartContext);
+  const { replaceCartWithItems } = useContext(CartContext);
   const { user } = useContext(AuthContext);
   const feedback = useContext(FeedbackContext);
 
@@ -75,23 +75,39 @@ export default function OrderHistoryScreen() {
 
   const handleReorder = async (order) => {
     const allMenu = await getMenu();
-    let added = 0;
+    const orderResId = order.restaurant_id ?? order.restaurant?.id ?? null;
+    const orderResName =
+      order.restaurant?.restaurant_name ||
+      order.restaurant?.name ||
+      'Zamdey Vendor';
+
+    const reorderItems = [];
     for (const item of order.items || []) {
-      const found = allMenu.find((m) => String(m.id) === String(item.menu_item_id));
+      const found = (allMenu || []).find(
+        (m) => String(m.id) === String(item.menu_item_id || item.id),
+      );
       if (found) {
-        addToCart({
+        reorderItems.push({
           ...found,
           menu_item_id: found.id,
-          image: found.image_url,
-          quantity: item.quantity || 1,
+          restaurant_id: found.restaurant_id ?? found.restaurantId ?? orderResId,
+          restaurant_name: found.restaurant_name || orderResName,
+          image: found.image_url || found.image,
+          quantity: Math.max(1, Number(item.quantity || 1)),
         });
-        added += 1;
       }
     }
-    if (added > 0) {
-      navigation.navigate('Cart');
-    } else if (order.restaurant_id) {
-      navigation.navigate('RestaurantMenuScreen', { restaurantId: order.restaurant_id });
+
+    if (reorderItems.length > 0) {
+      replaceCartWithItems(reorderItems, {
+        onSuccess: () => navigation.navigate('Cart'),
+      });
+    } else if (orderResId) {
+      feedback?.showToast?.('Previous dishes unavailable — opening kitchen menu.');
+      navigation.navigate('RestaurantMenuScreen', {
+        restaurantId: orderResId,
+        restaurantName: orderResName,
+      });
     } else {
       feedback?.showToast?.('Browse kitchens to start a fresh order.');
     }
