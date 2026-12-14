@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   brandName: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.4,
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   },
   skipText: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: 16,
     color: THEME.colors.inkMuted,
     fontWeight: '600',
   },
@@ -217,27 +217,27 @@ const styles = StyleSheet.create({
   },
   kicker: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '700',
     color: THEME.colors.primaryDark,
     marginBottom: 8,
   },
   title: {
     fontFamily: THEME.font,
-    fontSize: 25,
+    fontSize: 27,
     fontWeight: '800',
     color: THEME.colors.ink,
     textAlign: 'center',
-    lineHeight: 31,
+    lineHeight: 34,
     letterSpacing: -0.5,
     marginBottom: 12,
   },
   desc: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: 16,
     color: THEME.colors.inkMuted,
     textAlign: 'center',
-    lineHeight: 23,
+    lineHeight: 24,
     fontWeight: '400',
   },
   footer: {
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
   btnText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
   },
   signInLinkRow: {
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   },
   signInPromptText: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: 15,
     color: THEME.colors.inkMuted,
     fontWeight: '500',
   },

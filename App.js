@@ -74,7 +74,7 @@ function MainTabs() {
           <View style={[styles.activeIndicator, activeTab === 'HomeTab' && styles.activeIndicatorOn]} />
           <AppIcon
             name={activeTab === 'HomeTab' ? 'home' : 'home-outline'}
-            size={21}
+            size={23}
             color={activeTab === 'HomeTab' ? THEME.colors.primaryDark : THEME.colors.inkSubtle}
             filled={activeTab === 'HomeTab'}
           />
@@ -108,7 +108,7 @@ function MainTabs() {
         >
           <View style={styles.activeIndicator} />
           <View style={styles.cartTabWrap}>
-            <AppIcon name="cart-outline" size={21} color={THEME.colors.inkSubtle} />
+            <AppIcon name="cart-outline" size={23} color={THEME.colors.inkSubtle} />
             {cartCount > 0 && (
               <View style={styles.floatingBadge}>
                 <AnimatedCartBadge count={cartCount} />
@@ -126,7 +126,7 @@ function MainTabs() {
           <View style={[styles.activeIndicator, activeTab === 'Profile' && styles.activeIndicatorOn]} />
           <AppIcon
             name={activeTab === 'Profile' ? 'account' : 'account-outline'}
-            size={21}
+            size={23}
             color={activeTab === 'Profile' ? THEME.colors.primaryDark : THEME.colors.inkSubtle}
             filled={activeTab === 'Profile'}
           />
@@ -304,14 +304,14 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.surface,
     borderTopWidth: 1,
     borderTopColor: THEME.colors.border,
-    height: 62,
+    height: 66,
     paddingBottom: 6,
     alignItems: 'center',
     justifyContent: 'space-around',
   },
   tabItem: {
     flex: 1,
-    minHeight: 50,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
@@ -320,8 +320,8 @@ const styles = StyleSheet.create({
   activeIndicator: {
     position: 'absolute',
     top: 0,
-    width: 24,
-    height: 2.5,
+    width: 26,
+    height: 3,
     borderRadius: 2,
     backgroundColor: 'transparent',
   },
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontFamily: THEME.font,
-    fontSize: 11,
+    fontSize: 12.5,
     fontWeight: '600',
     color: THEME.colors.inkSubtle,
     letterSpacing: -0.1,

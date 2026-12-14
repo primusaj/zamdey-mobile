@@ -138,9 +138,9 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: THEME.font,
     marginTop: 14,
-    fontSize: 13.5,
+    fontSize: 15,
     fontWeight: '600',
-    color: 'rgba(236, 253, 245, 0.78)',
+    color: 'rgba(236, 253, 245, 0.82)',
     letterSpacing: 0.3,
   },
   loader: { position: 'absolute', bottom: 48 },

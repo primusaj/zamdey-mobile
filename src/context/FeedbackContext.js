@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   toastText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 8,
@@ -140,9 +140,9 @@ const styles = StyleSheet.create({
   },
   message: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: 15.5,
     color: THEME.colors.inkMuted,
-    lineHeight: 21,
+    lineHeight: 22,
     marginBottom: 20,
   },
   actions: {
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   btn: {
-    minHeight: 44,
+    minHeight: 46,
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 12,
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: '#FFFFFF',
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: 15.5,
   },
   btnCancelText: {
     color: THEME.colors.inkSecondary,

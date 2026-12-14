@@ -564,12 +564,21 @@ async function fetchUpstream(endpoint: string, init?: RequestInit) {
 
 function rewriteUploadUrl(raw: any) {
   if (!raw || typeof raw !== 'string') return raw;
-  const trimmed = raw.trim();
-  if (!trimmed) return trimmed;
+  const trimmed = raw.trim().replace(/\\/g, '/');
+  if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return null;
   if (trimmed.startsWith('data:') || trimmed.startsWith('/uploads/')) return trimmed;
   if (trimmed.startsWith('uploads/')) return `/${trimmed}`;
+  if (trimmed.startsWith('public/uploads/') || trimmed.startsWith('/public/uploads/')) {
+    return `/${trimmed.replace(/^\/?public\//, '')}`;
+  }
+  if (trimmed.startsWith('api/uploads/') || trimmed.startsWith('/api/uploads/')) {
+    return `/${trimmed.replace(/^\/?api\//, '')}`;
+  }
   if (UPSTREAM_ORIGIN && trimmed.startsWith(`${UPSTREAM_ORIGIN}/uploads/`)) {
     return `/${trimmed.slice(UPSTREAM_ORIGIN.length).replace(/^\/+/, '')}`;
+  }
+  if (trimmed.startsWith('http://api.zamdey.com/')) {
+    return `https://${trimmed.slice('http://'.length)}`;
   }
   return trimmed;
 }
@@ -582,6 +591,8 @@ function normalizeRestaurantMedia(r: any) {
     logo: rewriteUploadUrl(r.logo),
     cover_image: rewriteUploadUrl(r.cover_image),
     logo_url: rewriteUploadUrl(r.logo_url),
+    banner_url: rewriteUploadUrl(r.banner_url),
+    photo_url: rewriteUploadUrl(r.photo_url),
   };
 }
 
@@ -591,6 +602,7 @@ function normalizeMenuMedia(m: any) {
     ...m,
     image_url: rewriteUploadUrl(m.image_url),
     image: rewriteUploadUrl(m.image),
+    photo_url: rewriteUploadUrl(m.photo_url),
   };
 }
 
@@ -605,55 +617,44 @@ function getBearerHash(req: express.Request): string | null {
   return crypto.createHash('sha256').update(auth).digest('hex').slice(0, 24);
 }
 
-const FALLBACK_DISH_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0A2533"/>
-      <stop offset="100%" stop-color="#134E4A"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#00B14F"/>
-      <stop offset="100%" stop-color="#34D399"/>
-    </linearGradient>
-  </defs>
-  <rect width="600" height="400" fill="url(#bg)"/>
-  <circle cx="490" cy="80" r="140" fill="#FFFFFF" fill-opacity="0.06"/>
-  <circle cx="110" cy="340" r="120" fill="#00B14F" fill-opacity="0.14"/>
-  <circle cx="300" cy="195" r="94" fill="#FFFFFF" fill-opacity="0.1"/>
-  <circle cx="300" cy="195" r="70" fill="url(#accent)" fill-opacity="0.22" stroke="#34D399" stroke-opacity="0.55" stroke-width="3"/>
-  <path d="M270 165 v45 c0 12 10 22 22 22 h16 c12 0 22-10 22-22 v-45 M286 150 v25 M300 146 v29 M314 150 v25" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>`;
-
 app.get('/uploads/{*splat}', async (req, res) => {
   const rawParam = Array.isArray(req.params.splat)
     ? req.params.splat.join('/')
     : String(req.params.splat || '');
-  const cleanRel = path.posix.normalize(rawParam).replace(/^(\.\.\/)+/, '').replace(/^\/+/, '');
+  const cleanRel = path.posix
+    .normalize(rawParam.replace(/\\/g, '/'))
+    .replace(/^(\.\.\/)+/, '')
+    .replace(/^\/+/, '');
   if (!cleanRel || cleanRel.includes('..')) {
-    res.setHeader('Content-Type', 'image/svg+xml');
-    return res.status(200).send(FALLBACK_DISH_SVG);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(404).json({ error: 'Invalid upload path' });
   }
 
   if (UPSTREAM_ORIGIN) {
-    try {
-      const upstream = await fetch(`${UPSTREAM_ORIGIN}/uploads/${encodeURI(cleanRel)}`, {
-        signal: AbortSignal.timeout(6000),
-      });
-      const ct = String(upstream.headers.get('content-type') || '').toLowerCase();
-      if (upstream.ok && ct.startsWith('image/')) {
-        const buf = Buffer.from(await upstream.arrayBuffer());
-        res.setHeader('Content-Type', ct);
-        res.setHeader('Cache-Control', 'public, max-age=3600');
-        return res.status(200).send(buf);
+    const candidateUrls = [
+      `${UPSTREAM_ORIGIN}/uploads/${encodeURI(cleanRel)}`,
+      `${UPSTREAM_ORIGIN}/api/uploads/${encodeURI(cleanRel)}`,
+    ];
+    for (const targetUrl of candidateUrls) {
+      try {
+        const upstream = await fetch(targetUrl, {
+          signal: AbortSignal.timeout(6000),
+        });
+        const ct = String(upstream.headers.get('content-type') || '').toLowerCase();
+        if (upstream.ok && (ct.startsWith('image/') || ct === 'application/octet-stream')) {
+          const buf = Buffer.from(await upstream.arrayBuffer());
+          res.setHeader('Content-Type', ct === 'application/octet-stream' ? 'image/jpeg' : ct);
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+          return res.status(200).send(buf);
+        }
+      } catch {
+        // Try next candidate or return 404
       }
-    } catch {
-      // Fall through to clean kitchen fallback artwork
     }
   }
 
-  res.setHeader('Content-Type', 'image/svg+xml');
-  res.setHeader('Cache-Control', 'public, max-age=300');
-  return res.status(200).send(FALLBACK_DISH_SVG);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(404).json({ error: 'Image file not available on upstream storage' });
 });
 
 function parseCameroonPhone(rawPhone: string, _forcedProvider?: string) {

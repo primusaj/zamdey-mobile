@@ -14,7 +14,7 @@ import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
 import RemoteImage from '../components/RemoteImage';
 import { THEME, TABULAR_NUMS } from '../constants/theme';
-import { normalizeMediaUrl } from '../api/client';
+import { pickMediaUrl } from '../api/client';
 
 export default function MealDetailsScreen() {
   const navigation = useNavigation();
@@ -44,7 +44,7 @@ export default function MealDetailsScreen() {
   const prepTime = meal.prep_time || meal.time || '20-30 min';
   const rating = meal.rating || 4.5;
   const category = meal.category || 'Special';
-  const media = normalizeMediaUrl(meal.image || meal.image_url, null);
+  const media = pickMediaUrl(meal, ['image', 'image_url', 'photo_url']);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   },
   restaurantName: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: 15,
     color: THEME.colors.primaryDark,
     fontWeight: '700',
   },
@@ -243,15 +243,15 @@ const styles = StyleSheet.create({
   mealName: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: 22,
+    fontSize: 25,
     fontWeight: '800',
     color: THEME.colors.ink,
-    lineHeight: 28,
-    letterSpacing: -0.4,
+    lineHeight: 31,
+    letterSpacing: -0.45,
   },
   mealPrice: {
     fontFamily: THEME.font,
-    fontSize: 19,
+    fontSize: 21,
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     marginTop: 2,
@@ -261,30 +261,30 @@ const styles = StyleSheet.create({
   metaInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '600',
     color: THEME.colors.inkMuted,
     ...TABULAR_NUMS,
   },
   metaSep: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: 14.5,
     color: THEME.colors.inkSubtle,
     fontWeight: '700',
   },
   divider: { height: 1, backgroundColor: THEME.colors.hairline, marginVertical: 20 },
   sectionTitle: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 6,
   },
   descriptionText: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: 15.5,
     color: THEME.colors.inkSecondary,
-    lineHeight: 22,
+    lineHeight: 24,
   },
   quantitySection: {
     flexDirection: 'row',
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   },
   quantitySub: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: 14,
     color: THEME.colors.inkMuted,
   },
   counterRow: {
@@ -307,18 +307,18 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
   },
   counterBtn: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: 12,
     backgroundColor: THEME.colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
   },
   counterBtnPlus: { backgroundColor: THEME.colors.primary },
-  quantityDisplay: { width: 38, alignItems: 'center' },
+  quantityDisplay: { width: 40, alignItems: 'center' },
   quantityText: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: 17.5,
     fontWeight: '800',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
   },
   basketBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 54,
+    height: 56,
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -346,13 +346,13 @@ const styles = StyleSheet.create({
   basketBtnText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: 16.5,
     fontWeight: '700',
   },
   basketBtnPrice: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: 16.5,
     fontWeight: '800',
     ...TABULAR_NUMS,
   },

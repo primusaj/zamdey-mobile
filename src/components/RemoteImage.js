@@ -5,6 +5,7 @@ import { THEME } from '../constants/theme';
 
 export default function RemoteImage({
   uri,
+  fallbackUri,
   style,
   resizeMode = 'cover',
   fallbackIcon = 'food',
@@ -13,43 +14,67 @@ export default function RemoteImage({
   fallbackBgColor = THEME.colors.surfaceSubtle,
   fallbackStyle,
 }) {
-  const [hasError, setHasError] = useState(false);
+  const [primaryFailed, setPrimaryFailed] = useState(false);
+  const [secondaryFailed, setSecondaryFailed] = useState(false);
 
   useEffect(() => {
-    setHasError(false);
-  }, [uri]);
+    setPrimaryFailed(false);
+    setSecondaryFailed(false);
+  }, [uri, fallbackUri]);
 
-  if (!uri || hasError) {
+  const activeUri =
+    !primaryFailed && uri
+      ? uri
+      : !secondaryFailed && fallbackUri && fallbackUri !== uri
+        ? fallbackUri
+        : null;
+
+  if (!activeUri) {
+    const flatStyle = StyleSheet.flatten(style) || {};
+    const { resizeMode: _ignoredResizeMode, ...viewSafeStyle } = flatStyle;
+
     return (
       <View
         style={[
           styles.fallback,
           { backgroundColor: fallbackBgColor },
-          style,
+          viewSafeStyle,
           fallbackStyle,
         ]}
       >
-        <AppIcon
-          name={fallbackIcon}
-          size={fallbackIconSize}
-          color={fallbackIconColor}
-        />
+        <View style={styles.iconFrame}>
+          <AppIcon
+            name={fallbackIcon}
+            size={fallbackIconSize}
+            color={fallbackIconColor}
+          />
+        </View>
       </View>
     );
   }
 
   return (
     <Image
-      source={{ uri }}
+      source={{ uri: activeUri }}
       style={style}
       resizeMode={resizeMode}
-      onError={() => setHasError(true)}
+      onError={() => {
+        if (!primaryFailed && uri && activeUri === uri) {
+          setPrimaryFailed(true);
+        } else {
+          setSecondaryFailed(true);
+        }
+      }}
     />
   );
 }
 
 const styles = StyleSheet.create({
   fallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconFrame: {
     alignItems: 'center',
     justifyContent: 'center',
   },

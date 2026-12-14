@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   textBlock: { alignItems: 'center', marginBottom: 32 },
   title: {
     fontFamily: THEME.font,
-    fontSize: 25,
+    fontSize: 27,
     fontWeight: '800',
     color: THEME.colors.ink,
     marginBottom: 10,
@@ -298,10 +298,10 @@ const styles = StyleSheet.create({
   },
   subText: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: 16,
     color: THEME.colors.inkMuted,
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: 23,
   },
   btnContainer: { width: '100%' },
   mainBtn: {
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
   mainBtnText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: 16.5,
     fontWeight: '700',
   },
   secondaryBtn: {
@@ -328,13 +328,13 @@ const styles = StyleSheet.create({
   secondaryBtnText: {
     fontFamily: THEME.font,
     color: THEME.colors.ink,
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: '700',
   },
   loadingHint: {
     fontFamily: THEME.font,
     color: THEME.colors.inkMuted,
-    fontSize: 12.5,
+    fontSize: 14,
     marginTop: 6,
   },
   modalOverlay: {
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
     color: THEME.colors.ink,
   },
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
     color: THEME.colors.inkMuted,
     textAlign: 'center',
     marginTop: 10,
-    fontSize: 14,
+    fontSize: 15.5,
   },
   retryBtn: {
     minHeight: 44,
@@ -402,19 +402,19 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     color: THEME.colors.primaryDark,
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: 15.5,
   },
   zoneItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 62,
+    minHeight: 64,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: THEME.colors.hairline,
   },
   zoneIcon: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: 12,
     backgroundColor: THEME.colors.primarySoft,
     alignItems: 'center',
@@ -423,13 +423,13 @@ const styles = StyleSheet.create({
   },
   zoneName: {
     fontFamily: THEME.font,
-    fontSize: 15,
+    fontSize: 16.5,
     fontWeight: '700',
     color: THEME.colors.ink,
   },
   zoneFee: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: 14,
     color: THEME.colors.inkMuted,
     marginTop: 2,
     ...TABULAR_NUMS,

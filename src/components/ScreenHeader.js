@@ -80,14 +80,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: THEME.font,
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.3,
   },
   subtitle: {
     fontFamily: THEME.font,
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '500',
     color: THEME.colors.inkMuted,
     marginTop: 1,

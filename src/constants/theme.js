@@ -51,6 +51,18 @@ export const THEME = {
     xxl: 24,
   },
   hitTarget: 44,
+  type: {
+    hero: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6 },
+    h1: { fontSize: 24, lineHeight: 30, fontWeight: '800', letterSpacing: -0.45 },
+    h2: { fontSize: 21, lineHeight: 27, fontWeight: '800', letterSpacing: -0.35 },
+    h3: { fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.25 },
+    cardTitle: { fontSize: 16.5, lineHeight: 22, fontWeight: '700' },
+    body: { fontSize: 15.5, lineHeight: 23, fontWeight: '500' },
+    button: { fontSize: 16, lineHeight: 21, fontWeight: '700' },
+    label: { fontSize: 14, lineHeight: 19, fontWeight: '600' },
+    meta: { fontSize: 13.5, lineHeight: 19, fontWeight: '500' },
+    caption: { fontSize: 12.5, lineHeight: 17, fontWeight: '600' },
+  },
 };
 
 export const TABULAR_NUMS = {

@@ -16,7 +16,7 @@ import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
 import RemoteImage from '../components/RemoteImage';
 import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
-import { normalizeMediaUrl } from '../api/client';
+import { pickMediaUrl } from '../api/client';
 
 export default function SeeAllScreen() {
   const navigation = useNavigation();
@@ -76,7 +76,8 @@ export default function SeeAllScreen() {
           </View>
         }
         renderItem={({ item }) => {
-          const media = normalizeMediaUrl(item.image || item.image_url, null);
+          const media = pickMediaUrl(item, ['cover_image', 'image', 'image_url', 'banner_url', 'photo_url', 'logo_url', 'logo']);
+          const logoFallback = pickMediaUrl(item, ['logo_url', 'logo']);
 
           if (isRestaurantMode) {
             return (
@@ -91,9 +92,10 @@ export default function SeeAllScreen() {
               >
                 <RemoteImage
                   uri={media}
+                  fallbackUri={logoFallback}
                   style={styles.restImage}
                   fallbackIcon="store"
-                  fallbackIconSize={26}
+                  fallbackIconSize={28}
                 />
                 <View style={styles.restContent}>
                   <View style={styles.rowBetween}>
@@ -180,7 +182,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.colors.border,
     borderRadius: THEME.radius.md,
-    height: 46,
+    height: 48,
     paddingLeft: 14,
     paddingRight: 6,
   },
@@ -188,7 +190,7 @@ const styles = StyleSheet.create({
     fontFamily: THEME.font,
     flex: 1,
     marginLeft: 10,
-    fontSize: 14.5,
+    fontSize: 16,
     fontWeight: '500',
     color: THEME.colors.ink,
   },
@@ -206,12 +208,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.colors.border,
     overflow: 'hidden',
-    minHeight: 104,
+    minHeight: 108,
     marginBottom: 14,
   },
-  restImage: { width: 104, minHeight: 104, alignSelf: 'stretch' },
+  restImage: { width: 108, minHeight: 108, alignSelf: 'stretch' },
   restImageFallback: {
-    width: 104,
+    width: 108,
     backgroundColor: THEME.colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
@@ -219,7 +221,7 @@ const styles = StyleSheet.create({
   restContent: { flex: 1, padding: 14, justifyContent: 'center' },
   restName: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     color: THEME.colors.ink,
     flex: 1,
@@ -227,14 +229,14 @@ const styles = StyleSheet.create({
   },
   tags: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: 14,
     color: THEME.colors.inkMuted,
     marginTop: 3,
     marginBottom: 8,
   },
   metaText: {
     fontFamily: THEME.font,
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '600',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
@@ -248,7 +250,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   mealImageContainer: {
-    height: 166,
+    height: 170,
     width: '100%',
     position: 'relative',
     backgroundColor: THEME.colors.surfaceSubtle,
@@ -256,16 +258,16 @@ const styles = StyleSheet.create({
   mealImage: { width: '100%', height: '100%', resizeMode: 'cover' },
   mealImageFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   heartContainer: { position: 'absolute', top: 10, right: 10 },
-  mealContent: { padding: 14 },
+  mealContent: { padding: 15 },
   mealName: {
     fontFamily: THEME.font,
-    fontSize: 16.5,
+    fontSize: 18,
     fontWeight: '700',
     color: THEME.colors.ink,
   },
   mealDesc: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: 14,
     color: THEME.colors.inkMuted,
     marginTop: 3,
     marginBottom: 10,
@@ -273,7 +275,7 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   mealPrice: {
     fontFamily: THEME.font,
-    fontSize: 16,
+    fontSize: 17.5,
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
@@ -290,7 +292,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontFamily: THEME.font,
     color: THEME.colors.inkMuted,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '600',
     marginTop: 12,
   },

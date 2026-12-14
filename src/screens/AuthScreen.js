@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
   },
   brandText: {
     fontFamily: THEME.font,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.4,
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     fontFamily: THEME.font,
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '800',
     color: THEME.colors.ink,
     letterSpacing: -0.6,
@@ -386,9 +386,9 @@ const styles = StyleSheet.create({
   },
   heroSub: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: 15.5,
     color: THEME.colors.inkMuted,
-    lineHeight: 20,
+    lineHeight: 22,
     fontWeight: '500',
   },
   card: {
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
   },
   segmentBtn: {
     flex: 1,
-    minHeight: 42,
+    minHeight: 44,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
   },
   segmentText: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: 15,
     fontWeight: '600',
     color: THEME.colors.inkMuted,
   },
@@ -444,17 +444,17 @@ const styles = StyleSheet.create({
   errorBannerText: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '600',
     color: THEME.colors.danger,
-    lineHeight: 17,
+    lineHeight: 19,
   },
   fieldBlock: {
     marginBottom: 16,
   },
   fieldLabel: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 7,
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
     borderRadius: THEME.radius.md,
     paddingLeft: 14,
     paddingRight: 6,
-    height: 52,
+    height: 54,
     borderWidth: 1.5,
     borderColor: THEME.colors.border,
     gap: 10,
@@ -483,7 +483,7 @@ const styles = StyleSheet.create({
   },
   prefixText: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: 15,
     fontWeight: '700',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
   input: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: 14.5,
+    fontSize: 16,
     fontWeight: '600',
     color: THEME.colors.ink,
   },
@@ -503,14 +503,14 @@ const styles = StyleSheet.create({
   },
   fieldHint: {
     fontFamily: THEME.font,
-    fontSize: 11.5,
+    fontSize: 13,
     color: THEME.colors.inkMuted,
     marginTop: 6,
     marginLeft: 2,
   },
   submitBtn: {
     backgroundColor: THEME.colors.primary,
-    height: 52,
+    height: 54,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
   submitBtnText: {
     fontFamily: THEME.font,
     color: THEME.colors.white,
-    fontSize: 15.5,
+    fontSize: 16.5,
     fontWeight: '700',
   },
   footerSwitchRow: {
@@ -536,7 +536,7 @@ const styles = StyleSheet.create({
   },
   footerSwitchLabel: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: 15,
     color: THEME.colors.inkMuted,
     fontWeight: '500',
   },
@@ -547,7 +547,7 @@ const styles = StyleSheet.create({
   },
   footerSwitchAction: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: 15,
     color: THEME.colors.primaryDark,
     fontWeight: '700',
   },

@@ -59,14 +59,14 @@ const styles = StyleSheet.create({
   textContainer: { flex: 1 },
   title: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: '700',
     color: THEME.colors.ink,
-    marginBottom: 1,
+    marginBottom: 2,
   },
   subtitle: {
     fontFamily: THEME.font,
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '500',
     color: THEME.colors.primaryDark,
   },

@@ -1,10 +1,12 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const BASE_URL =
+const RAW_CONFIGURED_URL =
   Platform.OS === 'web'
     ? '/api'
     : process.env.EXPO_PUBLIC_API_URL || 'https://api.zamdey.com/api';
+
+const BASE_URL = String(RAW_CONFIGURED_URL).replace(/\/+$/, '');
 
 const ORIGIN_URL =
   Platform.OS === 'web'
@@ -13,13 +15,40 @@ const ORIGIN_URL =
 
 export const normalizeMediaUrl = (url, fallback = null) => {
   if (!url || typeof url !== 'string') return fallback;
-  const trimmed = url.trim();
-  if (!trimmed) return fallback;
-  if (trimmed.startsWith('data:') || trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+  const trimmed = url.trim().replace(/\\/g, '/');
+  if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return fallback;
+
+  if (trimmed.startsWith('data:')) {
     return trimmed;
   }
-  const normalizedPath = `/${trimmed.replace(/^\/+/, '')}`;
+
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    if (trimmed.startsWith('http://api.zamdey.com')) {
+      return `https://${trimmed.slice('http://'.length)}`;
+    }
+    return trimmed;
+  }
+
+  let cleanPath = trimmed.replace(/^\/+/, '');
+  if (cleanPath.startsWith('public/uploads/')) {
+    cleanPath = cleanPath.slice('public/'.length);
+  }
+  if (cleanPath.startsWith('api/uploads/')) {
+    cleanPath = cleanPath.slice('api/'.length);
+  }
+
+  const normalizedPath = `/${cleanPath}`;
   return Platform.OS === 'web' ? normalizedPath : `${ORIGIN_URL}${normalizedPath}`;
+};
+
+export const pickMediaUrl = (record, keys = [], fallback = null) => {
+  if (!record || typeof record !== 'object') return fallback;
+  for (const key of keys) {
+    const candidate = record[key];
+    const resolved = normalizeMediaUrl(candidate, null);
+    if (resolved) return resolved;
+  }
+  return fallback;
 };
 
 const handleNetworkError = (error) => {

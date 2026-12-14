@@ -42,7 +42,7 @@ export default function AnimatedFavoriteTabIcon({ count = 0, active = false }) {
       <Animated.View style={{ transform: [{ scale: iconScale }] }}>
         <AppIcon
           name={isFilled ? 'heart' : 'heart-outline'}
-          size={21}
+          size={23}
           color={iconColor}
           filled={isFilled}
         />
@@ -68,9 +68,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -6,
     right: -6,
-    minWidth: 17,
-    height: 17,
-    borderRadius: 9,
+    minWidth: 19,
+    height: 19,
+    borderRadius: 10,
     backgroundColor: THEME.colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   badgeText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     ...TABULAR_NUMS,
   },

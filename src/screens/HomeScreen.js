@@ -31,6 +31,7 @@ import {
   getZones,
   isApprovedRestaurant,
   normalizeMediaUrl,
+  pickMediaUrl,
 } from '../api/client';
 
 const SCREEN_PADDING = 20;
@@ -281,8 +282,8 @@ export default function HomeScreen() {
         return {
           id: r.id,
           name: r.name || r.restaurant_name,
-          image: formatImageUrl(r.cover_image || r.image || r.logo_url),
-          logo: formatImageUrl(r.logo_url || r.logo || r.cover_image),
+          image: pickMediaUrl(r, ['cover_image', 'image', 'banner_url', 'photo_url', 'logo_url', 'logo']),
+          logo: pickMediaUrl(r, ['logo_url', 'logo', 'photo_url', 'cover_image', 'image']),
           slogan: r.slogan || '',
           location: r.location || r.address || z?.name || '',
           rating: r.rating || 4.8,
@@ -313,7 +314,7 @@ export default function HomeScreen() {
             name: item.name,
             price: item.price,
             category: item.category || 'General',
-            image: formatImageUrl(item.image_url || item.image),
+            image: pickMediaUrl(item, ['image_url', 'image', 'photo_url']),
             rating: item.rating || 4.5,
             prep_time: item.prep_time || '20-30 min',
             description: item.description || '',
@@ -519,7 +520,7 @@ export default function HomeScreen() {
                 const subColor = lightSurface
                   ? 'rgba(10, 37, 51, 0.72)'
                   : 'rgba(255, 255, 255, 0.80)';
-                const promoImg = formatImageUrl(item.image_url);
+                const promoImg = pickMediaUrl(item, ['image_url', 'image', 'banner_url', 'photo_url']);
                 const isPlaceholder = Boolean(item.isPlaceholder);
 
                 return (
@@ -778,12 +779,13 @@ export default function HomeScreen() {
                       <View style={styles.resMediaWrap}>
                         <RemoteImage
                           uri={item.image}
+                          fallbackUri={item.logo}
                           style={styles.resBannerImg}
                           fallbackIcon="store"
-                          fallbackIconSize={34}
+                          fallbackIconSize={36}
                         />
                         <View style={styles.resTimeChip}>
-                          <AppIcon name="clock-outline" size={12} color="#FFFFFF" />
+                          <AppIcon name="clock-outline" size={13} color="#FFFFFF" />
                           <Text style={styles.resTimeChipText}>
                             {isFar ? `Extended · ${item.time}` : item.time}
                           </Text>
@@ -876,17 +878,17 @@ const styles = StyleSheet.create({
   locationTextCol: { flex: 1 },
   deliverLabel: {
     fontFamily: THEME.font,
-    fontSize: 11.5,
+    fontSize: 13,
     color: THEME.colors.inkMuted,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   locRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
   locText: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
     color: THEME.colors.ink,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
     flexShrink: 1,
   },
   bellBtn: {
@@ -905,9 +907,9 @@ const styles = StyleSheet.create({
     top: -4,
     right: -4,
     backgroundColor: THEME.colors.danger,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
+    minWidth: 19,
+    height: 19,
+    borderRadius: 10,
     paddingHorizontal: 4,
     justifyContent: 'center',
     alignItems: 'center',
@@ -918,7 +920,7 @@ const styles = StyleSheet.create({
   bellBadgeText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     ...TABULAR_NUMS,
   },
@@ -932,13 +934,13 @@ const styles = StyleSheet.create({
     borderRadius: THEME.radius.md,
     paddingLeft: 14,
     paddingRight: 6,
-    height: 48,
+    height: 50,
   },
   input: {
     fontFamily: THEME.font,
     flex: 1,
     marginLeft: 10,
-    fontSize: 14.5,
+    fontSize: 16,
     fontWeight: '500',
     color: THEME.colors.ink,
   },
@@ -950,8 +952,8 @@ const styles = StyleSheet.create({
   },
   promoSection: { marginBottom: 18 },
   promoSkeletonCard: {
-    width: 300,
-    height: 122,
+    width: 308,
+    height: 138,
     marginRight: 14,
     borderRadius: THEME.radius.xl,
     backgroundColor: THEME.colors.canvasAlt,
@@ -959,8 +961,8 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.border,
   },
   promoCard: {
-    width: 300,
-    height: 122,
+    width: 308,
+    height: 138,
     marginRight: 14,
     borderRadius: THEME.radius.xl,
     overflow: 'hidden',
@@ -984,21 +986,21 @@ const styles = StyleSheet.create({
   },
   promoKicker: {
     fontFamily: THEME.font,
-    fontSize: 11,
+    fontSize: 12.5,
     fontWeight: '700',
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
   },
   promoTitle: {
     fontFamily: THEME.font,
-    fontSize: 16.5,
+    fontSize: 18.5,
     fontWeight: '800',
-    lineHeight: 21,
-    letterSpacing: -0.3,
+    lineHeight: 24,
+    letterSpacing: -0.35,
   },
   promoDesc: {
     fontFamily: THEME.font,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13.5,
+    lineHeight: 18.5,
     fontWeight: '500',
   },
   promoMediaFrame: {
@@ -1037,27 +1039,27 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.surface,
     borderRadius: THEME.radius.md,
     paddingVertical: 7,
-    paddingLeft: 7,
-    paddingRight: 14,
+    paddingLeft: 8,
+    paddingRight: 15,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    minHeight: THEME.hitTarget,
-    gap: 8,
+    minHeight: 46,
+    gap: 9,
   },
   catTileActive: {
     backgroundColor: THEME.colors.ink,
     borderColor: THEME.colors.ink,
   },
   catIconTile: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   catLabel: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '600',
     color: THEME.colors.ink,
   },
@@ -1069,18 +1071,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: SCREEN_PADDING,
-    marginBottom: 12,
+    marginBottom: 14,
     alignItems: 'center',
   },
   sectionTitle: {
     fontFamily: THEME.font,
-    fontSize: 18.5,
+    fontSize: 21.5,
     fontWeight: '800',
     color: THEME.colors.ink,
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
   },
   seeAllBtn: {
-    minHeight: 36,
+    minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
@@ -1088,12 +1090,12 @@ const styles = StyleSheet.create({
   },
   seeAllText: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: 15,
     fontWeight: '700',
     color: THEME.colors.primaryDark,
   },
   mealCard: {
-    width: 174,
+    width: 184,
     backgroundColor: THEME.colors.surface,
     borderRadius: THEME.radius.lg,
     borderWidth: 1,
@@ -1101,7 +1103,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   mealMediaWrap: {
-    height: 112,
+    height: 118,
     width: '100%',
     backgroundColor: THEME.colors.surfaceSubtle,
     position: 'relative',
@@ -1123,28 +1125,29 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   mealBody: {
-    padding: 12,
+    padding: 13,
   },
   mealTitle: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: 16.5,
+    lineHeight: 22,
     fontWeight: '700',
     color: THEME.colors.ink,
   },
   mealRestaurant: {
     fontFamily: THEME.font,
-    fontSize: 12,
+    fontSize: 13.5,
     color: THEME.colors.inkMuted,
     fontWeight: '500',
     marginTop: 2,
   },
   mealMetaLine: {
     fontFamily: THEME.font,
-    fontSize: 11.5,
+    fontSize: 13,
     color: THEME.colors.inkMuted,
     fontWeight: '500',
     marginTop: 4,
-    marginBottom: 10,
+    marginBottom: 11,
     ...TABULAR_NUMS,
   },
   mealFooter: {
@@ -1154,15 +1157,15 @@ const styles = StyleSheet.create({
   },
   mealPrice: {
     fontFamily: THEME.font,
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
   },
   addBtn: {
     backgroundColor: THEME.colors.primary,
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1177,7 +1180,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   resMediaWrap: {
-    height: 164,
+    height: 170,
     width: '100%',
     backgroundColor: THEME.colors.surfaceSubtle,
     position: 'relative',
@@ -1199,20 +1202,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(10, 37, 51, 0.78)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    backgroundColor: 'rgba(10, 37, 51, 0.80)',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: 10,
   },
   resTimeChipText: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '600',
     ...TABULAR_NUMS,
   },
   resBody: {
-    padding: 15,
+    padding: 16,
   },
   resTopRow: {
     flexDirection: 'row',
@@ -1220,8 +1223,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   resLogo: {
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 46,
     borderRadius: 13,
     backgroundColor: THEME.colors.surfaceSubtle,
     borderWidth: 1,
@@ -1239,23 +1242,23 @@ const styles = StyleSheet.create({
   },
   resName: {
     fontFamily: THEME.font,
-    fontSize: 16.5,
+    fontSize: 19,
     fontWeight: '800',
     color: THEME.colors.ink,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
     flexShrink: 1,
   },
   resSlogan: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: 14,
     color: THEME.colors.inkMuted,
     fontWeight: '500',
-    marginTop: 2,
+    marginTop: 3,
   },
   resDivider: {
     height: 1,
     backgroundColor: THEME.colors.hairline,
-    marginVertical: 11,
+    marginVertical: 12,
   },
   resMetaRow: {
     flexDirection: 'row',
@@ -1270,21 +1273,21 @@ const styles = StyleSheet.create({
   },
   resMetaBold: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
     color: THEME.colors.ink,
     ...TABULAR_NUMS,
   },
   resMetaMuted: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '500',
     color: THEME.colors.inkMuted,
     flexShrink: 1,
   },
   resMetaGreen: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
@@ -1300,14 +1303,14 @@ const styles = StyleSheet.create({
   },
   emptyStateTitle: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: 17,
     fontWeight: '700',
     color: THEME.colors.ink,
     marginTop: 10,
   },
   emptyText: {
     fontFamily: THEME.font,
-    fontSize: 13,
+    fontSize: 14.5,
     color: THEME.colors.inkMuted,
     marginTop: 4,
     textAlign: 'center',

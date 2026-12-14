@@ -25,9 +25,9 @@ export default function AnimatedCartBadge({ count = 0 }) {
 
 const styles = StyleSheet.create({
   badge: {
-    minWidth: 17,
-    height: 17,
-    borderRadius: 9,
+    minWidth: 19,
+    height: 19,
+    borderRadius: 10,
     backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -38,7 +38,7 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: THEME.font,
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     ...TABULAR_NUMS,
   },

@@ -7,7 +7,7 @@ import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
 import RemoteImage from '../components/RemoteImage';
 import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
-import { normalizeMediaUrl } from '../api/client';
+import { pickMediaUrl } from '../api/client';
 
 export default function FavoritesScreen() {
   const navigation = useNavigation();
@@ -39,7 +39,7 @@ export default function FavoritesScreen() {
           contentContainerStyle={{ padding: 20, paddingBottom: 96 }}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => {
-            const media = normalizeMediaUrl(item.image || item.image_url, null);
+            const media = pickMediaUrl(item, ['image', 'image_url', 'photo_url']);
             return (
               <ScaleButton
                 activeScale={0.98}
@@ -87,16 +87,16 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: THEME.font,
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '800',
     color: THEME.colors.ink,
-    letterSpacing: -0.3,
+    letterSpacing: -0.35,
   },
   countText: {
     fontFamily: THEME.font,
     color: THEME.colors.inkMuted,
     fontWeight: '600',
-    fontSize: 13,
+    fontSize: 14.5,
     ...TABULAR_NUMS,
   },
   cardWrapper: { marginBottom: 12 },
@@ -106,18 +106,18 @@ const styles = StyleSheet.create({
     borderRadius: THEME.radius.lg,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    padding: 12,
+    padding: 13,
     alignItems: 'center',
   },
   image: {
-    width: 74,
-    height: 74,
+    width: 78,
+    height: 78,
     borderRadius: THEME.radius.md,
     backgroundColor: THEME.colors.surfaceSubtle,
   },
   imageFallback: {
-    width: 74,
-    height: 74,
+    width: 78,
+    height: 78,
     borderRadius: THEME.radius.md,
     backgroundColor: THEME.colors.surfaceSubtle,
     alignItems: 'center',
@@ -126,20 +126,20 @@ const styles = StyleSheet.create({
   content: { flex: 1, marginLeft: 14, marginRight: 8, justifyContent: 'center' },
   name: {
     fontFamily: THEME.font,
-    fontSize: 15.5,
+    fontSize: 17,
     fontWeight: '700',
     color: THEME.colors.ink,
     marginBottom: 3,
   },
   desc: {
     fontFamily: THEME.font,
-    fontSize: 12.5,
+    fontSize: 14,
     color: THEME.colors.inkMuted,
     marginBottom: 6,
   },
   price: {
     fontFamily: THEME.font,
-    fontSize: 14.5,
+    fontSize: 16,
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
@@ -152,8 +152,8 @@ const styles = StyleSheet.create({
     paddingBottom: 80,
   },
   emptyIconBox: {
-    width: 68,
-    height: 68,
+    width: 72,
+    height: 72,
     borderRadius: 22,
     backgroundColor: THEME.colors.surface,
     borderWidth: 1,
@@ -164,16 +164,16 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontFamily: THEME.font,
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: '700',
     color: THEME.colors.ink,
   },
   emptySub: {
     fontFamily: THEME.font,
-    fontSize: 13.5,
+    fontSize: 15,
     color: THEME.colors.inkMuted,
     marginTop: 6,
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: 22,
   },
 });
