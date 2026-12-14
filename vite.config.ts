@@ -40,7 +40,20 @@ export default defineConfig({
     extensions: ['.web.tsx', '.web.ts', '.web.jsx', '.web.js', '.tsx', '.ts', '.jsx', '.js'],
   },
   optimizeDeps: {
-    include: ['react-native-web', '@react-native-async-storage/async-storage'],
+    include: [
+      'react-native-web',
+      '@react-native-async-storage/async-storage',
+      'react-native-safe-area-context',
+      'lucide-react',
+    ],
+    rolldownOptions: {
+      moduleTypes: {
+        '.js': 'jsx',
+      },
+      resolve: {
+        extensions: ['.web.tsx', '.web.ts', '.web.jsx', '.web.js', '.tsx', '.ts', '.jsx', '.js'],
+      },
+    },
   },
   server: {
     host: '0.0.0.0',
