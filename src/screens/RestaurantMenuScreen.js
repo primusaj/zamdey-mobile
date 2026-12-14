@@ -4,7 +4,6 @@ import {
   StyleSheet,
   ScrollView,
   FlatList,
-  Image,
   TouchableOpacity,
   Text,
   TextInput,
@@ -22,6 +21,7 @@ import ScaleButton from '../components/ScaleButton';
 import GradientBox from '../components/GradientBox';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
+import RemoteImage from '../components/RemoteImage';
 import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 
 const safeImageUri = (uri) => normalizeMediaUrl(uri, null);
@@ -225,13 +225,14 @@ export default function RestaurantMenuScreen() {
         contentContainerStyle={{ paddingBottom: cartCount > 0 ? 104 : 44 }}
       >
         <View style={styles.heroBanner}>
-          {restaurant.image ? (
-            <Image source={{ uri: restaurant.image }} style={styles.heroImage} />
-          ) : (
-            <View style={styles.heroImageFallback}>
-              <AppIcon name="chef-hat" size={42} color="rgba(255,255,255,0.45)" />
-            </View>
-          )}
+          <RemoteImage
+            uri={restaurant.image}
+            style={styles.heroImage}
+            fallbackIcon="chef-hat"
+            fallbackIconSize={42}
+            fallbackIconColor="rgba(255,255,255,0.45)"
+            fallbackBgColor={THEME.colors.ink}
+          />
           <GradientBox
             colors={['rgba(10,37,51,0.42)', 'rgba(10,37,51,0.12)', 'rgba(10,37,51,0.62)']}
             style={styles.heroScrim}
@@ -267,13 +268,14 @@ export default function RestaurantMenuScreen() {
 
         <View style={styles.profileSheet}>
           <View style={styles.brandRow}>
-            {restaurant.logo ? (
-              <Image source={{ uri: restaurant.logo }} style={styles.brandLogo} />
-            ) : (
-              <View style={[styles.brandLogo, styles.brandLogoFallback]}>
-                <AppIcon name="store" size={24} color={THEME.colors.primaryDark} />
-              </View>
-            )}
+            <RemoteImage
+              uri={restaurant.logo}
+              style={styles.brandLogo}
+              fallbackIcon="store"
+              fallbackIconSize={24}
+              fallbackIconColor={THEME.colors.primaryDark}
+              fallbackBgColor={THEME.colors.primarySoft}
+            />
 
             <View style={styles.brandTextCol}>
               <View style={styles.nameVerifiedRow}>
@@ -422,13 +424,12 @@ export default function RestaurantMenuScreen() {
                     onPress={() => navigation.navigate('MealDetails', { meal: item })}
                   >
                     <View style={styles.featuredMediaWrap}>
-                      {item.image ? (
-                        <Image source={{ uri: item.image }} style={styles.featuredImg} />
-                      ) : (
-                        <View style={styles.featuredImgFallback}>
-                          <AppIcon name="food" size={26} color={THEME.colors.inkSubtle} />
-                        </View>
-                      )}
+                      <RemoteImage
+                        uri={item.image}
+                        style={styles.featuredImg}
+                        fallbackIcon="food"
+                        fallbackIconSize={26}
+                      />
                       <View style={styles.featuredHeart}>
                         <AnimatedHeart item={item} size={16} />
                       </View>
@@ -514,13 +515,12 @@ export default function RestaurantMenuScreen() {
 
                       <View style={styles.menuRightCol}>
                         <View style={styles.menuImageBox}>
-                          {item.image ? (
-                            <Image source={{ uri: item.image }} style={styles.menuImage} />
-                          ) : (
-                            <View style={styles.menuImageFallback}>
-                              <AppIcon name="food" size={24} color={THEME.colors.inkSubtle} />
-                            </View>
-                          )}
+                          <RemoteImage
+                            uri={item.image}
+                            style={styles.menuImage}
+                            fallbackIcon="food"
+                            fallbackIconSize={24}
+                          />
                           <View style={styles.menuHeartOverlay}>
                             <AnimatedHeart item={item} size={15} />
                           </View>

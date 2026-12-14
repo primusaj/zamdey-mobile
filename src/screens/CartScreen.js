@@ -4,7 +4,6 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Image,
   Modal,
   Text,
   SafeAreaView,
@@ -16,6 +15,7 @@ import { AuthContext } from '../context/AuthContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
+import RemoteImage from '../components/RemoteImage';
 import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 import { normalizeMediaUrl } from '../api/client';
 
@@ -95,13 +95,12 @@ export default function CartScreen() {
               const itemId = item.menu_item_id || item.id;
               return (
                 <View style={[styles.cartItemCard, CARD_SHADOW]}>
-                  {media ? (
-                    <Image source={{ uri: media }} style={styles.itemImage} />
-                  ) : (
-                    <View style={styles.itemImageFallback}>
-                      <AppIcon name="food" size={22} color={THEME.colors.inkSubtle} />
-                    </View>
-                  )}
+                  <RemoteImage
+                    uri={media}
+                    style={styles.itemImage}
+                    fallbackIcon="food"
+                    fallbackIconSize={22}
+                  />
 
                   <View style={styles.itemDetails}>
                     <Text style={styles.itemName} numberOfLines={2}>

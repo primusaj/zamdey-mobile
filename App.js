@@ -280,7 +280,7 @@ export default function App() {
 const styles = StyleSheet.create({
   portalBackdrop: {
     flex: 1,
-    backgroundColor: Platform.OS === 'web' ? '#E5EBF1' : '#FFFFFF',
+    backgroundColor: Platform.OS === 'web' ? '#E5EBF1' : THEME.colors.canvas,
     alignItems: 'center',
     justifyContent: 'center',
   },

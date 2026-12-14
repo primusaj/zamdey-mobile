@@ -2,7 +2,6 @@ import React, { useState, useContext } from 'react';
 import {
   View,
   StyleSheet,
-  Image,
   TouchableOpacity,
   Text,
   ScrollView,
@@ -13,6 +12,7 @@ import { CartContext } from '../context/CartContext';
 import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
+import RemoteImage from '../components/RemoteImage';
 import { THEME, TABULAR_NUMS } from '../constants/theme';
 import { normalizeMediaUrl } from '../api/client';
 
@@ -50,13 +50,12 @@ export default function MealDetailsScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 112 }}>
         <View style={styles.imageContainer}>
-          {media ? (
-            <Image source={{ uri: media }} style={styles.mealImage} />
-          ) : (
-            <View style={styles.mealImageFallback}>
-              <AppIcon name="food" size={52} color={THEME.colors.inkSubtle} />
-            </View>
-          )}
+          <RemoteImage
+            uri={media}
+            style={styles.mealImage}
+            fallbackIcon="food"
+            fallbackIconSize={52}
+          />
           <View style={styles.topBar}>
             <TouchableOpacity
               style={styles.topBtn}

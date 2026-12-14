@@ -3,7 +3,6 @@ import {
   View,
   StyleSheet,
   FlatList,
-  Image,
   TouchableOpacity,
   TextInput,
   Text,
@@ -15,6 +14,7 @@ import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
+import RemoteImage from '../components/RemoteImage';
 import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 import { normalizeMediaUrl } from '../api/client';
 
@@ -89,13 +89,12 @@ export default function SeeAllScreen() {
                   })
                 }
               >
-                {media ? (
-                  <Image source={{ uri: media }} style={styles.restImage} />
-                ) : (
-                  <View style={styles.restImageFallback}>
-                    <AppIcon name="store" size={26} color={THEME.colors.inkSubtle} />
-                  </View>
-                )}
+                <RemoteImage
+                  uri={media}
+                  style={styles.restImage}
+                  fallbackIcon="store"
+                  fallbackIconSize={26}
+                />
                 <View style={styles.restContent}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.restName} numberOfLines={1}>
@@ -120,13 +119,12 @@ export default function SeeAllScreen() {
               onPress={() => navigation.navigate('MealDetails', { meal: item })}
             >
               <View style={styles.mealImageContainer}>
-                {media ? (
-                  <Image source={{ uri: media }} style={styles.mealImage} />
-                ) : (
-                  <View style={styles.mealImageFallback}>
-                    <AppIcon name="food" size={32} color={THEME.colors.inkSubtle} />
-                  </View>
-                )}
+                <RemoteImage
+                  uri={media}
+                  style={styles.mealImage}
+                  fallbackIcon="food"
+                  fallbackIconSize={32}
+                />
                 <View style={styles.heartContainer}>
                   <AnimatedHeart item={item} size={18} />
                 </View>
@@ -211,7 +209,7 @@ const styles = StyleSheet.create({
     minHeight: 104,
     marginBottom: 14,
   },
-  restImage: { width: 104, height: '100%', resizeMode: 'cover' },
+  restImage: { width: 104, minHeight: 104, alignSelf: 'stretch' },
   restImageFallback: {
     width: 104,
     backgroundColor: THEME.colors.surfaceSubtle,

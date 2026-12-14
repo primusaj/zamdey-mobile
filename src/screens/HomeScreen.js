@@ -4,7 +4,6 @@ import {
   StyleSheet,
   ScrollView,
   FlatList,
-  Image,
   TextInput,
   TouchableOpacity,
   Text,
@@ -19,6 +18,7 @@ import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import ActiveOrderBanner from '../components/ActiveOrderBanner';
 import AppIcon from '../components/AppIcon';
+import RemoteImage from '../components/RemoteImage';
 import { ZamdeyBadge } from '../components/ZamdeyLogo';
 
 import { CartContext } from '../context/CartContext';
@@ -574,17 +574,14 @@ export default function HomeScreen() {
                           },
                         ]}
                       >
-                        {promoImg ? (
-                          <Image source={{ uri: promoImg }} style={styles.promoMediaImg} />
-                        ) : (
-                          <View style={styles.promoMediaFallback}>
-                            <AppIcon
-                              name={item.icon || 'silverware-fork-knife'}
-                              size={28}
-                              color={lightSurface ? THEME.colors.primaryDark : '#FFFFFF'}
-                            />
-                          </View>
-                        )}
+                        <RemoteImage
+                          uri={promoImg}
+                          style={styles.promoMediaImg}
+                          fallbackIcon={item.icon || 'silverware-fork-knife'}
+                          fallbackIconSize={28}
+                          fallbackIconColor={lightSurface ? THEME.colors.primaryDark : '#FFFFFF'}
+                          fallbackBgColor="transparent"
+                        />
                       </View>
                     </View>
                   </ScaleButton>
@@ -690,13 +687,12 @@ export default function HomeScreen() {
                       ]}
                     >
                       <View style={styles.mealMediaWrap}>
-                        {meal.image ? (
-                          <Image source={{ uri: meal.image }} style={styles.mealImg} />
-                        ) : (
-                          <View style={styles.mealImgFallback}>
-                            <AppIcon name="food" size={28} color={THEME.colors.inkSubtle} />
-                          </View>
-                        )}
+                        <RemoteImage
+                          uri={meal.image}
+                          style={styles.mealImg}
+                          fallbackIcon="food"
+                          fallbackIconSize={28}
+                        />
                         <View style={styles.heartWrap}>
                           <AnimatedHeart item={meal} size={17} />
                         </View>
@@ -780,13 +776,12 @@ export default function HomeScreen() {
                       style={[styles.resCard, CARD_SHADOW]}
                     >
                       <View style={styles.resMediaWrap}>
-                        {item.image ? (
-                          <Image source={{ uri: item.image }} style={styles.resBannerImg} />
-                        ) : (
-                          <View style={styles.resBannerFallback}>
-                            <AppIcon name="store" size={34} color={THEME.colors.inkSubtle} />
-                          </View>
-                        )}
+                        <RemoteImage
+                          uri={item.image}
+                          style={styles.resBannerImg}
+                          fallbackIcon="store"
+                          fallbackIconSize={34}
+                        />
                         <View style={styles.resTimeChip}>
                           <AppIcon name="clock-outline" size={12} color="#FFFFFF" />
                           <Text style={styles.resTimeChipText}>
@@ -797,13 +792,14 @@ export default function HomeScreen() {
 
                       <View style={styles.resBody}>
                         <View style={styles.resTopRow}>
-                          {item.logo ? (
-                            <Image source={{ uri: item.logo }} style={styles.resLogo} />
-                          ) : (
-                            <View style={[styles.resLogo, styles.resLogoFallback]}>
-                              <AppIcon name="store" size={20} color={THEME.colors.primaryDark} />
-                            </View>
-                          )}
+                          <RemoteImage
+                            uri={item.logo}
+                            style={styles.resLogo}
+                            fallbackIcon="store"
+                            fallbackIconSize={20}
+                            fallbackIconColor={THEME.colors.primaryDark}
+                            fallbackBgColor={THEME.colors.primarySoft}
+                          />
 
                           <View style={{ flex: 1 }}>
                             <View style={styles.resNameRow}>

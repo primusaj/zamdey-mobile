@@ -1,10 +1,11 @@
 import React, { useContext } from 'react';
-import { View, FlatList, StyleSheet, Image, Text, SafeAreaView } from 'react-native';
+import { View, FlatList, StyleSheet, Text, SafeAreaView } from 'react-native';
 import { FavoritesContext } from '../context/FavoritesContext';
 import { useNavigation } from '../navigation/Navigator';
 import ScaleButton from '../components/ScaleButton';
 import AnimatedHeart from '../components/AnimatedHeart';
 import AppIcon from '../components/AppIcon';
+import RemoteImage from '../components/RemoteImage';
 import { THEME, TABULAR_NUMS, CARD_SHADOW } from '../constants/theme';
 import { normalizeMediaUrl } from '../api/client';
 
@@ -46,13 +47,12 @@ export default function FavoritesScreen() {
                 style={styles.cardWrapper}
               >
                 <View style={[styles.card, CARD_SHADOW]}>
-                  {media ? (
-                    <Image source={{ uri: media }} style={styles.image} />
-                  ) : (
-                    <View style={styles.imageFallback}>
-                      <AppIcon name="food" size={24} color={THEME.colors.inkSubtle} />
-                    </View>
-                  )}
+                  <RemoteImage
+                    uri={media}
+                    style={styles.image}
+                    fallbackIcon="food"
+                    fallbackIconSize={24}
+                  />
                   <View style={styles.content}>
                     <Text style={styles.name} numberOfLines={1}>
                       {item.name}
