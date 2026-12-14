@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext, useCallback } from 'react';
+import React, { useEffect, useState, useContext, useCallback, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   Text,
   ActivityIndicator,
+  RefreshControl,
   SafeAreaView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -81,12 +82,87 @@ const isLightHex = (hex) => {
   return (r * 299 + g * 587 + b * 114) / 1000 > 165;
 };
 
+const PLACEHOLDER_PROMOS = [
+  {
+    id: 'placeholder-promo-1',
+    isPlaceholder: true,
+    kicker: 'Zamdey Specials',
+    title: 'Fresh deals coming soon',
+    subtitle: 'Local kitchen offers appear here when launched.',
+    targetSection: 'Restaurants',
+    color: THEME.colors.ink,
+    icon: 'tag',
+  },
+  {
+    id: 'placeholder-promo-2',
+    isPlaceholder: true,
+    kicker: 'Fast Local Delivery',
+    title: 'Pay smoothly with MTN MoMo',
+    subtitle: 'Verified kitchens across Bamenda & Bambilli.',
+    targetSection: 'Meals',
+    color: THEME.colors.primarySoft,
+    icon: 'moped',
+  },
+];
+
+const PLACEHOLDER_CATEGORIES = [
+  {
+    id: 'placeholder-all',
+    name: 'All',
+    icon: 'silverware-fork-knife',
+    color: '#ECFDF5',
+    icon_color: '#047857',
+    isPlaceholder: true,
+  },
+  {
+    id: 'placeholder-traditional',
+    name: 'Traditional & Local',
+    icon: 'pot-steam',
+    color: '#E0F2F1',
+    icon_color: '#00695C',
+    isPlaceholder: true,
+  },
+  {
+    id: 'placeholder-grills',
+    name: 'Grills & BBQ',
+    icon: 'grill',
+    color: '#FFF7ED',
+    icon_color: '#C2410C',
+    isPlaceholder: true,
+  },
+  {
+    id: 'placeholder-rice',
+    name: 'Rice Dishes',
+    icon: 'bowl-rice',
+    color: '#FEFCE8',
+    icon_color: '#A16207',
+    isPlaceholder: true,
+  },
+  {
+    id: 'placeholder-fast',
+    name: 'Fast Food',
+    icon: 'hamburger',
+    color: '#FEF2F2',
+    icon_color: '#B91C1C',
+    isPlaceholder: true,
+  },
+  {
+    id: 'placeholder-drinks',
+    name: 'Drinks',
+    icon: 'cup',
+    color: '#EFF6FF',
+    icon_color: '#1D4ED8',
+    isPlaceholder: true,
+  },
+];
+
 export default function HomeScreen() {
   const navigation = useNavigation();
   const { addToCart } = useContext(CartContext);
   const { unreadCount = 0, refreshUnreadCount } = useContext(NotificationContext) || {};
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [locationName, setLocationName] = useState('Select delivery zone');
   const [userZoneId, setUserZoneId] = useState(null);
@@ -96,6 +172,7 @@ export default function HomeScreen() {
   const [allRestaurants, setAllRestaurants] = useState([]);
   const [dynamicCategories, setDynamicCategories] = useState([]);
   const [dynamicPromos, setDynamicPromos] = useState([]);
+  const hasLoadedOnceRef = useRef(false);
 
   const syncLocationWithZones = useCallback(async () => {
     try {
@@ -136,16 +213,13 @@ export default function HomeScreen() {
     }
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      syncLocationWithZones();
-      if (refreshUnreadCount) refreshUnreadCount();
-    }, [syncLocationWithZones, refreshUnreadCount]),
-  );
 
-  const fetchData = useCallback(async () => {
+
+  const fetchData = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       const [mealsData, restaurantsData, contentData, activeZones] = await Promise.all([
         getMenu(),
         getRestaurants(),
@@ -162,8 +236,10 @@ export default function HomeScreen() {
       );
 
       if (contentData && contentData.success) {
-        const cats = (contentData.categories || []).filter((c) => c && c.id && c.name);
-        setDynamicCategories(
+        const cats = (contentData.categories || []).filter(
+          (c) => c && c.id && c.name && c.is_active !== false && c.is_active !== 0,
+        );
+        const nextCategories =
           cats.length > 0
             ? [
                 {
@@ -175,11 +251,17 @@ export default function HomeScreen() {
                 },
                 ...cats,
               ]
-            : [],
-        );
+            : [];
+        setDynamicCategories(nextCategories);
         setDynamicPromos(
           (contentData.promotions || []).filter(
-            (p) => !p.restaurant_id || approvedIds.has(String(p.restaurant_id)),
+            (p) =>
+              p &&
+              p.id &&
+              p.title &&
+              p.is_active !== false &&
+              p.is_active !== 0 &&
+              (!p.restaurant_id || approvedIds.has(String(p.restaurant_id))),
           ),
         );
       } else {
@@ -250,15 +332,32 @@ export default function HomeScreen() {
         });
 
       setPopularMeals(formattedMeals);
+      hasLoadedOnceRef.current = true;
     } catch (error) {
       console.error('Failed to load home data', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [userZoneId]);
 
   useEffect(() => {
     fetchData();
+  }, [fetchData]);
+
+  useFocusEffect(
+    useCallback(() => {
+      syncLocationWithZones();
+      if (refreshUnreadCount) refreshUnreadCount();
+      if (hasLoadedOnceRef.current) {
+        fetchData({ silent: true });
+      }
+    }, [syncLocationWithZones, refreshUnreadCount, fetchData]),
+  );
+
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchData({ silent: true });
   }, [fetchData]);
 
   const filterList = (list) => {
@@ -308,6 +407,18 @@ export default function HomeScreen() {
 
   const filteredMeals = filterList(popularMeals);
   const filteredRestaurants = filterList(allRestaurants);
+  const displayedPromos = dynamicPromos.length > 0 ? dynamicPromos : PLACEHOLDER_PROMOS;
+  const displayedCategories =
+    dynamicCategories.length > 0 ? dynamicCategories : PLACEHOLDER_CATEGORIES;
+
+  useEffect(() => {
+    if (
+      activeFilter !== 'All' &&
+      !displayedCategories.some((c) => c.name === activeFilter)
+    ) {
+      setActiveFilter('All');
+    }
+  }, [activeFilter, displayedCategories]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -369,14 +480,31 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: 96 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={[THEME.colors.primary]}
+          />
+        }
       >
         <ActiveOrderBanner />
 
-        {/* Promotions Carousel */}
-        {dynamicPromos.length > 0 && (
-          <View style={styles.promoSection}>
+        {/* Promotions Carousel (Shows placeholders until live promotions launch) */}
+        <View style={styles.promoSection}>
+          {loading ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING }}
+            >
+              {[0, 1].map((idx) => (
+                <View key={idx} style={styles.promoSkeletonCard} />
+              ))}
+            </ScrollView>
+          ) : (
             <FlatList
-              data={dynamicPromos}
+              data={displayedPromos}
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING }}
@@ -389,46 +517,48 @@ export default function HomeScreen() {
                   ? 'rgba(10, 37, 51, 0.72)'
                   : 'rgba(255, 255, 255, 0.80)';
                 const subColor = lightSurface
-                  ? 'rgba(10, 37, 51, 0.78)'
-                  : 'rgba(255, 255, 255, 0.84)';
-                const ctaBg = lightSurface ? THEME.colors.ink : '#FFFFFF';
-                const ctaText = lightSurface ? '#FFFFFF' : THEME.colors.ink;
+                  ? 'rgba(10, 37, 51, 0.72)'
+                  : 'rgba(255, 255, 255, 0.80)';
                 const promoImg = formatImageUrl(item.image_url);
+                const isPlaceholder = Boolean(item.isPlaceholder);
 
                 return (
                   <ScaleButton
-                    style={[styles.promoCard, { backgroundColor: bg }]}
+                    style={[
+                      styles.promoCard,
+                      { backgroundColor: bg },
+                      isPlaceholder && lightSurface && styles.promoPlaceholderBorder,
+                    ]}
                     onPress={() => {
                       if (item.restaurant_id) {
                         navigation.navigate('RestaurantMenuScreen', {
                           restaurantId: item.restaurant_id,
                           restaurantName: item.restaurant?.restaurant_name,
                         });
+                      } else if (item.targetSection) {
+                        handleSeeAll(item.targetSection);
+                      } else {
+                        handleSeeAll('Restaurants');
                       }
                     }}
                   >
                     <View style={styles.promoInnerRow}>
                       <View style={styles.promoLeftCol}>
-                        <View>
-                          <Text style={[styles.promoKicker, { color: kickerColor }]} numberOfLines={1}>
-                            {item.restaurant?.restaurant_name
+                        <Text style={[styles.promoKicker, { color: kickerColor }]} numberOfLines={1}>
+                          {isPlaceholder
+                            ? item.kicker
+                            : item.restaurant?.restaurant_name
                               ? item.restaurant.restaurant_name
                               : 'Featured offer'}
+                        </Text>
+                        <Text style={[styles.promoTitle, { color: titleColor }]} numberOfLines={2}>
+                          {item.title}
+                        </Text>
+                        {item.subtitle ? (
+                          <Text style={[styles.promoDesc, { color: subColor }]} numberOfLines={2}>
+                            {item.subtitle}
                           </Text>
-                          <Text style={[styles.promoTitle, { color: titleColor }]} numberOfLines={2}>
-                            {item.title}
-                          </Text>
-                          {item.subtitle ? (
-                            <Text style={[styles.promoDesc, { color: subColor }]} numberOfLines={2}>
-                              {item.subtitle}
-                            </Text>
-                          ) : null}
-                        </View>
-
-                        <View style={[styles.promoCtaBtn, { backgroundColor: ctaBg }]}>
-                          <Text style={[styles.promoCtaText, { color: ctaText }]}>Order now</Text>
-                          <AppIcon name="arrow-right" size={13} color={ctaText} />
-                        </View>
+                        ) : null}
                       </View>
 
                       <View
@@ -436,8 +566,11 @@ export default function HomeScreen() {
                           styles.promoMediaFrame,
                           {
                             borderColor: lightSurface
-                              ? 'rgba(10, 37, 51, 0.10)'
-                              : 'rgba(255, 255, 255, 0.26)',
+                              ? 'rgba(10, 37, 51, 0.12)'
+                              : 'rgba(255, 255, 255, 0.24)',
+                            backgroundColor: lightSurface
+                              ? 'rgba(0, 177, 79, 0.10)'
+                              : 'rgba(255, 255, 255, 0.12)',
                           },
                         ]}
                       >
@@ -445,7 +578,11 @@ export default function HomeScreen() {
                           <Image source={{ uri: promoImg }} style={styles.promoMediaImg} />
                         ) : (
                           <View style={styles.promoMediaFallback}>
-                            <AppIcon name="silverware-fork-knife" size={28} color={kickerColor} />
+                            <AppIcon
+                              name={item.icon || 'silverware-fork-knife'}
+                              size={28}
+                              color={lightSurface ? THEME.colors.primaryDark : '#FFFFFF'}
+                            />
                           </View>
                         )}
                       </View>
@@ -454,14 +591,24 @@ export default function HomeScreen() {
                 );
               }}
             />
-          </View>
-        )}
+          )}
+        </View>
 
-        {/* Categories Filter Bar */}
-        {dynamicCategories.length > 0 && (
-          <View style={styles.categorySection}>
+        {/* Categories Filter Bar (Shows placeholders when backend categories are empty) */}
+        <View style={styles.categorySection}>
+          {loading ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.catScroll}
+            >
+              {[104, 128, 112, 98, 118].map((w, idx) => (
+                <View key={idx} style={[styles.catSkeletonTile, { width: w }]} />
+              ))}
+            </ScrollView>
+          ) : (
             <FlatList
-              data={dynamicCategories}
+              data={displayedCategories}
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.catScroll}
@@ -499,8 +646,8 @@ export default function HomeScreen() {
                 );
               }}
             />
-          </View>
-        )}
+          )}
+        </View>
 
         {/* Popular Near You (Light Editorial Cards) */}
         <View style={{ marginBottom: 26 }}>
@@ -806,65 +953,64 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   promoSection: { marginBottom: 18 },
+  promoSkeletonCard: {
+    width: 300,
+    height: 122,
+    marginRight: 14,
+    borderRadius: THEME.radius.xl,
+    backgroundColor: THEME.colors.canvasAlt,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+  },
   promoCard: {
-    width: 304,
-    height: 146,
+    width: 300,
+    height: 122,
     marginRight: 14,
     borderRadius: THEME.radius.xl,
     overflow: 'hidden',
+  },
+  promoPlaceholderBorder: {
+    borderWidth: 1,
+    borderColor: THEME.colors.primaryBorder,
   },
   promoInnerRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
     gap: 14,
   },
   promoLeftCol: {
     flex: 1,
-    height: '100%',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    gap: 4,
   },
   promoKicker: {
     fontFamily: THEME.font,
-    fontSize: 11.5,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   promoTitle: {
     fontFamily: THEME.font,
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: '800',
     lineHeight: 21,
-    marginTop: 3,
     letterSpacing: -0.3,
   },
   promoDesc: {
     fontFamily: THEME.font,
-    marginTop: 4,
     fontSize: 12,
     lineHeight: 16,
     fontWeight: '500',
   },
-  promoCtaBtn: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-  },
-  promoCtaText: {
-    fontFamily: THEME.font,
-    fontSize: 12,
-    fontWeight: '700',
-  },
   promoMediaFrame: {
-    width: 92,
-    height: 92,
-    borderRadius: 20,
+    width: 82,
+    height: 82,
+    borderRadius: 18,
     overflow: 'hidden',
-    borderWidth: 2,
+    borderWidth: 1.5,
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
   promoMediaImg: {
@@ -881,6 +1027,13 @@ const styles = StyleSheet.create({
   catScroll: {
     paddingHorizontal: SCREEN_PADDING,
     gap: 9,
+  },
+  catSkeletonTile: {
+    height: THEME.hitTarget,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.canvasAlt,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
   },
   catTile: {
     flexDirection: 'row',
