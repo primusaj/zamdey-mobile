@@ -44,6 +44,7 @@ import {
   Radar,
   Receipt,
   RefreshCw,
+  RotateCcw,
   Sandwich,
   Search,
   ShieldAlert,
@@ -85,6 +86,7 @@ const ICON_MAP = {
   bell: Bell,
   magnify: Search,
   'close-circle': XCircle,
+  'close-circle-outline': XCircle,
   close: X,
   'chevron-down': ChevronDown,
   'chevron-left': ChevronLeft,
@@ -149,6 +151,7 @@ const ICON_MAP = {
   'clipboard-check-outline': ClipboardCheck,
   'credit-card-outline': CreditCard,
   cash: Banknote,
+  'cash-refund': RotateCcw,
   refresh: RefreshCw,
 };
 

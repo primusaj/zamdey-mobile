@@ -6,6 +6,7 @@ import { AuthContext } from '../context/AuthContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
+import { getPaymentStatusMeta } from '../utils/paymentStatus';
 
 export default function OrderSuccessScreen() {
   const navigation = useNavigation();
@@ -58,7 +59,7 @@ export default function OrderSuccessScreen() {
     navigation.navigate('Auth');
   };
 
-  const isPaid = paymentStatus === 'PAID';
+  const payMeta = getPaymentStatusMeta(paymentStatus);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -87,10 +88,10 @@ export default function OrderSuccessScreen() {
             <Text
               style={[
                 styles.statusText,
-                { color: isPaid ? THEME.colors.primaryDark : THEME.colors.warning },
+                { color: payMeta.color },
               ]}
             >
-              {paymentMethodLabel} · {isPaid ? 'Paid' : 'Cash due'}
+              {paymentMethodLabel} · {payMeta.shortLabel}
             </Text>
           </View>
           <View style={styles.rowBetween}>

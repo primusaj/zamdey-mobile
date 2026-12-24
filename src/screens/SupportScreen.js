@@ -41,6 +41,10 @@ const FAQS = [
     a: 'Enter your 9-digit MTN MoMo number at checkout. Approve the confirmation prompt on your phone, and your order is confirmed automatically.',
   },
   {
+    q: 'How do refunds work?',
+    a: 'If a paid order is cancelled or has an issue, tap Request a Refund from your Order Tracking or Order History screen. Once approved by our support team, funds are sent back directly to your MTN Mobile Money number.',
+  },
+  {
     q: 'What is the Delivery PIN used for?',
     a: 'Once your rider arrives, share the 4-digit PIN displayed in your Order Tracking screen to securely verify delivery handoff.',
   },
@@ -63,6 +67,7 @@ export default function SupportScreen() {
 
   const paramOrderId = route.params?.orderId || null;
   const paramTicket = route.params?.ticket || null;
+  const paramCategory = route.params?.category || null;
   const paramSubject = route.params?.subject || '';
 
   const [openIndex, setOpenIndex] = useState(0);
@@ -72,7 +77,11 @@ export default function SupportScreen() {
   const [loadingTickets, setLoadingTickets] = useState(false);
 
   const [category, setCategory] = useState(
-    paramOrderId ? 'Late Delivery' : COMPLAINT_CATEGORIES[0],
+    paramCategory && COMPLAINT_CATEGORIES.includes(paramCategory)
+      ? paramCategory
+      : paramOrderId
+        ? 'Late Delivery'
+        : COMPLAINT_CATEGORIES[0],
   );
   const [subject, setSubject] = useState(
     paramSubject ||

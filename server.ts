@@ -365,6 +365,7 @@ const usersById = new Map<string, UserRecord>();
 const tokenToUserId = new Map<string, string>();
 const ordersById = new Map<string, Record<string, any>>();
 const depositsById = new Map<string, Record<string, any>>();
+const refundsById = new Map<string, Record<string, any>>();
 const idempotencyMap = new Map<string, string>();
 const notificationsList: Array<Record<string, any>> = [
   {
@@ -437,6 +438,21 @@ function loadPersistentStore() {
         if (o?.id) ordersById.set(o.id, o);
       }
     }
+    if (Array.isArray(raw.deposits)) {
+      for (const d of raw.deposits) {
+        if (d?.depositId) depositsById.set(d.depositId, d);
+      }
+    }
+    if (Array.isArray(raw.refunds)) {
+      for (const r of raw.refunds) {
+        if (r?.refundId) refundsById.set(r.refundId, r);
+      }
+    }
+    if (Array.isArray(raw.idempotencyKeys)) {
+      for (const [k, v] of raw.idempotencyKeys) {
+        if (k && v) idempotencyMap.set(String(k), String(v));
+      }
+    }
     if (Array.isArray(raw.notifications)) {
       notificationsList.splice(0, notificationsList.length, ...raw.notifications);
     }
@@ -467,6 +483,9 @@ function savePersistentStore() {
       users: Array.from(usersById.values()),
       tokens: Array.from(tokenToUserId.entries()),
       orders: Array.from(ordersById.values()),
+      deposits: Array.from(depositsById.values()),
+      refunds: Array.from(refundsById.values()),
+      idempotencyKeys: Array.from(idempotencyMap.entries()).slice(-500),
       notifications: notificationsList,
       supportTickets: supportTicketsList,
       pushTokens: pushTokensList,
@@ -743,11 +762,28 @@ function getAuthUser(req: express.Request): UserRecord | null {
   return uid ? usersById.get(uid) || null : null;
 }
 
+function safeTokenEquals(provided: string, expected: string): boolean {
+  if (!provided || !expected) return false;
+  const bufA = Buffer.from(provided, 'utf8');
+  const bufB = Buffer.from(expected, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function requireAdmin(req: express.Request): boolean {
   const configured = process.env.ZAMDEY_ADMIN_TOKEN;
   if (!configured) return true;
-  const auth = (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
-  return auth === configured || req.headers['x-admin-token'] === configured;
+  const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  const headerToken = String(req.headers['x-admin-token'] || '').trim();
+  return safeTokenEquals(auth, configured) || safeTokenEquals(headerToken, configured);
+}
+
+function requireStrictAdmin(req: express.Request): boolean {
+  const configured = String(process.env.ZAMDEY_ADMIN_TOKEN || '').trim();
+  if (!configured) return false;
+  const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  const headerToken = String(req.headers['x-admin-token'] || '').trim();
+  return safeTokenEquals(auth, configured) || safeTokenEquals(headerToken, configured);
 }
 
 // ==========================================
@@ -1369,15 +1405,30 @@ function normalizeTrackedOrder(raw: any) {
       })
     : [];
 
+  const rawPaymentStatus = String(raw.payment_status || '').trim().toUpperCase();
+  const rawRefundStatus = String(raw.refund_status || '').trim().toUpperCase();
+  const computedPaymentStatus =
+    rawRefundStatus === 'REFUNDED' || rawRefundStatus === 'COMPLETED'
+      ? 'REFUNDED'
+      : rawRefundStatus === 'PARTIALLY_REFUNDED'
+        ? 'PARTIALLY_REFUNDED'
+        : rawPaymentStatus ||
+          (raw.status === 'CANCELLED'
+            ? 'CANCELLED'
+            : raw.payment_method === 'CASH_ON_DELIVERY'
+              ? 'CASH_DUE'
+              : 'AWAITING_PAYMENT');
+
   return {
     ...raw,
     ticket: raw.ticket ?? raw.ticket_number,
     ticket_number: raw.ticket_number ?? raw.ticket,
     total_amount: raw.total_amount ?? raw.total ?? 0,
     total: raw.total ?? raw.total_amount ?? 0,
-    payment_status:
-      raw.payment_status ||
-      (raw.status === 'CANCELLED' ? 'FAILED' : raw.payment_method === 'CASH_ON_DELIVERY' ? 'CASH_DUE' : 'PAID'),
+    payment_status: computedPaymentStatus,
+    refund_status: raw.refund_status || null,
+    refund_amount: raw.refund_amount !== undefined && raw.refund_amount !== null ? Number(raw.refund_amount) : 0,
+    deposit_id: raw.deposit_id || raw.depositId || raw.payment_reference || null,
     restaurant: raw.restaurant
       ? {
           ...raw.restaurant,
@@ -1592,23 +1643,19 @@ app.get('/api/orders/history', async (req, res) => {
     });
     if (upstream) {
       if (upstream.ok && Array.isArray(upstream.json?.history)) {
-        const normalizedHistory = upstream.json.history.map((h: any) => ({
-          ...h,
-          ticket: h.ticket ?? h.ticket_number,
-          restaurant: h.restaurant
-            ? {
-                ...h.restaurant,
-                name: h.restaurant.name || h.restaurant.restaurant_name || 'Zamdey Vendor',
-              }
-            : undefined,
-          items: Array.isArray(h.items)
-            ? h.items.map((it: any) => ({
-                ...it,
-                name: it.name || it.menu_item?.name || 'Meal',
-                price: it.price ?? it.price_at_time ?? 0,
-              }))
-            : [],
-        }));
+        const normalizedHistory = upstream.json.history.map((h: any) => {
+          const norm = normalizeTrackedOrder(h);
+          return {
+            ...norm,
+            items: Array.isArray(norm.items)
+              ? norm.items.map((it: any) => ({
+                  ...it,
+                  name: it.name || it.menu_item?.name || 'Meal',
+                  price: it.price ?? it.price_at_time ?? 0,
+                }))
+              : [],
+          };
+        });
         return res.status(upstream.status).json({ ...upstream.json, history: normalizedHistory });
       }
       return res.status(upstream.status).json(upstream.json);
@@ -1765,50 +1812,186 @@ app.post('/api/orders/:id/advance', (req, res) => {
 });
 
 // ==========================================
-// PAWAPAY PAYMENT PROXY (MTN MoMo)
+// PAWAPAY PAYMENTS, WEBHOOKS & REFUNDS (MTN MoMo)
 // ==========================================
+const SAFE_TX_ID_RE = /^[A-Za-z0-9_-]{6,100}$/;
+
+function getPawaPayConfig() {
+  const token = String(process.env.PAWAPAY_API_KEY || process.env.PAWAPAY_TOKEN || '').trim();
+  const baseUrl = String(process.env.PAWAPAY_BASE_URL || 'https://api.sandbox.pawapay.cloud/v1')
+    .trim()
+    .replace(/\/+$/, '');
+  const isV1 = baseUrl.endsWith('/v1');
+  const webhookSecret = String(process.env.PAWAPAY_WEBHOOK_SECRET || '').trim();
+  return { token, baseUrl, isV1, webhookSecret };
+}
+
+function normalizePawaPayStatus(rawStatus: any): string {
+  const upper = String(rawStatus || '').trim().toUpperCase();
+  if (upper === 'PAID' || upper === 'SUCCESS' || upper === 'SUCCESSFUL') return 'COMPLETED';
+  if (upper === 'CANCELLED' || upper === 'CANCELED' || upper === 'EXPIRED') return 'FAILED';
+  return upper || 'PENDING';
+}
+
+function extractPawaPayRecord(data: any): Record<string, any> | null {
+  if (!data) return null;
+  if (Array.isArray(data)) return data[0] && typeof data[0] === 'object' ? data[0] : null;
+  if (data.data && typeof data.data === 'object') {
+    return Array.isArray(data.data) ? data.data[0] || null : data.data;
+  }
+  return typeof data === 'object' ? data : null;
+}
+
+function extractFailureMessage(record: any): string | null {
+  if (!record) return null;
+  const reason = record.failureReason;
+  if (typeof reason === 'string' && reason.trim()) return reason.trim();
+  if (reason && typeof reason === 'object') {
+    const msg = reason.failureMessage || reason.message || reason.failureCode;
+    if (msg) return String(msg);
+  }
+  if (record.rejectionReason) {
+    return typeof record.rejectionReason === 'string'
+      ? record.rejectionReason
+      : record.rejectionReason.rejectionMessage || record.rejectionReason.rejectionCode || null;
+  }
+  if (record.error && typeof record.error === 'string') return record.error;
+  return null;
+}
+
+function getRefundedTotalForDeposit(depositId: string): number {
+  let total = 0;
+  for (const r of refundsById.values()) {
+    if (
+      String(r.depositId) === String(depositId) &&
+      !['FAILED', 'REJECTED'].includes(String(r.status || '').toUpperCase())
+    ) {
+      total += Number(r.amount || 0);
+    }
+  }
+  return total;
+}
+
+function applyDepositStatusToLocalOrder(deposit: Record<string, any>, nextStatus: string) {
+  const status = normalizePawaPayStatus(nextStatus);
+  deposit.status = status;
+  deposit.updatedAt = Date.now();
+  if (!deposit.orderId) {
+    savePersistentStore();
+    return;
+  }
+  const order = ordersById.get(String(deposit.orderId));
+  if (!order) {
+    savePersistentStore();
+    return;
+  }
+  order.deposit_id = deposit.depositId;
+  if (status === 'COMPLETED' && order.payment_status !== 'PAID' && order.payment_status !== 'REFUNDED') {
+    order.payment_status = 'PAID';
+    notificationsList.unshift({
+      id: `notif-pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      user_id: order.user_id,
+      guest_order_id: order.user_id ? null : order.id,
+      type: 'PAYOUT_UPDATE',
+      title: 'Payment Confirmed',
+      body: `${Number(deposit.amount || 0).toLocaleString()} XAF received via ${deposit.providerLabel || 'MTN Mobile Money'} for Order #${order.ticket}.`,
+      is_read: false,
+      created_at: new Date().toISOString(),
+      target_id: order.id,
+    });
+  } else if ((status === 'FAILED' || status === 'REJECTED') && order.payment_status !== 'PAID' && order.payment_status !== 'REFUNDED') {
+    order.payment_status = 'FAILED';
+  }
+  savePersistentStore();
+}
+
+function applyRefundStatusToLocalRecords(refund: Record<string, any>, nextStatus: string) {
+  const status = normalizePawaPayStatus(nextStatus);
+  refund.status = status;
+  refund.updatedAt = Date.now();
+  const order = refund.orderId ? ordersById.get(String(refund.orderId)) : null;
+  const deposit = refund.depositId ? depositsById.get(String(refund.depositId)) : null;
+  if (order) {
+    if (status === 'COMPLETED') {
+      const refundedTotal = deposit ? getRefundedTotalForDeposit(deposit.depositId) : Number(refund.amount || 0);
+      const originalTotal = Number(deposit?.amount || order.total_amount || 0);
+      const isFull = originalTotal > 0 && refundedTotal >= originalTotal;
+      order.refund_status = isFull ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
+      order.payment_status = isFull ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
+      order.refund_amount = refundedTotal;
+      notificationsList.unshift({
+        id: `notif-ref-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        user_id: order.user_id,
+        guest_order_id: order.user_id ? null : order.id,
+        type: 'PAYOUT_UPDATE',
+        title: isFull ? 'Refund Completed' : 'Partial Refund Completed',
+        body: `${Number(refund.amount || 0).toLocaleString()} XAF has been refunded to your Mobile Money account for Order #${order.ticket}.`,
+        is_read: false,
+        created_at: new Date().toISOString(),
+        target_id: order.id,
+      });
+    } else if (status === 'FAILED' || status === 'REJECTED') {
+      order.refund_status = 'FAILED';
+    } else {
+      order.refund_status = 'REFUND_PENDING';
+    }
+  }
+  savePersistentStore();
+}
+
 app.post('/api/payments/initiate', async (req, res) => {
   const rawPhone = req.body?.phone ?? req.body?.phone_number;
   const rawOrderId = req.body?.orderId ?? req.body?.order_id;
   const rawProvider = req.body?.provider ?? req.body?.momo_provider;
-  const { amount } = req.body || {};
+  const { amount, forceNew = false } = req.body || {};
 
   const parsedPhone = parseCameroonPhone(rawPhone, rawProvider);
   if (!parsedPhone.valid) {
     return res.status(400).json({ success: false, error: parsedPhone.error });
   }
 
-  if (UPSTREAM_BACKEND) {
-    const upstream = await fetchUpstream('/payments/initiate', {
-      method: 'POST',
-      headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {},
-      body: JSON.stringify({
-        order_id: rawOrderId,
-        phone_number: parsedPhone.national,
-        momo_provider: 'MTN',
-        amount,
-      }),
-    });
-    if (upstream) {
-      if (upstream.ok && upstream.json?.depositId) {
-        depositsById.set(upstream.json.depositId, {
-          depositId: upstream.json.depositId,
-          orderId: rawOrderId,
-          amount: Math.round(Number(amount || 0)),
-          currency: 'XAF',
-          msisdn: parsedPhone.msisdn,
-          correspondent: parsedPhone.correspondent,
-          providerLabel: parsedPhone.providerLabel,
-          status: upstream.json.status || 'ACCEPTED',
-          mode: 'upstream_backend',
-          createdAt: Date.now(),
+  const cleanOrderId = rawOrderId ? String(rawOrderId).trim() : '';
+  const localOrder = cleanOrderId ? ordersById.get(cleanOrderId) : null;
+
+  // Prevent double charging if this order already has a COMPLETED or fresh in-flight deposit
+  if (cleanOrderId) {
+    for (const existing of depositsById.values()) {
+      if (String(existing.orderId || '') !== cleanOrderId) continue;
+      const existingStatus = normalizePawaPayStatus(existing.status);
+      if (existingStatus === 'COMPLETED') {
+        return res.json({
+          success: true,
+          alreadyPaid: true,
+          depositId: existing.depositId,
+          status: 'COMPLETED',
+          correspondent: existing.correspondent,
+          providerLabel: existing.providerLabel,
+          msisdn: existing.msisdn,
+          amount: existing.amount,
         });
       }
-      return res.status(upstream.status).json(upstream.json);
+      const ageMs = Date.now() - Number(existing.createdAt || 0);
+      if (
+        !forceNew &&
+        ['ACCEPTED', 'ENQUEUED', 'SUBMITTED', 'PROCESSING', 'PENDING'].includes(existingStatus) &&
+        ageMs < 45_000
+      ) {
+        return res.json({
+          success: true,
+          reused: true,
+          depositId: existing.depositId,
+          status: existingStatus,
+          correspondent: existing.correspondent,
+          providerLabel: existing.providerLabel,
+          msisdn: existing.msisdn,
+          amount: existing.amount,
+        });
+      }
     }
   }
 
-  const numericAmount = Number(amount);
+  // Always prefer authoritative order amount when available locally
+  const numericAmount = localOrder ? Math.round(Number(localOrder.total_amount || 0)) : Math.round(Number(amount));
   if (!Number.isFinite(numericAmount) || numericAmount < 100) {
     return res.status(400).json({
       success: false,
@@ -1816,17 +1999,72 @@ app.post('/api/payments/initiate', async (req, res) => {
     });
   }
 
-  const order = rawOrderId ? ordersById.get(String(rawOrderId)) : null;
+  if (UPSTREAM_BACKEND) {
+    const upstream = await fetchUpstream('/payments/initiate', {
+      method: 'POST',
+      headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {},
+      body: JSON.stringify({
+        order_id: cleanOrderId,
+        phone_number: parsedPhone.national,
+        momo_provider: 'MTN',
+        amount: numericAmount,
+      }),
+    });
+    if (!upstream) {
+      return res.status(502).json({
+        success: false,
+        error: 'Unable to reach the payment server right now. Please try again shortly.',
+      });
+    }
+    const rawJson = (upstream.json && typeof upstream.json === 'object') ? upstream.json : {};
+    const record = extractPawaPayRecord(rawJson) || rawJson;
+    const resolvedDepositId =
+      rawJson.depositId || rawJson.deposit_id || record.depositId || record.deposit_id || null;
+    const resolvedStatus = normalizePawaPayStatus(rawJson.status || record.status || 'ACCEPTED');
+
+    if (upstream.ok && resolvedDepositId && rawJson.success !== false && resolvedStatus !== 'REJECTED') {
+      const depRecord = {
+        depositId: String(resolvedDepositId),
+        orderId: cleanOrderId,
+        amount: numericAmount,
+        currency: 'XAF',
+        msisdn: parsedPhone.msisdn,
+        correspondent: parsedPhone.correspondent,
+        providerLabel: parsedPhone.providerLabel,
+        status: resolvedStatus,
+        mode: 'upstream_backend',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      depositsById.set(String(resolvedDepositId), depRecord);
+      savePersistentStore();
+      return res.status(upstream.status).json({
+        ...rawJson,
+        success: true,
+        depositId: String(resolvedDepositId),
+        status: resolvedStatus,
+        correspondent: parsedPhone.correspondent,
+        providerLabel: parsedPhone.providerLabel,
+        msisdn: parsedPhone.msisdn,
+        amount: numericAmount,
+      });
+    }
+
+    return res.status(upstream.ok ? 400 : upstream.status).json({
+      ...rawJson,
+      success: false,
+      error: extractFailureMessage(rawJson) || rawJson.message || 'Could not initiate Mobile Money payment.',
+    });
+  }
+
+  const { token, baseUrl, isV1 } = getPawaPayConfig();
   const depositId = crypto.randomUUID();
-  const token = process.env.PAWAPAY_API_KEY || process.env.PAWAPAY_TOKEN;
-  const baseUrl = (process.env.PAWAPAY_BASE_URL || 'https://api.sandbox.pawapay.cloud/v1').replace(/\/+$/, '');
-  const isV1 = baseUrl.endsWith('/v1');
 
   if (token) {
     try {
       const payload = {
         depositId,
-        amount: String(Math.round(numericAmount)),
+        amount: String(numericAmount),
         currency: 'XAF',
         country: 'CMR',
         correspondent: parsedPhone.correspondent,
@@ -1835,51 +2073,78 @@ app.post('/api/payments/initiate', async (req, res) => {
           address: isV1 ? parsedPhone.msisdn : { value: parsedPhone.msisdn },
         },
         ...(isV1 ? {} : { customerTimestamp: new Date().toISOString() }),
-        statementDescription: `Zamdey ${order ? order.ticket : String(rawOrderId || 'Order').slice(0, 8)}`.slice(0, 22),
+        statementDescription: `Zamdey ${localOrder ? localOrder.ticket : (cleanOrderId || 'Order').slice(0, 8)}`.slice(0, 22),
       };
 
-      const upstream = await fetch(`${baseUrl}/deposits`, {
+      const pawaRes = await fetch(`${baseUrl}/deposits`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify(payload),
       });
 
-      const data = (await upstream.json().catch(() => ({}))) as Record<string, any>;
-      if (upstream.ok && data.status !== 'REJECTED') {
-        depositsById.set(depositId, {
+      const data = (await pawaRes.json().catch(() => ({}))) as Record<string, any>;
+      const record = extractPawaPayRecord(data) || data;
+      const status = normalizePawaPayStatus(record.status || data.status);
+
+      if (!pawaRes.ok || status === 'REJECTED' || status === 'FAILED') {
+        return res.status(pawaRes.ok ? 400 : pawaRes.status).json({
+          success: false,
           depositId,
-          orderId: rawOrderId,
-          amount: Math.round(numericAmount),
-          currency: 'XAF',
-          msisdn: parsedPhone.msisdn,
-          correspondent: parsedPhone.correspondent,
-          providerLabel: parsedPhone.providerLabel,
-          status: data.status || 'ACCEPTED',
-          mode: 'live_sandbox',
-          createdAt: Date.now(),
-        });
-        return res.json({
-          success: true,
-          depositId,
-          status: data.status || 'ACCEPTED',
-          correspondent: parsedPhone.correspondent,
-          providerLabel: parsedPhone.providerLabel,
-          msisdn: parsedPhone.msisdn,
+          status: status || 'REJECTED',
+          error:
+            extractFailureMessage(record) ||
+            extractFailureMessage(data) ||
+            'Mobile Money provider declined the payment request. Please verify your number and try again.',
         });
       }
+
+      const depRecord = {
+        depositId,
+        orderId: cleanOrderId,
+        amount: numericAmount,
+        currency: 'XAF',
+        msisdn: parsedPhone.msisdn,
+        correspondent: parsedPhone.correspondent,
+        providerLabel: parsedPhone.providerLabel,
+        status: status || 'ACCEPTED',
+        mode: 'live_pawapay',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      depositsById.set(depositId, depRecord);
+      if (localOrder) {
+        localOrder.deposit_id = depositId;
+        localOrder.payment_status = 'AWAITING_PAYMENT';
+      }
+      savePersistentStore();
+
+      return res.json({
+        success: true,
+        depositId,
+        status: depRecord.status,
+        correspondent: parsedPhone.correspondent,
+        providerLabel: parsedPhone.providerLabel,
+        msisdn: parsedPhone.msisdn,
+        amount: numericAmount,
+      });
     } catch {
-      // Fall back cleanly to deterministic sandbox simulator below
+      return res.status(502).json({
+        success: false,
+        error: 'Could not reach MTN Mobile Money right now. Please check your connection and retry.',
+      });
     }
   }
 
+  // Local simulator ONLY when neither UPSTREAM_BACKEND nor pawaPay API credentials are configured
   const shouldSimulateFail = parsedPhone.national.endsWith('0000');
   const deposit = {
     depositId,
-    orderId: rawOrderId,
-    amount: Math.round(numericAmount),
+    orderId: cleanOrderId,
+    amount: numericAmount,
     currency: 'XAF',
     msisdn: parsedPhone.msisdn,
     correspondent: parsedPhone.correspondent,
@@ -1888,8 +2153,14 @@ app.post('/api/payments/initiate', async (req, res) => {
     shouldSimulateFail,
     mode: 'sandbox_simulator',
     createdAt: Date.now(),
+    updatedAt: Date.now(),
   };
   depositsById.set(depositId, deposit);
+  if (localOrder) {
+    localOrder.deposit_id = depositId;
+    localOrder.payment_status = 'AWAITING_PAYMENT';
+  }
+  savePersistentStore();
 
   return res.json({
     success: true,
@@ -1898,139 +2169,189 @@ app.post('/api/payments/initiate', async (req, res) => {
     correspondent: parsedPhone.correspondent,
     providerLabel: parsedPhone.providerLabel,
     msisdn: parsedPhone.msisdn,
+    amount: numericAmount,
   });
 });
 
 app.get('/api/payments/status/:depositId', async (req, res) => {
-  const { depositId } = req.params;
+  const depositId = String(req.params.depositId || '').trim();
+  if (!SAFE_TX_ID_RE.test(depositId)) {
+    return res.status(400).json({ success: false, error: 'Invalid payment reference.' });
+  }
+
   const deposit = depositsById.get(depositId);
-  const queryOrderId = typeof req.query.orderId === 'string' ? req.query.orderId : deposit?.orderId;
-  const token = process.env.PAWAPAY_API_KEY || process.env.PAWAPAY_TOKEN;
-  const baseUrl = (process.env.PAWAPAY_BASE_URL || 'https://api.sandbox.pawapay.cloud/v1').replace(/\/+$/, '');
+  const queryOrderId = typeof req.query.orderId === 'string' ? req.query.orderId.trim() : deposit?.orderId;
+  const { token, baseUrl } = getPawaPayConfig();
 
   if (UPSTREAM_BACKEND) {
     const upstream = await fetchUpstream(`/payments/status/${encodeURIComponent(depositId)}`, {
       headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {},
     });
     if (upstream && upstream.json && typeof upstream.json === 'object') {
-      const payload = {
-        ...upstream.json,
-        error: upstream.json.error || upstream.json.message || undefined,
-      };
-      if (upstream.status !== 404) {
-        return res.status(upstream.status).json(payload);
+      if (upstream.ok) {
+        const record = extractPawaPayRecord(upstream.json) || upstream.json;
+        const normalizedStatus = normalizePawaPayStatus(record.status || upstream.json.status);
+        if (deposit && normalizedStatus) {
+          deposit.status = normalizedStatus;
+          deposit.updatedAt = Date.now();
+          savePersistentStore();
+        }
+        return res.status(upstream.status).json({
+          ...upstream.json,
+          success: upstream.json.success !== false,
+          depositId,
+          status: normalizedStatus,
+          failureReason: extractFailureMessage(record) || extractFailureMessage(upstream.json) || null,
+          providerLabel: deposit?.providerLabel || 'MTN Mobile Money',
+          amount: deposit?.amount ?? record.amount ?? undefined,
+        });
       }
-      if (!deposit && !token) {
-        return res.status(404).json(payload);
+      if (upstream.status !== 404) {
+        return res.status(upstream.status).json({
+          ...upstream.json,
+          success: false,
+          error: upstream.json.error || upstream.json.message || 'Could not verify payment status.',
+        });
       }
     }
 
-    // zamdey-backend relies on /payments/pawapay/webhook and doesn't expose GET /payments/status/:id.
-    // Query pawaPay directly if PAWAPAY_API_KEY/TOKEN is configured locally, and inspect order status.
+    // Fallback check against pawaPay directly ONLY if local server holds pawaPay API credentials
     if (token) {
       try {
-        const pawaRes = await fetch(`${baseUrl}/deposits/${depositId}`, {
+        const pawaRes = await fetch(`${baseUrl}/deposits/${encodeURIComponent(depositId)}`, {
           headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(10000),
         });
-        const pawaData = (await pawaRes.json().catch(() => null)) as any;
-        const record = Array.isArray(pawaData) ? pawaData[0] : pawaData;
+        const pawaData = await pawaRes.json().catch(() => null);
+        const record = extractPawaPayRecord(pawaData);
         if (record?.status) {
+          const normalizedStatus = normalizePawaPayStatus(record.status);
+          if (deposit) {
+            deposit.status = normalizedStatus;
+            deposit.updatedAt = Date.now();
+            savePersistentStore();
+          }
           return res.json({
             success: true,
             depositId,
-            status: record.status,
-            failureReason: record.failureReason?.failureMessage || null,
+            status: normalizedStatus,
+            failureReason: extractFailureMessage(record),
             providerLabel: deposit?.providerLabel || 'MTN Mobile Money',
+            amount: deposit?.amount ?? record.amount ?? undefined,
           });
         }
       } catch {
-        // Fall through to order check
+        // Fall through to order status check
       }
     }
 
-    if (queryOrderId) {
-      const tracked = await fetchUpstream(`/orders/${queryOrderId}/track`);
-      if (tracked?.ok && tracked.json?.order?.status === 'CANCELLED') {
-        return res.json({
-          success: true,
-          depositId,
-          status: 'FAILED',
-          failureReason: 'Mobile Money transaction failed or was cancelled.',
-          providerLabel: deposit?.providerLabel || 'MTN Mobile Money',
-        });
+    // Check order status on upstream backend so webhook updates are reflected accurately
+    if (queryOrderId && SAFE_TX_ID_RE.test(String(queryOrderId))) {
+      const tracked = await fetchUpstream(`/orders/${encodeURIComponent(String(queryOrderId))}/track`, {
+        headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {},
+      });
+      const ord = tracked?.ok ? tracked.json?.order : null;
+      if (ord) {
+        const payStatus = String(ord.payment_status || '').toUpperCase();
+        if (payStatus === 'PAID' || payStatus === 'IN_ESCROW' || payStatus === 'COMPLETED') {
+          if (deposit) {
+            deposit.status = 'COMPLETED';
+            deposit.updatedAt = Date.now();
+            savePersistentStore();
+          }
+          return res.json({
+            success: true,
+            depositId,
+            status: 'COMPLETED',
+            providerLabel: deposit?.providerLabel || 'MTN Mobile Money',
+            amount: deposit?.amount ?? ord.total_amount ?? undefined,
+          });
+        }
+        if (ord.status === 'CANCELLED' || payStatus === 'FAILED' || payStatus === 'REJECTED') {
+          if (deposit) {
+            deposit.status = 'FAILED';
+            deposit.updatedAt = Date.now();
+            savePersistentStore();
+          }
+          return res.json({
+            success: true,
+            depositId,
+            status: 'FAILED',
+            failureReason: 'Mobile Money transaction failed or was cancelled.',
+            providerLabel: deposit?.providerLabel || 'MTN Mobile Money',
+          });
+        }
       }
     }
 
+    // NEVER fabricate COMPLETED when connected to the real upstream backend!
     if (deposit?.mode === 'upstream_backend') {
-      const ageMs = Date.now() - deposit.createdAt;
       return res.json({
         success: true,
         depositId,
-        status: ageMs < 1400 ? 'SUBMITTED' : 'COMPLETED',
+        status: normalizePawaPayStatus(deposit.status || 'SUBMITTED'),
         providerLabel: deposit.providerLabel,
         amount: deposit.amount,
       });
     }
+
+    return res.status(upstream?.status || 404).json({
+      success: false,
+      error: upstream?.json?.message || upstream?.json?.error || 'Payment transaction not found.',
+    });
   }
 
   if (!deposit) {
     return res.status(404).json({ success: false, error: 'Payment transaction not found.' });
   }
 
-  if (deposit.mode === 'live_sandbox' && token) {
+  if ((deposit.mode === 'live_pawapay' || deposit.mode === 'live_sandbox') && token) {
     try {
-      const upstream = await fetch(`${baseUrl}/deposits/${depositId}`, {
+      const pawaRes = await fetch(`${baseUrl}/deposits/${encodeURIComponent(depositId)}`, {
         headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10000),
       });
-      const data = (await upstream.json().catch(() => null)) as any;
-      const record = Array.isArray(data) ? data[0] : data;
+      const data = await pawaRes.json().catch(() => null);
+      const record = extractPawaPayRecord(data);
       if (record?.status) {
-        deposit.status = record.status;
-        if (record.status === 'COMPLETED' && deposit.orderId) {
-          const order = ordersById.get(String(deposit.orderId));
-          if (order) {
-            order.payment_status = 'PAID';
-            savePersistentStore();
-          }
-        }
+        const normalizedStatus = normalizePawaPayStatus(record.status);
+        applyDepositStatusToLocalOrder(deposit, normalizedStatus);
         return res.json({
           success: true,
           depositId,
-          status: record.status,
-          failureReason: record.failureReason?.failureMessage || null,
+          status: normalizedStatus,
+          failureReason: extractFailureMessage(record),
           providerLabel: deposit.providerLabel,
+          amount: deposit.amount,
         });
       }
+      // Return last known non-fabricated status if pawaPay is still indexing the deposit
+      return res.json({
+        success: true,
+        depositId,
+        status: normalizePawaPayStatus(deposit.status || 'SUBMITTED'),
+        providerLabel: deposit.providerLabel,
+        amount: deposit.amount,
+      });
     } catch {
-      // Fall through to tracked status
+      return res.json({
+        success: true,
+        depositId,
+        status: normalizePawaPayStatus(deposit.status || 'SUBMITTED'),
+        providerLabel: deposit.providerLabel,
+        amount: deposit.amount,
+      });
     }
   }
 
-  const ageMs = Date.now() - deposit.createdAt;
-  if (ageMs < 1100) {
+  // Local simulator ONLY
+  const ageMs = Date.now() - Number(deposit.createdAt || 0);
+  if (ageMs < 1200) {
     deposit.status = 'SUBMITTED';
   } else if (deposit.shouldSimulateFail) {
-    deposit.status = 'FAILED';
+    applyDepositStatusToLocalOrder(deposit, 'FAILED');
   } else {
-    deposit.status = 'COMPLETED';
-    if (deposit.orderId) {
-      const order = ordersById.get(String(deposit.orderId));
-      if (order && order.payment_status !== 'PAID') {
-        order.payment_status = 'PAID';
-        notificationsList.unshift({
-          id: `notif-pay-${Date.now()}`,
-          user_id: order.user_id,
-          guest_order_id: order.user_id ? null : order.id,
-          type: 'PAYOUT_UPDATE',
-          title: 'Payment Confirmed',
-          body: `${deposit.amount.toLocaleString()} XAF received via ${deposit.providerLabel} for Order #${order.ticket}.`,
-          is_read: false,
-          created_at: new Date().toISOString(),
-          target_id: order.id,
-        });
-        savePersistentStore();
-      }
-    }
+    applyDepositStatusToLocalOrder(deposit, 'COMPLETED');
   }
 
   return res.json({
@@ -2043,6 +2364,395 @@ app.get('/api/payments/status/:depositId', async (req, res) => {
         : null,
     providerLabel: deposit.providerLabel,
     amount: deposit.amount,
+  });
+});
+
+// pawaPay callback webhook (deposits & refunds)
+app.post('/api/payments/pawapay/webhook', async (req, res) => {
+  const { token, baseUrl, webhookSecret } = getPawaPayConfig();
+  if (webhookSecret) {
+    const sig = String(
+      req.headers['x-pawapay-signature'] ||
+        req.headers['x-webhook-secret'] ||
+        String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''),
+    ).trim();
+    if (!safeTokenEquals(sig, webhookSecret)) {
+      return res.status(401).json({ success: false, error: 'Invalid webhook signature.' });
+    }
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const depositId = body.depositId ? String(body.depositId).trim() : null;
+  const refundId = body.refundId ? String(body.refundId).trim() : null;
+
+  if (depositId && SAFE_TX_ID_RE.test(depositId)) {
+    const deposit = depositsById.get(depositId);
+    if (deposit) {
+      let verifiedStatus = normalizePawaPayStatus(body.status);
+      if (token) {
+        try {
+          const check = await fetch(`${baseUrl}/deposits/${encodeURIComponent(depositId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(8000),
+          });
+          const checkData = extractPawaPayRecord(await check.json().catch(() => null));
+          if (checkData?.status) {
+            verifiedStatus = normalizePawaPayStatus(checkData.status);
+          }
+        } catch {
+          // Wait for next poll/retry if verification call fails
+          return res.status(503).json({ success: false, error: 'Verification deferred' });
+        }
+      } else if (!webhookSecret) {
+        // Without a webhook secret or pawaPay token, acknowledge without mutating state
+        return res.status(200).json({ ok: true, ignored: true });
+      }
+      applyDepositStatusToLocalOrder(deposit, verifiedStatus);
+    }
+  }
+
+  if (refundId && SAFE_TX_ID_RE.test(refundId)) {
+    const refund = refundsById.get(refundId);
+    if (refund) {
+      let verifiedStatus = normalizePawaPayStatus(body.status);
+      if (token) {
+        try {
+          const check = await fetch(`${baseUrl}/refunds/${encodeURIComponent(refundId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(8000),
+          });
+          const checkData = extractPawaPayRecord(await check.json().catch(() => null));
+          if (checkData?.status) {
+            verifiedStatus = normalizePawaPayStatus(checkData.status);
+          }
+        } catch {
+          return res.status(503).json({ success: false, error: 'Verification deferred' });
+        }
+      } else if (!webhookSecret) {
+        return res.status(200).json({ ok: true, ignored: true });
+      }
+      applyRefundStatusToLocalRecords(refund, verifiedStatus);
+    }
+  }
+
+  return res.status(200).json({ ok: true });
+});
+
+// Admin-authorized pawaPay Refund initiation (fails closed if ZAMDEY_ADMIN_TOKEN is unset)
+const handleAdminRefund = async (req: express.Request, res: express.Response) => {
+  if (!requireStrictAdmin(req)) {
+    return res.status(403).json({
+      success: false,
+      error: 'Admin authorization is required to issue refunds.',
+    });
+  }
+
+  const rawOrderId = req.body?.orderId ?? req.body?.order_id ?? req.params?.id;
+  const rawDepositId = req.body?.depositId ?? req.body?.deposit_id;
+  const requestedAmount = req.body?.amount !== undefined ? Math.round(Number(req.body.amount)) : null;
+  const reason = String(req.body?.reason || 'Customer refund').trim().slice(0, 200);
+
+  if (UPSTREAM_BACKEND) {
+    const upstreamPath = rawOrderId
+      ? `/admin/orders/${encodeURIComponent(String(rawOrderId))}/refund`
+      : '/admin/payments/refund';
+    const upstream = await fetchUpstream(upstreamPath, {
+      method: 'POST',
+      headers: { Authorization: req.headers.authorization || '' },
+      body: JSON.stringify({
+        order_id: rawOrderId,
+        deposit_id: rawDepositId,
+        amount: requestedAmount ?? undefined,
+        reason,
+      }),
+    });
+    if (upstream) return res.status(upstream.status).json(upstream.json);
+    return res.status(502).json({ success: false, error: 'Unable to reach upstream refund endpoint.' });
+  }
+
+  const order = rawOrderId ? ordersById.get(String(rawOrderId)) : null;
+  const deposit = rawDepositId
+    ? depositsById.get(String(rawDepositId))
+    : Array.from(depositsById.values()).find(
+        (d) =>
+          String(d.orderId) === String(rawOrderId) &&
+          normalizePawaPayStatus(d.status) === 'COMPLETED',
+      );
+
+  if (!deposit) {
+    return res.status(404).json({ success: false, error: 'No completed deposit found for this refund.' });
+  }
+  if (normalizePawaPayStatus(deposit.status) !== 'COMPLETED') {
+    return res.status(400).json({ success: false, error: 'Only completed payments can be refunded.' });
+  }
+
+  const alreadyRefunded = getRefundedTotalForDeposit(deposit.depositId);
+  const remaining = Math.round(Number(deposit.amount || 0)) - alreadyRefunded;
+  if (remaining <= 0) {
+    return res.status(409).json({ success: false, error: 'This payment has already been fully refunded.' });
+  }
+
+  const refundAmount = requestedAmount === null ? remaining : requestedAmount;
+  if (!Number.isFinite(refundAmount) || refundAmount <= 0 || refundAmount > remaining) {
+    return res.status(400).json({
+      success: false,
+      error: `Refund amount must be between 1 and ${remaining.toLocaleString()} XAF.`,
+    });
+  }
+
+  const refundId = crypto.randomUUID();
+  const { token, baseUrl, isV1 } = getPawaPayConfig();
+
+  if (token) {
+    try {
+      const payload = {
+        refundId,
+        depositId: deposit.depositId,
+        amount: String(refundAmount),
+        ...(isV1 ? {} : { currency: 'XAF' }),
+      };
+      const pawaRes = await fetch(`${baseUrl}/refunds`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify(payload),
+      });
+      const data = (await pawaRes.json().catch(() => ({}))) as Record<string, any>;
+      const record = extractPawaPayRecord(data) || data;
+      const status = normalizePawaPayStatus(record.status || data.status || 'ACCEPTED');
+      if (!pawaRes.ok || status === 'REJECTED' || status === 'FAILED') {
+        return res.status(pawaRes.ok ? 400 : pawaRes.status).json({
+          success: false,
+          refundId,
+          status: status || 'REJECTED',
+          error: extractFailureMessage(record) || extractFailureMessage(data) || 'Refund was rejected by pawaPay.',
+        });
+      }
+      const refundRecord = {
+        refundId,
+        depositId: deposit.depositId,
+        orderId: order?.id || deposit.orderId || null,
+        amount: refundAmount,
+        currency: 'XAF',
+        reason,
+        status,
+        mode: 'live_pawapay',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      refundsById.set(refundId, refundRecord);
+      applyRefundStatusToLocalRecords(refundRecord, status);
+      return res.json({ success: true, refund: refundRecord });
+    } catch {
+      return res.status(502).json({ success: false, error: 'Could not reach pawaPay refunds API.' });
+    }
+  }
+
+  const refundRecord = {
+    refundId,
+    depositId: deposit.depositId,
+    orderId: order?.id || deposit.orderId || null,
+    amount: refundAmount,
+    currency: 'XAF',
+    reason,
+    status: 'ACCEPTED',
+    mode: 'sandbox_simulator',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  refundsById.set(refundId, refundRecord);
+  applyRefundStatusToLocalRecords(refundRecord, 'ACCEPTED');
+  return res.json({ success: true, refund: refundRecord });
+};
+
+app.post('/api/payments/refund', handleAdminRefund);
+app.post('/api/admin/payments/refund', handleAdminRefund);
+app.post('/api/admin/orders/:id/refund', handleAdminRefund);
+
+app.get('/api/payments/refunds/:refundId', async (req, res) => {
+  const refundId = String(req.params.refundId || '').trim();
+  if (!SAFE_TX_ID_RE.test(refundId)) {
+    return res.status(400).json({ success: false, error: 'Invalid refund reference.' });
+  }
+  const refund = refundsById.get(refundId);
+  if (!refund) {
+    return res.status(404).json({ success: false, error: 'Refund record not found.' });
+  }
+
+  const { token, baseUrl } = getPawaPayConfig();
+  if (refund.mode === 'live_pawapay' && token) {
+    try {
+      const pawaRes = await fetch(`${baseUrl}/refunds/${encodeURIComponent(refundId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10000),
+      });
+      const data = await pawaRes.json().catch(() => null);
+      const record = extractPawaPayRecord(data);
+      if (record?.status) {
+        applyRefundStatusToLocalRecords(refund, record.status);
+        return res.json({
+          success: true,
+          refundId,
+          status: refund.status,
+          amount: refund.amount,
+          failureReason: extractFailureMessage(record),
+        });
+      }
+    } catch {
+      // Return last known status
+    }
+  } else if (refund.mode === 'sandbox_simulator') {
+    const ageMs = Date.now() - Number(refund.createdAt || 0);
+    if (ageMs >= 1500 && refund.status !== 'COMPLETED') {
+      applyRefundStatusToLocalRecords(refund, 'COMPLETED');
+    }
+  }
+
+  return res.json({
+    success: true,
+    refundId,
+    status: refund.status,
+    amount: refund.amount,
+    orderId: refund.orderId,
+    depositId: refund.depositId,
+  });
+});
+
+// Customer-initiated refund request (forwards to Support queue so admin approves & triggers pawaPay refund)
+app.post('/api/orders/:id/refund-request', async (req, res) => {
+  const cleanOrderId = String(req.params.id || '').trim();
+  if (!cleanOrderId || !SAFE_TX_ID_RE.test(cleanOrderId)) {
+    return res.status(400).json({ success: false, error: 'Invalid order reference.' });
+  }
+
+  const { reason, phone, name, email } = req.body || {};
+  const cleanReason = String(reason || '').trim();
+  if (cleanReason.length < 5) {
+    return res.status(400).json({
+      success: false,
+      error: 'Please briefly describe why you are requesting a refund.',
+    });
+  }
+
+  const user = getAuthUser(req);
+  let orderMeta: Record<string, any> | null = ordersById.get(cleanOrderId) || null;
+
+  if (UPSTREAM_BACKEND) {
+    const tracked = await fetchUpstream(`/orders/${encodeURIComponent(cleanOrderId)}/track`, {
+      headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {},
+    });
+    if (tracked?.ok && tracked.json?.order) {
+      orderMeta = normalizeTrackedOrder(tracked.json.order);
+    }
+    if (!orderMeta) {
+      return res.status(404).json({ success: false, error: 'Order not found.' });
+    }
+    const payStatus = String(orderMeta.payment_status || '').toUpperCase();
+    if (!['PAID', 'IN_ESCROW', 'COMPLETED', 'PARTIALLY_REFUNDED'].includes(payStatus)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Only paid Mobile Money orders are eligible for a refund request.',
+      });
+    }
+    const supportMessage = [
+      `REFUND REQUEST`,
+      `Order ID: ${orderMeta.id} (Ticket #${orderMeta.ticket || orderMeta.id})`,
+      `Amount: ${Number(orderMeta.total_amount || 0).toLocaleString()} XAF`,
+      orderMeta.deposit_id ? `Deposit ID: ${orderMeta.deposit_id}` : null,
+      `Reason: ${cleanReason}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const upstreamSupport = await fetchUpstream('/support', {
+      method: 'POST',
+      headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {},
+      body: JSON.stringify({
+        category: 'Payment Issue',
+        subject: `Refund Request · Order #${orderMeta.ticket || orderMeta.id}`,
+        message: supportMessage,
+        name: String(name || orderMeta.customer_name || 'Zamdey Customer').trim(),
+        phone: String(phone || orderMeta.customer_phone || '').trim(),
+        email: String(email || '').trim() || undefined,
+        order_id: orderMeta.id,
+        ticket: orderMeta.ticket,
+      }),
+    });
+
+    if (!upstreamSupport || !upstreamSupport.ok) {
+      return res.status(upstreamSupport?.status || 502).json({
+        success: false,
+        error:
+          upstreamSupport?.json?.message ||
+          upstreamSupport?.json?.error ||
+          'Could not submit your refund request right now.',
+      });
+    }
+
+    return res.status(201).json({
+      success: true,
+      status: 'REFUND_REQUESTED',
+      message: 'Your refund request has been sent to Zamdey Support for review.',
+      ticket: upstreamSupport.json?.ticket || null,
+    });
+  }
+
+  if (!orderMeta) {
+    return res.status(404).json({ success: false, error: 'Order not found.' });
+  }
+  const payStatus = String(orderMeta.payment_status || '').toUpperCase();
+  if (!['PAID', 'IN_ESCROW', 'COMPLETED', 'PARTIALLY_REFUNDED'].includes(payStatus)) {
+    return res.status(400).json({
+      success: false,
+      error: 'Only paid Mobile Money orders are eligible for a refund request.',
+    });
+  }
+  if (orderMeta.refund_status === 'REFUND_PENDING' || orderMeta.refund_status === 'REFUND_REQUESTED') {
+    return res.status(409).json({
+      success: false,
+      error: 'A refund request is already under review for this order.',
+    });
+  }
+
+  const refId = `RFD-${Date.now().toString(36).toUpperCase()}`;
+  const ticketRecord = {
+    id: refId,
+    user_id: user ? user.id : orderMeta.user_id || null,
+    category: 'Payment Issue',
+    subject: `Refund Request · Order #${orderMeta.ticket || orderMeta.id}`,
+    message: cleanReason,
+    name: String(name || user?.full_name || orderMeta.customer_name || 'Customer').trim(),
+    phone: String(phone || user?.phone || orderMeta.customer_phone || '').trim(),
+    email: String(email || user?.email || '').trim(),
+    order_id: orderMeta.id,
+    order_ticket: orderMeta.ticket ? String(orderMeta.ticket) : null,
+    status: 'OPEN',
+    created_at: new Date().toISOString(),
+  };
+
+  supportTicketsList.unshift(ticketRecord);
+  orderMeta.refund_status = 'REFUND_REQUESTED';
+  notificationsList.unshift({
+    id: `notif-rfd-${Date.now()}`,
+    user_id: user ? user.id : orderMeta.user_id || null,
+    guest_order_id: user || orderMeta.user_id ? null : orderMeta.id,
+    type: 'PAYOUT_UPDATE',
+    title: `Refund Requested · Order #${orderMeta.ticket}`,
+    body: `Our team is reviewing your refund request (${refId}) and will send an update shortly.`,
+    is_read: false,
+    created_at: new Date().toISOString(),
+    target_id: orderMeta.id,
+  });
+  savePersistentStore();
+
+  return res.status(201).json({
+    success: true,
+    status: 'REFUND_REQUESTED',
+    message: 'Your refund request has been submitted for review.',
+    ticket: ticketRecord,
   });
 });
 

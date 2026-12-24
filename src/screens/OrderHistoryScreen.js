@@ -22,6 +22,7 @@ import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
 import { KeyboardSafeView, dismissKeyboard } from '../components/KeyboardUX';
 import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
+import { getPaymentStatusMeta } from '../utils/paymentStatus';
 
 export default function OrderHistoryScreen() {
   const navigation = useNavigation();
@@ -223,12 +224,13 @@ export default function OrderHistoryScreen() {
                   return Number.isNaN(d.getTime()) ? String(rawDate) : d.toLocaleDateString();
                 })()
               : 'Recent';
+            const payMeta = getPaymentStatusMeta(item);
+            const refundAmt = Number(item.refund_amount || 0);
             const paymentLabel =
-              item.payment_status === 'PAID' || item.payment_status === 'IN_ESCROW'
-                ? 'Paid'
-                : item.payment_status === 'FAILED'
-                  ? 'Payment failed'
-                  : 'Cash due';
+              refundAmt > 0 && payMeta.isRefunded
+                ? `${payMeta.label} (${refundAmt.toLocaleString()} XAF)`
+                : payMeta.label;
+            const showRefundBtn = payMeta.canRefund && !payMeta.isRefundPending;
 
             const statusColor = isDelivered
               ? THEME.colors.primaryDark
@@ -248,7 +250,8 @@ export default function OrderHistoryScreen() {
                 </View>
 
                 <Text style={styles.metaText}>
-                  #{item.ticket || item.ticket_number || item.id} · {dateLabel} · {paymentLabel}
+                  #{item.ticket || item.ticket_number || item.id} · {dateLabel} ·{' '}
+                  <Text style={{ color: payMeta.color, fontWeight: '700' }}>{paymentLabel}</Text>
                 </Text>
 
                 <View style={styles.itemsList}>
@@ -268,17 +271,33 @@ export default function OrderHistoryScreen() {
                 <View style={styles.cardFooter}>
                   <Text style={styles.totalText}>{totalAmt.toLocaleString()} XAF</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    <TouchableOpacity
-                      style={styles.helpSmallBtn}
-                      onPress={() =>
-                        navigation.navigate('Support', {
-                          orderId: item.id,
-                          ticket: item.ticket || item.ticket_number,
-                        })
-                      }
-                    >
-                      <Text style={styles.helpSmallText}>Report</Text>
-                    </TouchableOpacity>
+                    {showRefundBtn ? (
+                      <TouchableOpacity
+                        style={styles.helpSmallBtn}
+                        onPress={() =>
+                          navigation.navigate('Support', {
+                            orderId: item.id,
+                            ticket: item.ticket || item.ticket_number,
+                            category: 'Payment Issue',
+                            subject: `Refund Request · Order #${item.ticket || item.ticket_number || item.id}`,
+                          })
+                        }
+                      >
+                        <Text style={styles.helpSmallText}>Refund</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity
+                        style={styles.helpSmallBtn}
+                        onPress={() =>
+                          navigation.navigate('Support', {
+                            orderId: item.id,
+                            ticket: item.ticket || item.ticket_number,
+                          })
+                        }
+                      >
+                        <Text style={styles.helpSmallText}>Report</Text>
+                      </TouchableOpacity>
+                    )}
                     {!isDelivered && !isCancelled && (
                       <TouchableOpacity
                         style={styles.trackSmallBtn}

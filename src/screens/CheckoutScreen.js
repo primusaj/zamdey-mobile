@@ -31,6 +31,7 @@ import { THEME, TABULAR_NUMS, CARD_SHADOW, IS_NATIVE_MOBILE, rf, rlh } from '../
 import { createOrder, getOrderPreview, getRestaurants, trackOrderStatus } from '../api/client';
 import {
   initiatePayment,
+  getPaymentStatus,
   pollPaymentStatus,
   validateCameroonPhone,
 } from '../services/pawapay';
@@ -68,8 +69,22 @@ export default function CheckoutScreen() {
 
   const [restaurantDetails, setRestaurantDetails] = useState(null);
   const [pendingOrder, setPendingOrder] = useState(null);
+  const [activeDepositId, setActiveDepositId] = useState(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [paymentNote, setPaymentNote] = useState('');
   const [focusedField, setFocusedField] = useState(null);
   const idempotencyKeyRef = useRef(`idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  const isMountedRef = useRef(true);
+  const stopPollingRef = useRef(false);
+  const lastCartSignatureRef = useRef('');
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      stopPollingRef.current = true;
+    };
+  }, []);
 
   const addressInputRef = useRef(null);
   const descriptionInputRef = useRef(null);
@@ -180,50 +195,139 @@ export default function CheckoutScreen() {
   const subtotal = getTotalPrice();
   const total = subtotal + deliveryFee;
 
+  // Reset pending order draft if cart contents or fulfillment mode change before payment starts
+  useEffect(() => {
+    const signature = `${deliveryMode}|${total}|${cartItems
+      .map((i) => `${i.menu_item_id || i.id}:${i.quantity}`)
+      .join(',')}`;
+    if (lastCartSignatureRef.current && lastCartSignatureRef.current !== signature) {
+      if (pendingOrder && !activeDepositId && !paymentStage) {
+        setPendingOrder(null);
+        idempotencyKeyRef.current = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      }
+    }
+    lastCartSignatureRef.current = signature;
+  }, [deliveryMode, total, cartItems, pendingOrder, activeDepositId, paymentStage]);
+
+  const savedMomoNumbers = Array.isArray(user?.payment_methods)
+    ? user.payment_methods.filter((m) => m && m.phone && String(m.provider || 'MTN').toUpperCase() !== 'ORANGE')
+    : [];
+
   const phoneValidation = validateCameroonPhone(phoneNumber);
 
-  const runMobileMoneyPayment = async (orderRecord) => {
+  const finalizePaidOrder = async (orderRecord) => {
+    const tracked = await trackOrderStatus(orderRecord.orderId).catch(() => null);
+    const verificationCode = tracked?.order?.delivery_otp || orderRecord.verificationCode;
+    const ticket = tracked?.order?.ticket || orderRecord.ticket || orderRecord.order?.ticket;
+    if (!isMountedRef.current) return;
+    setPaymentStage(null);
     setPaymentError('');
+    setPaymentNote('');
+    await saveActiveOrder(orderRecord.orderId, {
+      ticket,
+      restaurantName: restaurantDetails?.name || cartItems[0]?.restaurant_name,
+      totalAmount: orderRecord.totalAmount || total,
+    });
+    await clearCart();
+    refreshNotifications?.();
+    navigation.replace('OrderSuccess', {
+      orderId: orderRecord.orderId,
+      verificationCode,
+      totalPrice: orderRecord.totalAmount || total,
+      paymentMethodLabel: 'MTN Mobile Money',
+      paymentStatus: 'PAID',
+    });
+  };
+
+  const verifyExistingDeposit = async (depositIdToCheck, orderRecord) => {
+    if (!depositIdToCheck || !orderRecord) return;
+    setCheckingStatus(true);
+    setPaymentError('');
+    try {
+      const result = await getPaymentStatus(depositIdToCheck, orderRecord.orderId);
+      if (!isMountedRef.current) return;
+      if (result.status === 'COMPLETED' || result.status === 'PAID') {
+        await finalizePaidOrder(orderRecord);
+        return;
+      }
+      if (result.status === 'FAILED' || result.status === 'REJECTED' || result.status === 'CANCELLED') {
+        setActiveDepositId(null);
+        setPaymentError(result.failureReason || 'Payment was declined or cancelled.');
+        setPaymentStage('FAILED');
+        return;
+      }
+      setPaymentError(
+        'Your payment is still processing with MTN MoMo. Please wait a moment and check again before retrying.',
+      );
+      setPaymentStage('TIMEOUT');
+    } catch (err) {
+      if (!isMountedRef.current) return;
+      setPaymentError(err.message || 'Could not reach the payment server to check status.');
+      setPaymentStage('TIMEOUT');
+    } finally {
+      if (isMountedRef.current) setCheckingStatus(false);
+    }
+  };
+
+  const runMobileMoneyPayment = async (orderRecord, { forceNew = false } = {}) => {
+    stopPollingRef.current = false;
+    setPaymentError('');
+    setPaymentNote('Connecting to MTN Mobile Money...');
     setPaymentStage('INITIATING');
     try {
-      const initResult = await initiatePayment({
-        phone: phoneNumber,
-        amount: orderRecord.totalAmount || total,
-        orderId: orderRecord.orderId,
-        provider: 'MTN_MOMO_CMR',
-      });
+      let depositIdToPoll = !forceNew ? activeDepositId : null;
+
+      if (!depositIdToPoll) {
+        const initResult = await initiatePayment({
+          phone: phoneNumber,
+          amount: orderRecord.totalAmount || total,
+          orderId: orderRecord.orderId,
+          provider: 'MTN_MOMO_CMR',
+          forceNew,
+        });
+        if (!isMountedRef.current) return;
+
+        depositIdToPoll = initResult.depositId;
+        setActiveDepositId(depositIdToPoll);
+
+        if (initResult.alreadyPaid || String(initResult.status || '').toUpperCase() === 'COMPLETED') {
+          await finalizePaidOrder(orderRecord);
+          return;
+        }
+      }
 
       setPaymentStage('WAITING_PIN');
-      const pollResult = await pollPaymentStatus(initResult.depositId, {
+      setPaymentNote(
+        `Approve the ${(orderRecord.totalAmount || total).toLocaleString()} XAF prompt on ${phoneNumber}.`,
+      );
+
+      const pollResult = await pollPaymentStatus(depositIdToPoll, {
         orderId: orderRecord.orderId,
-        intervalMs: 900,
-        maxAttempts: 12,
+        intervalMs: 2500,
+        maxAttempts: 36,
+        shouldStop: () => stopPollingRef.current || !isMountedRef.current,
+        onStatus: (_res, attempt) => {
+          if (!isMountedRef.current) return;
+          if (attempt >= 8) {
+            setPaymentNote('Still confirming with MTN Mobile Money. Please keep this screen open...');
+          }
+        },
       });
 
+      if (!isMountedRef.current) return;
+
       if (pollResult.success) {
-        const tracked = await trackOrderStatus(orderRecord.orderId).catch(() => null);
-        const verificationCode = tracked?.order?.delivery_otp || orderRecord.verificationCode;
-        const ticket = tracked?.order?.ticket || orderRecord.ticket || orderRecord.order?.ticket;
-        setPaymentStage(null);
-        await saveActiveOrder(orderRecord.orderId, {
-          ticket,
-          restaurantName: restaurantDetails?.name || cartItems[0]?.restaurant_name,
-          totalAmount: orderRecord.totalAmount || total,
-        });
-        await clearCart();
-        refreshNotifications?.();
-        navigation.replace('OrderSuccess', {
-          orderId: orderRecord.orderId,
-          verificationCode,
-          totalPrice: orderRecord.totalAmount || total,
-          paymentMethodLabel: 'MTN Mobile Money',
-          paymentStatus: 'PAID',
-        });
+        await finalizePaidOrder(orderRecord);
+      } else if (pollResult.status === 'TIMEOUT' || pollResult.status === 'CANCELLED_BY_CLIENT') {
+        setPaymentError(pollResult.error || 'Still waiting for MTN MoMo confirmation.');
+        setPaymentStage('TIMEOUT');
       } else {
+        setActiveDepositId(null);
         setPaymentError(pollResult.error || 'Payment could not be completed.');
         setPaymentStage('FAILED');
       }
     } catch (err) {
+      if (!isMountedRef.current) return;
       setPaymentError(err.message || 'Payment initiation failed. Please check your number.');
       setPaymentStage('FAILED');
     }
@@ -262,6 +366,17 @@ export default function CheckoutScreen() {
     setLoading(true);
     try {
       let orderRecord = pendingOrder;
+      // Avoid reusing a MoMo-initialized order when switching to Cash on Delivery
+      if (
+        orderRecord &&
+        orderRecord.order?.payment_method &&
+        orderRecord.order.payment_method !== paymentMethod
+      ) {
+        orderRecord = null;
+        setPendingOrder(null);
+        setActiveDepositId(null);
+        idempotencyKeyRef.current = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      }
       if (!orderRecord) {
         const resId = Array.from(vendorIds)[0] || restaurantDetails?.id;
         const payload = {
@@ -612,6 +727,31 @@ export default function CheckoutScreen() {
               </View>
             </View>
 
+            {savedMomoNumbers.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginTop: 10 }}
+                contentContainerStyle={{ gap: 8 }}
+              >
+                {savedMomoNumbers.map((m) => {
+                  const selected = String(phoneNumber || '').replace(/\D/g, '') === String(m.phone || '').replace(/\D/g, '');
+                  return (
+                    <TouchableOpacity
+                      key={m.id}
+                      style={[styles.savedNumChip, selected && styles.savedNumChipActive]}
+                      onPress={() => setPhoneNumber(m.phone)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.savedNumText, selected && styles.savedNumTextActive]}>
+                        {m.label || 'MTN'} · {m.phone}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
+
             {phoneNumber.length > 0 && !phoneValidation.valid && (
               <Text style={styles.phoneErrorHint}>{phoneValidation.error}</Text>
             )}
@@ -733,7 +873,40 @@ export default function CheckoutScreen() {
       <Modal visible={Boolean(paymentStage)} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            {paymentStage === 'FAILED' ? (
+            {paymentStage === 'TIMEOUT' ? (
+              <>
+                <View style={styles.warnIconBg}>
+                  <AppIcon name="clock-outline" size={28} color={THEME.colors.warning} />
+                </View>
+                <Text style={styles.modalTitle}>Still confirming</Text>
+                <Text style={styles.modalText}>{paymentError}</Text>
+                <ScaleButton
+                  style={styles.retryBtn}
+                  disabled={checkingStatus}
+                  onPress={() =>
+                    pendingOrder && activeDepositId
+                      ? verifyExistingDeposit(activeDepositId, pendingOrder)
+                      : pendingOrder && runMobileMoneyPayment(pendingOrder)
+                  }
+                >
+                  <Text style={styles.retryBtnText}>
+                    {checkingStatus ? 'Checking...' : 'Check Payment Status'}
+                  </Text>
+                </ScaleButton>
+                <TouchableOpacity
+                  style={styles.switchBtn}
+                  onPress={() => pendingOrder && runMobileMoneyPayment(pendingOrder, { forceNew: true })}
+                >
+                  <Text style={styles.switchBtnText}>No debit? Resend MoMo prompt</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.editNumBtn}
+                  onPress={() => setPaymentStage(null)}
+                >
+                  <Text style={styles.editNumText}>Close for now</Text>
+                </TouchableOpacity>
+              </>
+            ) : paymentStage === 'FAILED' ? (
               <>
                 <View style={styles.failIconBg}>
                   <AppIcon name="alert" size={28} color={THEME.colors.danger} />
@@ -742,7 +915,9 @@ export default function CheckoutScreen() {
                 <Text style={styles.modalText}>{paymentError}</Text>
                 <ScaleButton
                   style={styles.retryBtn}
-                  onPress={() => pendingOrder && runMobileMoneyPayment(pendingOrder)}
+                  onPress={() =>
+                    pendingOrder && runMobileMoneyPayment(pendingOrder, { forceNew: true })
+                  }
                 >
                   <Text style={styles.retryBtnText}>Retry MTN MoMo</Text>
                 </ScaleButton>
@@ -750,6 +925,9 @@ export default function CheckoutScreen() {
                   style={styles.switchBtn}
                   onPress={() => {
                     setPaymentStage(null);
+                    setActiveDepositId(null);
+                    setPendingOrder(null);
+                    idempotencyKeyRef.current = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
                     setPaymentMethod('CASH_ON_DELIVERY');
                   }}
                 >
@@ -773,10 +951,21 @@ export default function CheckoutScreen() {
                   {paymentStage === 'INITIATING' ? 'Sending prompt...' : 'Confirm payment'}
                 </Text>
                 <Text style={styles.modalText}>
-                  {paymentStage === 'INITIATING'
-                    ? 'Connecting to MTN Mobile Money...'
-                    : `Approve the ${total.toLocaleString()} XAF MTN MoMo prompt on ${phoneNumber}.`}
+                  {paymentNote ||
+                    (paymentStage === 'INITIATING'
+                      ? 'Connecting to MTN Mobile Money...'
+                      : `Approve the ${total.toLocaleString()} XAF MTN MoMo prompt on ${phoneNumber}.`)}
                 </Text>
+                {paymentStage === 'WAITING_PIN' && (
+                  <TouchableOpacity
+                    style={styles.editNumBtn}
+                    onPress={() => {
+                      stopPollingRef.current = true;
+                    }}
+                  >
+                    <Text style={styles.editNumText}>Pause waiting</Text>
+                  </TouchableOpacity>
+                )}
               </>
             )}
           </View>
@@ -1101,6 +1290,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
+  },
+  warnIconBg: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FFF7ED',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  savedNumChip: {
+    backgroundColor: THEME.colors.canvasAlt,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  savedNumChipActive: {
+    backgroundColor: THEME.colors.primarySoft,
+    borderColor: THEME.colors.primary,
+  },
+  savedNumText: {
+    fontFamily: THEME.font,
+    fontSize: rf(12.5),
+    fontWeight: '600',
+    color: THEME.colors.inkSecondary,
+    ...TABULAR_NUMS,
+  },
+  savedNumTextActive: {
+    color: THEME.colors.primaryDark,
+    fontWeight: '700',
   },
   modalTitle: {
     fontFamily: THEME.font,

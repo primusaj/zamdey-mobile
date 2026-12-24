@@ -8,15 +8,19 @@ import {
   ActivityIndicator,
   Linking,
   SafeAreaView,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { useNavigation, useRoute, CommonActions } from '../navigation/Navigator';
 import { trackOrderStatus, advanceOrderStep } from '../api/client';
+import { requestOrderRefund } from '../services/pawapay';
 import { CartContext } from '../context/CartContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { NotificationContext } from '../context/NotificationContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
-import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, IS_NATIVE_MOBILE } from '../constants/theme';
+import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
+import { getPaymentStatusMeta, getPaymentMethodLabel } from '../utils/paymentStatus';
 
 const DELIVERY_STEPS = [
   { step: 1, title: 'Order received', desc: 'Waiting for kitchen confirmation', icon: 'receipt' },
@@ -48,6 +52,9 @@ export default function TrackOrderScreen() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [advancing, setAdvancing] = useState(false);
+  const [refundModalOpen, setRefundModalOpen] = useState(false);
+  const [refundReason, setRefundReason] = useState('');
+  const [submittingRefund, setSubmittingRefund] = useState(false);
 
   useEffect(() => {
     if (!effectiveOrderId) {
@@ -65,7 +72,7 @@ export default function TrackOrderScreen() {
         }
         lastStepRef.current = nextStep;
         setOrder(data.order);
-        if (data.order.status === 'DELIVERED') {
+        if (data.order.status === 'DELIVERED' || data.order.status === 'CANCELLED') {
           clearActiveOrder();
         }
       }
@@ -112,6 +119,35 @@ export default function TrackOrderScreen() {
     );
   };
 
+  const handleSubmitRefund = async () => {
+    const cleanReason = refundReason.trim();
+    if (cleanReason.length < 5) {
+      feedback?.showToast?.('Please enter a brief reason (at least 5 characters).', 'error');
+      return;
+    }
+    setSubmittingRefund(true);
+    try {
+      await requestOrderRefund({
+        orderId: order.id,
+        ticket: order.ticket || order.ticket_number,
+        amount: order.total_amount ?? order.total,
+        depositId: order.deposit_id || order.depositId || null,
+        reason: cleanReason,
+        name: order.customer_name,
+        phone: order.customer_phone,
+      });
+      setRefundModalOpen(false);
+      setRefundReason('');
+      setOrder((prev) => (prev ? { ...prev, refund_status: 'REFUND_REQUESTED' } : prev));
+      refreshNotifications?.();
+      feedback?.showToast?.('Refund request submitted for review.', 'success');
+    } catch (err) {
+      feedback?.showAlert?.('Refund Request Failed', err.message || 'Could not submit refund request.');
+    } finally {
+      setSubmittingRefund(false);
+    }
+  };
+
   if (loading && !order) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
@@ -136,12 +172,22 @@ export default function TrackOrderScreen() {
   const isPickup = order.delivery_mode === 'pickup' || order.delivery_address === 'PICKUP';
   const steps = isPickup ? PICKUP_STEPS : DELIVERY_STEPS;
   const currentStep = order.currentStep || 1;
-  const isDelivered = order.status === 'DELIVERED' || currentStep >= 6;
-  const showPin = currentStep >= 5;
+  const isCancelled = order.status === 'CANCELLED';
+  const isDelivered = !isCancelled && (order.status === 'DELIVERED' || currentStep >= 6);
+  const showPin = !isCancelled && currentStep >= 5;
+  const payMeta = getPaymentStatusMeta(order);
+  const methodLabel = getPaymentMethodLabel(order.payment_method, order.payment_status);
+  const refundAmt = Number(order.refund_amount || 0);
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={[styles.heroHeader, isDelivered && styles.heroHeaderDelivered]}>
+      <View
+        style={[
+          styles.heroHeader,
+          isDelivered && styles.heroHeaderDelivered,
+          isCancelled && styles.heroHeaderCancelled,
+        ]}
+      >
         <View style={styles.topBar}>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
@@ -179,19 +225,31 @@ export default function TrackOrderScreen() {
         <View style={styles.heroStatusBox}>
           <View style={styles.heroIconWrap}>
             <AppIcon
-              name={isDelivered ? 'check-circle' : isPickup ? 'store' : 'moped'}
+              name={
+                isCancelled
+                  ? 'close-circle-outline'
+                  : isDelivered
+                    ? 'check-circle'
+                    : isPickup
+                      ? 'store'
+                      : 'moped'
+              }
               size={28}
               color="#FFFFFF"
             />
           </View>
           <Text style={styles.heroStatusTitle}>
-            {isPickup && currentStep === 5 ? 'Ready for pick up' : order.statusLabel || 'Preparing'}
+            {isCancelled
+              ? 'Order cancelled'
+              : isPickup && currentStep === 5
+                ? 'Ready for pick up'
+                : order.statusLabel || 'Preparing'}
           </Text>
           <Text style={styles.heroSubtitle}>
-            {order.restaurant?.name} · {order.payment_status === 'PAID' ? 'Paid' : 'Cash due'}
+            {order.restaurant?.name} · {payMeta.label}
           </Text>
 
-          {!isDelivered && (
+          {!isDelivered && !isCancelled && (
             <TouchableOpacity
               style={styles.refreshBtn}
               onPress={handleAdvanceDemo}
@@ -212,26 +270,64 @@ export default function TrackOrderScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
-        <View style={[styles.pinCard, showPin ? styles.pinCardActive : styles.pinCardLocked]}>
-          <View style={styles.pinHeader}>
+        {(payMeta.isRefunded || payMeta.isRefundPending || isCancelled) && (
+          <View
+            style={[
+              styles.refundBanner,
+              {
+                backgroundColor: payMeta.bg,
+                borderColor: payMeta.color,
+              },
+            ]}
+          >
             <AppIcon
-              name={showPin ? 'lock' : 'shield-check'}
-              size={16}
-              color={showPin ? '#4ADE80' : '#94A3B8'}
+              name={payMeta.isRefunded ? 'check-circle' : payMeta.isRefundPending ? 'clock-outline' : 'alert-circle-outline'}
+              size={20}
+              color={payMeta.color}
             />
-            <Text style={[styles.pinTitle, showPin && { color: '#4ADE80' }]}>
-              {showPin ? 'Delivery PIN unlocked' : 'Delivery security PIN'}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.refundBannerTitle, { color: payMeta.color }]}>
+                {payMeta.isRefunded
+                  ? `${payMeta.label}${refundAmt > 0 ? ` · ${refundAmt.toLocaleString()} XAF` : ''}`
+                  : payMeta.isRefundPending
+                    ? 'Refund under review'
+                    : 'Order cancelled'}
+              </Text>
+              <Text style={styles.refundBannerSub}>
+                {payMeta.isRefunded
+                  ? 'Funds have been returned to your MTN Mobile Money account.'
+                  : payMeta.isRefundPending
+                    ? 'Our support team is processing your refund back to MTN Mobile Money.'
+                    : payMeta.canRefund
+                      ? 'You paid for this order. Request a refund below and our team will process it to your MoMo number.'
+                      : 'No delivery charge is active for this cancelled order.'}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {!isCancelled && (
+          <View style={[styles.pinCard, showPin ? styles.pinCardActive : styles.pinCardLocked]}>
+            <View style={styles.pinHeader}>
+              <AppIcon
+                name={showPin ? 'lock' : 'shield-check'}
+                size={16}
+                color={showPin ? '#4ADE80' : '#94A3B8'}
+              />
+              <Text style={[styles.pinTitle, showPin && { color: '#4ADE80' }]}>
+                {showPin ? 'Delivery PIN unlocked' : 'Delivery security PIN'}
+              </Text>
+            </View>
+            <Text style={[styles.pinCode, showPin && { color: '#4ADE80' }]}>
+              {showPin ? order.delivery_otp : '• • • •'}
+            </Text>
+            <Text style={styles.pinDesc}>
+              {showPin
+                ? 'Read this 4-digit code to confirm delivery handoff.'
+                : 'PIN reveals automatically when your order is ready.'}
             </Text>
           </View>
-          <Text style={[styles.pinCode, showPin && { color: '#4ADE80' }]}>
-            {showPin ? order.delivery_otp : '• • • •'}
-          </Text>
-          <Text style={styles.pinDesc}>
-            {showPin
-              ? 'Read this 4-digit code to confirm delivery handoff.'
-              : 'PIN reveals automatically when your order is ready.'}
-          </Text>
-        </View>
+        )}
 
         {!isPickup && currentStep >= 4 && order.rider && (
           <View style={[styles.riderCard, CARD_SHADOW]}>
@@ -257,8 +353,9 @@ export default function TrackOrderScreen() {
           </View>
         )}
 
-        <View style={[styles.card, CARD_SHADOW]}>
-          <Text style={styles.sectionTitle}>Live progress</Text>
+        {!isCancelled && (
+          <View style={[styles.card, CARD_SHADOW]}>
+            <Text style={styles.sectionTitle}>Live progress</Text>
           {steps.map((s, idx) => {
             const reached = currentStep >= s.step;
             const isCurrent =
@@ -299,6 +396,8 @@ export default function TrackOrderScreen() {
           })}
         </View>
 
+        )}
+
         <View style={[styles.card, CARD_SHADOW]}>
           <Text style={styles.sectionTitle}>Order summary</Text>
           {(order.items || []).map((it, i) => {
@@ -321,7 +420,7 @@ export default function TrackOrderScreen() {
           <View style={styles.receiptDivider} />
           <View style={[styles.receiptRow, { marginBottom: 0 }]}>
             <Text style={styles.receiptTotalLabel}>
-              Total ({order.payment_method || (order.payment_status === 'CASH_DUE' ? 'Cash' : 'MTN MoMo')})
+              Total ({methodLabel} · {payMeta.shortLabel})
             </Text>
             <Text style={styles.receiptTotalValue}>
               {Number(order.total_amount ?? order.total ?? 0).toLocaleString()} XAF
@@ -329,12 +428,71 @@ export default function TrackOrderScreen() {
           </View>
         </View>
 
-        {isDelivered && (
+        {payMeta.canRefund && !payMeta.isRefundPending && (
+          <TouchableOpacity
+            style={styles.requestRefundBtn}
+            onPress={() => setRefundModalOpen(true)}
+            activeOpacity={0.82}
+          >
+            <AppIcon name="cash-refund" size={18} color={THEME.colors.ink} />
+            <Text style={styles.requestRefundText}>Request a Refund</Text>
+          </TouchableOpacity>
+        )}
+
+        {(isDelivered || isCancelled) && (
           <ScaleButton style={styles.doneBtn} onPress={handleDone}>
-            <Text style={styles.doneBtnText}>Order Complete · Back Home</Text>
+            <Text style={styles.doneBtnText}>
+              {isCancelled ? 'Back to Home' : 'Order Complete · Back Home'}
+            </Text>
           </ScaleButton>
         )}
       </ScrollView>
+
+      <Modal
+        visible={refundModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRefundModalOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Request a refund</Text>
+            <Text style={styles.modalSub}>
+              Tell us what went wrong with Order #{order.ticket || order.id} (
+              {Number(order.total_amount ?? order.total ?? 0).toLocaleString()} XAF). Approved refunds
+              are sent back to your MTN Mobile Money number.
+            </Text>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="e.g. Order was cancelled, missing item, or wrong meal..."
+              placeholderTextColor={THEME.colors.inkSubtle}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+              value={refundReason}
+              onChangeText={setRefundReason}
+            />
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setRefundModalOpen(false)}
+                disabled={submittingRefund}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSubmitBtn, submittingRefund && { opacity: 0.6 }]}
+                onPress={handleSubmitRefund}
+                disabled={submittingRefund}
+              >
+                <Text style={styles.modalSubmitText}>
+                  {submittingRefund ? 'Sending...' : 'Submit Request'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -360,6 +518,9 @@ const styles = StyleSheet.create({
   },
   heroHeaderDelivered: {
     backgroundColor: THEME.colors.primaryDark,
+  },
+  heroHeaderCancelled: {
+    backgroundColor: '#7F1D1D',
   },
   topBar: {
     flexDirection: 'row',
@@ -524,4 +685,89 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   doneBtnText: { fontFamily: THEME.font, color: '#FFFFFF', fontWeight: '700', fontSize: rf(16) },
+  refundBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: THEME.radius.lg,
+    padding: 14,
+    marginBottom: 14,
+  },
+  refundBannerTitle: { fontFamily: THEME.font, fontSize: rf(15), fontWeight: '800' },
+  refundBannerSub: {
+    fontFamily: THEME.font,
+    fontSize: rf(13.5),
+    color: THEME.colors.inkSecondary,
+    lineHeight: rlh(19),
+    marginTop: 2,
+  },
+  requestRefundBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: IS_NATIVE_MOBILE ? 52 : 48,
+    borderRadius: 14,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    marginBottom: 10,
+  },
+  requestRefundText: { fontFamily: THEME.font, fontSize: rf(15), fontWeight: '700', color: THEME.colors.ink },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(10, 37, 51, 0.54)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 22,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: THEME.colors.surface,
+    borderRadius: 22,
+    padding: 22,
+  },
+  modalTitle: { fontFamily: THEME.font, fontSize: rf(20), fontWeight: '800', color: THEME.colors.ink },
+  modalSub: {
+    fontFamily: THEME.font,
+    fontSize: rf(14),
+    color: THEME.colors.inkMuted,
+    lineHeight: rlh(20),
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  modalInput: {
+    fontFamily: THEME.font,
+    backgroundColor: THEME.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 92,
+    fontSize: rf(15),
+    color: THEME.colors.ink,
+    marginBottom: 14,
+  },
+  modalBtnRow: { flexDirection: 'row', gap: 10 },
+  modalCancelBtn: {
+    flex: 1,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.canvasAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCancelText: { fontFamily: THEME.font, fontSize: rf(15), fontWeight: '700', color: THEME.colors.inkSecondary },
+  modalSubmitBtn: {
+    flex: 1,
+    height: IS_NATIVE_MOBILE ? 50 : 46,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalSubmitText: { fontFamily: THEME.font, fontSize: rf(15), fontWeight: '700', color: '#FFFFFF' },
 });
