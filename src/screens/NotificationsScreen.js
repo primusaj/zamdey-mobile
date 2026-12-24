@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '../navigation/Navigator';
 import { NotificationContext } from '../context/NotificationContext';
@@ -36,14 +37,13 @@ export default function NotificationsScreen() {
     refreshNotifications,
     enablePushNotifications,
     disablePushNotifications,
-    sendTestPush,
     markAsRead,
     markAllRead,
   } = notifCtx;
 
   const [loading, setLoading] = useState(notifications.length === 0);
   const [refreshing, setRefreshing] = useState(false);
-  const [testingPush, setTestingPush] = useState(false);
+  const [togglingPush, setTogglingPush] = useState(false);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -76,23 +76,16 @@ export default function NotificationsScreen() {
   };
 
   const handleTogglePush = async () => {
-    if (pushEnabled) {
-      await disablePushNotifications?.();
-    } else {
-      await enablePushNotifications?.();
-    }
-  };
-
-  const handleSendTest = async () => {
-    if (testingPush) return;
-    setTestingPush(true);
+    if (togglingPush) return;
+    setTogglingPush(true);
     try {
-      if (!pushEnabled) {
+      if (pushEnabled) {
+        await disablePushNotifications?.();
+      } else {
         await enablePushNotifications?.();
       }
-      await sendTestPush?.();
     } finally {
-      setTestingPush(false);
+      setTogglingPush(false);
     }
   };
 
@@ -149,58 +142,62 @@ export default function NotificationsScreen() {
           ListHeaderComponent={
             <View style={styles.pushCard}>
               <View style={styles.pushTopRow}>
-                <View style={styles.pushIconWrap}>
+                <View
+                  style={[
+                    styles.pushIconWrap,
+                    !pushEnabled && { backgroundColor: THEME.colors.canvasAlt },
+                  ]}
+                >
                   <AppIcon
-                    name="bell-ring-outline"
+                    name={pushEnabled ? 'bell-ring-outline' : 'bell-outline'}
                     size={20}
                     color={pushEnabled ? THEME.colors.primaryDark : THEME.colors.ink}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.pushTitle}>
-                    {pushEnabled ? 'Push Notifications Active' : 'Enable Push Notifications'}
+                    {pushEnabled ? 'Order Alerts Active' : 'Turn On Order Alerts'}
                   </Text>
                   <Text style={styles.pushSub}>
                     {pushPermission === 'denied'
-                      ? 'Notifications are blocked in your browser settings.'
+                      ? Platform.OS === 'web'
+                        ? 'Notifications are blocked in your browser settings.'
+                        : 'Notifications are off in your device settings.'
                       : pushEnabled
-                        ? 'Instant alerts enabled for orders, payments & support.'
-                        : 'Get real-time alerts when your food status or payment updates.'}
+                        ? 'Instant alerts for kitchen prep, delivery & payments.'
+                        : 'Get real-time updates when your order status or payment changes.'}
                   </Text>
                 </View>
               </View>
 
-              <View style={styles.pushBtnRow}>
-                <ScaleButton
-                  style={[
-                    styles.pushToggleBtn,
-                    pushEnabled ? styles.pushPauseBtn : styles.pushEnableBtn,
-                  ]}
-                  onPress={handleTogglePush}
-                >
+              <ScaleButton
+                style={[
+                  styles.pushToggleBtn,
+                  pushEnabled ? styles.pushPauseBtn : styles.pushEnableBtn,
+                ]}
+                onPress={handleTogglePush}
+                disabled={togglingPush}
+              >
+                {togglingPush ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={pushEnabled ? THEME.colors.ink : THEME.colors.white}
+                  />
+                ) : (
                   <Text
                     style={[
                       styles.pushToggleText,
                       pushEnabled && { color: THEME.colors.ink },
                     ]}
                   >
-                    {pushEnabled ? 'Pause Alerts' : 'Turn On Push'}
+                    {pushEnabled
+                      ? 'Pause Alerts'
+                      : pushPermission === 'denied'
+                        ? 'Check Permission Again'
+                        : 'Enable Notifications'}
                   </Text>
-                </ScaleButton>
-
-                <TouchableOpacity
-                  style={styles.testPushBtn}
-                  onPress={handleSendTest}
-                  disabled={testingPush}
-                  activeOpacity={0.75}
-                >
-                  {testingPush ? (
-                    <ActivityIndicator size="small" color={THEME.colors.ink} />
-                  ) : (
-                    <Text style={styles.testPushText}>Test Alert</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
+                )}
+              </ScaleButton>
             </View>
           }
           ListEmptyComponent={
@@ -293,9 +290,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
     lineHeight: rlh(20),
   },
-  pushBtnRow: { flexDirection: 'row', gap: 10 },
   pushToggleBtn: {
-    flex: 1,
+    width: '100%',
     height: IS_NATIVE_MOBILE ? 50 : 46,
     borderRadius: THEME.radius.md,
     alignItems: 'center',
@@ -306,22 +302,6 @@ const styles = StyleSheet.create({
   pushToggleText: {
     fontFamily: THEME.font,
     color: THEME.colors.white,
-    fontSize: rf(15),
-    fontWeight: '700',
-  },
-  testPushBtn: {
-    paddingHorizontal: 16,
-    height: IS_NATIVE_MOBILE ? 50 : 46,
-    borderRadius: THEME.radius.md,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: THEME.colors.surface,
-  },
-  testPushText: {
-    fontFamily: THEME.font,
-    color: THEME.colors.ink,
     fontSize: rf(15),
     fontWeight: '700',
   },

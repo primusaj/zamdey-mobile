@@ -7,7 +7,6 @@ import {
   markAllNotificationsAsRead,
   registerPushToken,
   unregisterPushToken,
-  sendTestNotification,
 } from '../api/client';
 import { AuthContext } from './AuthContext';
 import { FeedbackContext } from './FeedbackContext';
@@ -86,11 +85,12 @@ export const NotificationProvider = ({ children }) => {
     const res = await getUserNotifications();
     if (!res || !res.success) return [];
 
-    const incoming = Array.isArray(res.notifications) ? res.notifications : [];
+    const rawIncoming = Array.isArray(res.notifications) ? res.notifications : [];
+    const incoming = rawIncoming.filter(
+      (n) => n && !String(n.id || '').startsWith('notif-test-'),
+    );
     setNotifications(incoming);
-    if (typeof res.unreadCount === 'number') {
-      setUnreadCount(res.unreadCount);
-    }
+    setUnreadCount(incoming.filter((n) => !n.is_read).length);
 
     if (!initializedRef.current) {
       for (const n of incoming) {
@@ -141,13 +141,21 @@ export const NotificationProvider = ({ children }) => {
     if (!res.granted) {
       setPushEnabled(false);
       await setPushEnabledPreference(false);
+      const isWeb = Platform.OS === 'web';
       if (res.permission === 'denied') {
         feedback?.showAlert?.(
           'Notifications Blocked',
-          'Browser notifications are blocked for this site. Please allow notifications in your browser settings to receive push alerts.',
+          isWeb
+            ? 'Browser notifications are blocked for this site. Please allow notifications in your browser settings to receive order updates.'
+            : 'Notifications are turned off for Zamdey. Please allow notifications in your device settings to receive order updates.',
         );
       } else {
-        feedback?.showToast?.('Push notifications are not supported in this browser.', 'error');
+        feedback?.showToast?.(
+          isWeb
+            ? 'Push notifications are not supported in this browser.'
+            : 'Push notifications are unavailable on this device.',
+          'error',
+        );
       }
       return false;
     }
@@ -158,12 +166,7 @@ export const NotificationProvider = ({ children }) => {
       setPushToken(res.token);
       await registerPushToken({ token: res.token, platform: Platform.OS });
     }
-    await dispatchDevicePush({
-      title: 'Zamdey Push Notifications Enabled',
-      body: 'You will receive real-time alerts for orders, Mobile Money payments, and support updates.',
-      tag: 'zamdey-push-enabled',
-    });
-    feedback?.showToast?.('Push notifications enabled!', 'success');
+    feedback?.showToast?.('Order alerts enabled!', 'success');
     return true;
   };
 
@@ -174,28 +177,7 @@ export const NotificationProvider = ({ children }) => {
     if (pushToken) {
       await unregisterPushToken(pushToken);
     }
-    feedback?.showToast?.('Push notifications paused');
-  };
-
-  const sendTestPush = async () => {
-    const created = await sendTestNotification();
-    if (created?.notification) {
-      const n = created.notification;
-      seenIdsRef.current.add(String(n.id));
-      await persistSeenIds();
-      setNotifications((prev) => [n, ...prev]);
-      setUnreadCount((c) => c + 1);
-      if (pushEnabledRef.current) {
-        await dispatchDevicePush({
-          title: n.title,
-          body: n.body,
-          tag: String(n.id),
-        });
-      }
-      feedback?.showToast?.('Test notification sent!', 'success');
-      return true;
-    }
-    return false;
+    feedback?.showToast?.('Notifications paused');
   };
 
   const markAsRead = async (id) => {
@@ -225,7 +207,6 @@ export const NotificationProvider = ({ children }) => {
         refreshNotifications,
         enablePushNotifications,
         disablePushNotifications,
-        sendTestPush,
         markAsRead,
         markAllRead,
       }}

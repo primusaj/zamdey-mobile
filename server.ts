@@ -2210,12 +2210,10 @@ app.get('/api/notifications', async (req, res) => {
     });
     if (upstream?.ok) {
       const upstreamNotifs = Array.isArray(upstream.json?.notifications)
-        ? upstream.json.notifications
+        ? upstream.json.notifications.filter((n: any) => !String(n?.id || '').startsWith('notif-test-'))
         : [];
-      const localTestNotifs = notificationsList.filter((n) => n.auth_hash === tokenHash);
-      const merged = [...localTestNotifs, ...upstreamNotifs];
-      const unreadCount = merged.filter((n) => !n.is_read).length;
-      return res.json({ ...upstream.json, notifications: merged, unreadCount });
+      const unreadCount = upstreamNotifs.filter((n: any) => !n.is_read).length;
+      return res.json({ ...upstream.json, notifications: upstreamNotifs, unreadCount });
     }
     if (upstream) return res.status(upstream.status).json(upstream.json);
   }
@@ -2230,6 +2228,9 @@ app.get('/api/notifications', async (req, res) => {
   );
 
   const relevant = notificationsList.filter((n) => {
+    if (String(n.id || '').startsWith('notif-test-')) {
+      return false;
+    }
     if (UPSTREAM_BACKEND && (n.id === 'notif-1' || n.id === 'notif-2')) {
       return false;
     }

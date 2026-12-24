@@ -53,10 +53,17 @@ export default function RemoteImage({
     );
   }
 
+  const flatImgStyle = StyleSheet.flatten(style) || {};
+  const { resizeMode: _imgResizeMode, ...cleanImgStyle } = flatImgStyle;
+
   return (
     <Image
       source={{ uri: activeUri }}
-      style={style}
+      style={[
+        styles.imageBase,
+        cleanImgStyle,
+        { backgroundColor: fallbackBgColor },
+      ]}
       resizeMode={resizeMode}
       onError={() => {
         if (!primaryFailed && uri && activeUri === uri) {
@@ -70,6 +77,10 @@ export default function RemoteImage({
 }
 
 const styles = StyleSheet.create({
+  imageBase: {
+    width: '100%',
+    height: '100%',
+  },
   fallback: {
     alignItems: 'center',
     justifyContent: 'center',

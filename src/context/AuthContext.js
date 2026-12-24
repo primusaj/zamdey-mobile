@@ -97,6 +97,8 @@ export const AuthProvider = ({ children }) => {
       ['token', authToken],
       ['hasOpenedApp', 'true'],
       ['hasSeenOnboarding', 'true'],
+      ['zamdey_onboarding_v1_slides_seen', 'true'],
+      ['zamdey_onboarding_v1_done', 'true'],
     ]);
     return response;
   };
@@ -138,6 +140,8 @@ export const AuthProvider = ({ children }) => {
       ['user', JSON.stringify(newUser)],
       ['hasOpenedApp', 'true'],
       ['hasSeenOnboarding', 'true'],
+      ['zamdey_onboarding_v1_slides_seen', 'true'],
+      ['zamdey_onboarding_v1_done', 'true'],
     ];
     if (authToken) pairs.push(['token', authToken]);
     await AsyncStorage.multiSet(pairs);

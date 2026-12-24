@@ -141,23 +141,31 @@ export default function SeeAllScreen() {
                 <RemoteImage
                   uri={media}
                   style={styles.mealImage}
+                  resizeMode="cover"
                   fallbackIcon="food"
-                  fallbackIconSize={32}
+                  fallbackIconSize={28}
                 />
                 <View style={styles.heartContainer}>
-                  <AnimatedHeart item={item} size={18} />
+                  <AnimatedHeart item={item} size={15} />
                 </View>
               </View>
               <View style={styles.mealContent}>
-                <Text style={styles.mealName} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={styles.mealDesc} numberOfLines={1}>
-                  {item.restaurant_name ? `${item.restaurant_name} · ` : ''}
-                  {item.category || 'Dish'} · ★ {item.rating || 4.5}
-                </Text>
+                <View>
+                  <Text style={styles.mealName} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <Text style={styles.mealDesc} numberOfLines={1}>
+                    {item.restaurant_name ? `${item.restaurant_name} · ` : ''}
+                    {item.category || 'Dish'} · ★ {item.rating || 4.5}
+                  </Text>
+                  {item.description ? (
+                    <Text style={styles.mealSnippet} numberOfLines={1}>
+                      {item.description}
+                    </Text>
+                  ) : null}
+                </View>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.mealPrice}>
+                  <Text style={styles.mealPrice} numberOfLines={1}>
                     {Number(item.price).toLocaleString()} XAF
                   </Text>
                   <TouchableOpacity
@@ -265,50 +273,75 @@ const styles = StyleSheet.create({
     ...TABULAR_NUMS,
   },
   mealCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: THEME.radius.lg,
     backgroundColor: THEME.colors.surface,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    overflow: 'hidden',
-    marginBottom: 16,
+    padding: 12,
+    gap: 13,
+    marginBottom: 12,
   },
   mealImageContainer: {
-    height: 170,
-    width: '100%',
+    width: 108,
+    height: 108,
+    borderRadius: THEME.radius.md,
+    overflow: 'hidden',
     position: 'relative',
+    flexShrink: 0,
     backgroundColor: THEME.colors.surfaceSubtle,
   },
-  mealImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  mealImage: { width: '100%', height: '100%' },
   mealImageFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  heartContainer: { position: 'absolute', top: 10, right: 10 },
-  mealContent: { padding: 15 },
+  heartContainer: { position: 'absolute', top: 6, right: 6 },
+  mealContent: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 108,
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
   mealName: {
     fontFamily: THEME.font,
-    fontSize: rf(18),
+    fontSize: rf(16.5),
     fontWeight: '700',
     color: THEME.colors.ink,
+    textTransform: 'capitalize',
   },
   mealDesc: {
     fontFamily: THEME.font,
-    fontSize: rf(14),
+    fontSize: rf(13),
     color: THEME.colors.inkMuted,
-    marginTop: 3,
-    marginBottom: 10,
+    marginTop: 2,
+    ...TABULAR_NUMS,
   },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  mealSnippet: {
+    fontFamily: THEME.font,
+    fontSize: rf(13),
+    color: THEME.colors.inkSecondary,
+    marginTop: 4,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+  },
   mealPrice: {
     fontFamily: THEME.font,
     flex: 1,
+    minWidth: 0,
     marginRight: 8,
-    fontSize: rf(17.5),
+    fontSize: rf(16),
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,
   },
   addBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 13,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',

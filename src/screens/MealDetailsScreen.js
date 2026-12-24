@@ -190,12 +190,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   imageContainer: {
-    height: 296,
     width: '100%',
+    aspectRatio: 1,
+    maxHeight: 400,
     position: 'relative',
     backgroundColor: THEME.colors.surfaceSubtle,
+    overflow: 'hidden',
   },
-  mealImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  mealImage: { width: '100%', height: '100%' },
   mealImageFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   topBar: {
     position: 'absolute',

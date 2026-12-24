@@ -1,7 +1,6 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppStatusBar from './src/components/AppStatusBar';
 import { NavigationProvider, useNavState } from './src/navigation/Navigator';
 import { FeedbackProvider } from './src/context/FeedbackContext';
@@ -44,13 +43,6 @@ function MainTabs() {
   const favCount = favorites.length;
   const { keyboardVisible } = useKeyboardStatus();
   const hideTabBar = keyboardVisible && Platform.OS !== 'web';
-
-  useEffect(() => {
-    AsyncStorage.multiSet([
-      ['hasOpenedApp', 'true'],
-      ['hasSeenOnboarding', 'true'],
-    ]).catch(() => {});
-  }, []);
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -190,92 +182,34 @@ function ScreenRouter() {
     }
   };
 
+  const useLightStatusBar = current?.name === 'Splash' || current?.name === 'Onboarding';
+
   return (
     <View style={styles.screenShell}>
-      <AppStatusBar style={current?.name === 'Splash' ? 'light' : 'dark'} />
+      <AppStatusBar style={useLightStatusBar ? 'light' : 'dark'} />
       {renderScreen()}
     </View>
   );
 }
 
-function resolveInitialRouteFromEntries(entries) {
-  const map = Object.fromEntries(entries || []);
-  const hasUser = Boolean(map.user && map.token);
-  const hasOpened = map.hasOpenedApp === 'true';
-  const hasLocation = Boolean(map.userLocation);
-  const hasOnboarded = map.hasSeenOnboarding === 'true';
-
-  if (hasUser || hasOpened || hasLocation) {
-    return 'MainTabs';
-  }
-  if (hasOnboarded) {
-    return 'LocationPermission';
-  }
-  return 'Splash';
-}
-
-function resolveInitialRouteSync() {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.localStorage) {
-    return null;
-  }
-  try {
-    return resolveInitialRouteFromEntries([
-      ['user', window.localStorage.getItem('user')],
-      ['token', window.localStorage.getItem('token')],
-      ['hasOpenedApp', window.localStorage.getItem('hasOpenedApp')],
-      ['hasSeenOnboarding', window.localStorage.getItem('hasSeenOnboarding')],
-      ['userLocation', window.localStorage.getItem('userLocation')],
-    ]);
-  } catch {
-    return 'Splash';
-  }
-}
-
 export default function App() {
-  const [initialRoute, setInitialRoute] = useState(() => resolveInitialRouteSync());
-
-  useEffect(() => {
-    if (initialRoute) return;
-    let mounted = true;
-    AsyncStorage.multiGet([
-      'user',
-      'token',
-      'hasOpenedApp',
-      'hasSeenOnboarding',
-      'userLocation',
-    ])
-      .then((entries) => {
-        if (mounted) {
-          setInitialRoute(resolveInitialRouteFromEntries(entries));
-        }
-      })
-      .catch(() => {
-        if (mounted) setInitialRoute('Splash');
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [initialRoute]);
-
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.portalBackdrop} edges={['top', 'bottom']}>
         <View style={styles.mobileFrame}>
-          {initialRoute ? (
-            <FeedbackProvider>
-              <AuthProvider>
-                <FavoritesProvider>
-                  <CartProvider>
-                    <NotificationProvider>
-                      <NavigationProvider initialRouteName={initialRoute}>
-                        <ScreenRouter />
-                      </NavigationProvider>
-                    </NotificationProvider>
-                  </CartProvider>
-                </FavoritesProvider>
-              </AuthProvider>
-            </FeedbackProvider>
-          ) : null}
+          <FeedbackProvider>
+            <AuthProvider>
+              <FavoritesProvider>
+                <CartProvider>
+                  <NotificationProvider>
+                    <NavigationProvider initialRouteName="Splash">
+                      <ScreenRouter />
+                    </NavigationProvider>
+                  </NotificationProvider>
+                </CartProvider>
+              </FavoritesProvider>
+            </AuthProvider>
+          </FeedbackProvider>
         </View>
       </SafeAreaView>
     </SafeAreaProvider>

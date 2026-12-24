@@ -403,14 +403,6 @@ export default function HomeScreen() {
     });
   };
 
-  const chunkMeals = (meals) => {
-    const chunks = [];
-    for (let i = 0; i < meals.length; i += 2) {
-      chunks.push(meals.slice(i, i + 2));
-    }
-    return chunks;
-  };
-
   const handleSeeAll = (section) => {
     navigation.navigate('SeeAll', {
       title: section === 'Meals' ? 'Popular Dishes' : 'Approved Kitchens',
@@ -421,6 +413,11 @@ export default function HomeScreen() {
 
   const filteredMeals = mixMealsAcrossVendors(filterList(popularMeals), { userZoneId });
   const filteredRestaurants = filterList(allRestaurants);
+  const homeMeals = filteredMeals.slice(0, 6);
+  const mealRows = [];
+  for (let i = 0; i < homeMeals.length; i += 2) {
+    mealRows.push(homeMeals.slice(i, i + 2));
+  }
   const displayedPromos = dynamicPromos.length > 0 ? dynamicPromos : PLACEHOLDER_PROMOS;
   const displayedCategories =
     dynamicCategories.length > 0 ? dynamicCategories : PLACEHOLDER_CATEGORIES;
@@ -687,55 +684,48 @@ export default function HomeScreen() {
 
           {loading ? (
             <ActivityIndicator color={THEME.colors.primary} style={{ marginVertical: 24 }} />
+          ) : mealRows.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>No matching dishes available.</Text>
+            </View>
           ) : (
-            <FlatList
-              data={chunkMeals(filteredMeals)}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING }}
-              keyExtractor={(_, index) => index.toString()}
-              ListEmptyComponent={
-                <View style={styles.emptyCard}>
-                  <Text style={styles.emptyText}>No matching dishes available.</Text>
-                </View>
-              }
-              renderItem={({ item: columnMeals }) => (
-                <View style={{ marginRight: 14 }}>
-                  {columnMeals.map((meal, mealIndex) => (
+            <View style={styles.mealsGrid}>
+              {mealRows.map((row, rowIndex) => (
+                <View key={`row-${rowIndex}`} style={styles.mealsGridRow}>
+                  {row.map((meal) => (
                     <ScaleButton
                       key={meal.menu_item_id}
                       onPress={() => navigation.navigate('MealDetails', { meal })}
-                      style={[
-                        styles.mealCard,
-                        CARD_SHADOW,
-                        mealIndex === 0 && { marginBottom: 14 },
-                      ]}
+                      style={[styles.mealCard, CARD_SHADOW]}
                     >
                       <View style={styles.mealMediaWrap}>
                         <RemoteImage
                           uri={meal.image}
                           style={styles.mealImg}
+                          resizeMode="cover"
                           fallbackIcon="food"
-                          fallbackIconSize={28}
+                          fallbackIconSize={32}
                         />
                         <View style={styles.heartWrap}>
-                          <AnimatedHeart item={meal} size={17} />
+                          <AnimatedHeart item={meal} size={16} />
                         </View>
                       </View>
 
                       <View style={styles.mealBody}>
-                        <Text style={styles.mealTitle} numberOfLines={1}>
-                          {meal.name}
-                        </Text>
-                        <Text style={styles.mealRestaurant} numberOfLines={1}>
-                          {meal.restaurant_name}
-                        </Text>
-                        <Text style={styles.mealMetaLine} numberOfLines={1}>
-                          ★ {meal.rating} · {meal.prep_time}
-                        </Text>
+                        <View style={styles.mealCopyTop}>
+                          <Text style={styles.mealTitle} numberOfLines={1}>
+                            {meal.name}
+                          </Text>
+                          <Text style={styles.mealRestaurant} numberOfLines={1}>
+                            {meal.restaurant_name}
+                          </Text>
+                          <Text style={styles.mealMetaLine} numberOfLines={1}>
+                            ★ {meal.rating} · {meal.prep_time}
+                          </Text>
+                        </View>
 
                         <View style={styles.mealFooter}>
-                          <Text style={styles.mealPrice}>
+                          <Text style={styles.mealPrice} numberOfLines={1}>
                             {Number(meal.price).toLocaleString()} XAF
                           </Text>
                           <TouchableOpacity
@@ -759,9 +749,10 @@ export default function HomeScreen() {
                       </View>
                     </ScaleButton>
                   ))}
+                  {row.length === 1 && <View style={styles.mealCardSpacer} />}
                 </View>
-              )}
-            />
+              ))}
+            </View>
           )}
         </View>
 
@@ -1124,24 +1115,37 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: THEME.colors.primaryDark,
   },
+  mealsGrid: {
+    paddingHorizontal: SCREEN_PADDING,
+    gap: 12,
+  },
+  mealsGridRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 12,
+  },
   mealCard: {
-    width: IS_NATIVE_MOBILE ? 202 : 184,
+    flex: 1,
+    minWidth: 0,
     backgroundColor: THEME.colors.surface,
     borderRadius: THEME.radius.lg,
     borderWidth: 1,
     borderColor: THEME.colors.border,
     overflow: 'hidden',
   },
+  mealCardSpacer: {
+    flex: 1,
+  },
   mealMediaWrap: {
-    height: 118,
     width: '100%',
+    aspectRatio: 1,
     backgroundColor: THEME.colors.surfaceSubtle,
     position: 'relative',
+    overflow: 'hidden',
   },
   mealImg: {
     width: '100%',
     height: '100%',
-    resizeMode: 'cover',
   },
   mealImgFallback: {
     flex: 1,
@@ -1155,29 +1159,34 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   mealBody: {
-    padding: 13,
+    flex: 1,
+    padding: 12,
+    justifyContent: 'space-between',
+  },
+  mealCopyTop: {
+    marginBottom: 10,
   },
   mealTitle: {
     fontFamily: THEME.font,
-    fontSize: rf(16.5),
-    lineHeight: rlh(22),
+    fontSize: rf(15.5),
+    lineHeight: rlh(21),
     fontWeight: '700',
     color: THEME.colors.ink,
+    textTransform: 'capitalize',
   },
   mealRestaurant: {
     fontFamily: THEME.font,
-    fontSize: rf(13.5),
+    fontSize: rf(13),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
     marginTop: 2,
   },
   mealMetaLine: {
     fontFamily: THEME.font,
-    fontSize: rf(13),
+    fontSize: rf(12.5),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
     marginTop: 4,
-    marginBottom: 11,
     ...TABULAR_NUMS,
   },
   mealFooter: {
@@ -1188,8 +1197,9 @@ const styles = StyleSheet.create({
   },
   mealPrice: {
     flex: 1,
+    minWidth: 0,
     fontFamily: THEME.font,
-    fontSize: rf(16),
+    fontSize: rf(15),
     fontWeight: '800',
     color: THEME.colors.primaryDark,
     ...TABULAR_NUMS,

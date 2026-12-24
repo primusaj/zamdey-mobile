@@ -50,6 +50,8 @@ export default function ManualLocationScreen() {
       ['userLocation', JSON.stringify(locObj)],
       ['hasOpenedApp', 'true'],
       ['hasSeenOnboarding', 'true'],
+      ['zamdey_onboarding_v1_slides_seen', 'true'],
+      ['zamdey_onboarding_v1_done', 'true'],
     ]);
     navigation.replace('MainTabs');
   };
