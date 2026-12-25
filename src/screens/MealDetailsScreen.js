@@ -5,8 +5,8 @@ import {
   TouchableOpacity,
   Text,
   ScrollView,
-  SafeAreaView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '../navigation/Navigator';
 import { CartContext } from '../context/CartContext';
 import ScaleButton from '../components/ScaleButton';
@@ -26,7 +26,7 @@ export default function MealDetailsScreen() {
 
   if (!meal) {
     return (
-      <SafeAreaView style={styles.errorContainer}>
+      <SafeAreaView style={styles.errorContainer} edges={[]}>
         <Text style={styles.errorText}>Dish details could not be loaded.</Text>
         <TouchableOpacity style={styles.backLink} onPress={() => navigation.goBack()}>
           <Text style={styles.backLinkText}>Go Back</Text>
@@ -51,7 +51,7 @@ export default function MealDetailsScreen() {
   const media = pickMediaUrl(meal, ['image', 'image_url', 'photo_url']);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 112 }}>
         <View style={styles.imageContainer}>
           <RemoteImage

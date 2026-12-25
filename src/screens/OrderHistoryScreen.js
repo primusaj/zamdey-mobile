@@ -8,9 +8,9 @@ import {
   TextInput,
   ActivityIndicator,
   RefreshControl,
-  SafeAreaView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { getOrderHistory, getMenu, lookupOrderByReference, saveGuestOrderRecord } from '../api/client';
@@ -115,7 +115,7 @@ export default function OrderHistoryScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScreenHeader
         title={user ? 'Order History' : 'Track & My Orders'}
         onBack={() => navigation.goBack()}

@@ -8,9 +8,9 @@ import {
   Modal,
   TextInput,
   ActivityIndicator,
-  SafeAreaView,
   Linking,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
@@ -129,7 +129,7 @@ export default function ProfileScreen() {
 
   if (!user) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <View style={styles.guestContainer}>
           <View style={styles.guestLogoFrame}>
             <ZamdeyLogo variant="full-light" width={82} />
@@ -178,7 +178,7 @@ export default function ProfileScreen() {
   const initial = displayName.charAt(0).toUpperCase();
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.pageTitleRow}>
           <Text style={styles.pageTitle}>Profile</Text>
@@ -271,7 +271,7 @@ export default function ProfileScreen() {
               title="Privacy Policy"
               subtitle="How Zamdey handles your data"
               onPress={() =>
-                Linking.openURL('https://zamdey.com/privacy').catch(() =>
+                Linking.openURL('https://www.zamdey.com/privacy-policy').catch(() =>
                   feedback?.showToast?.('Could not open Privacy Policy.', 'error'),
                 )
               }

@@ -8,9 +8,9 @@ import {
   TextInput,
   ActivityIndicator,
   Linking,
-  SafeAreaView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
@@ -219,7 +219,7 @@ export default function SupportScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScreenHeader title="Help & Complaints" onBack={() => navigation.goBack()} />
 
       <KeyboardSafeView>

@@ -9,9 +9,9 @@ import {
   Text,
   ActivityIndicator,
   RefreshControl,
-  SafeAreaView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useFocusEffect } from '../navigation/Navigator';
 
@@ -469,7 +469,7 @@ export default function HomeScreen() {
   }, [activeFilter, displayedCategories]);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       {/* Top Location & Notification Bar */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -636,6 +636,7 @@ export default function HomeScreen() {
                         <RemoteImage
                           uri={promoImg}
                           style={styles.promoMediaImg}
+                          resizeMode="cover"
                           fallbackIcon={item.icon || 'silverware-fork-knife'}
                           fallbackIconSize={28}
                           fallbackIconColor={lightSurface ? THEME.colors.primaryDark : '#FFFFFF'}
@@ -855,6 +856,7 @@ export default function HomeScreen() {
                           uri={item.image}
                           fallbackUri={item.logo}
                           style={styles.resBannerImg}
+                          resizeMode="cover"
                           fallbackIcon="store"
                           fallbackIconSize={36}
                           fallbackBgColor={THEME.colors.ink}
@@ -1099,7 +1101,6 @@ const styles = StyleSheet.create({
   promoMediaImg: {
     width: '100%',
     height: '100%',
-    resizeMode: 'cover',
   },
   promoMediaFallback: {
     flex: 1,
@@ -1298,7 +1299,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
-    resizeMode: 'cover',
   },
   resBannerFallback: {
     flex: 1,

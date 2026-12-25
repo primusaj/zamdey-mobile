@@ -15,6 +15,7 @@ export default function RemoteImage({
   fallbackBgColor = THEME.colors.surfaceSubtle,
   fallbackStyle,
   retryToken = 0,
+  accessibilityLabel,
 }) {
   const candidates = useMemo(() => {
     const list = [];
@@ -53,6 +54,7 @@ export default function RemoteImage({
 
     return (
       <View
+        accessibilityLabel={accessibilityLabel}
         style={[
           styles.fallback,
           { backgroundColor: fallbackBgColor },
@@ -79,6 +81,7 @@ export default function RemoteImage({
     <Image
       key={`${failedUri}#${retryToken}`}
       source={{ uri: failedUri }}
+      accessibilityLabel={accessibilityLabel}
       style={[
         styles.imageBase,
         cleanImgStyle,

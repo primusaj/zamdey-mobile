@@ -8,8 +8,8 @@ import {
   Modal,
   TextInput,
   ActivityIndicator,
-  SafeAreaView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
@@ -94,7 +94,7 @@ export default function AddressScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScreenHeader title="Delivery Addresses" onBack={() => navigation.goBack()} />
 
       {loading && <ActivityIndicator size="small" color={THEME.colors.primary} style={{ marginTop: 12 }} />}

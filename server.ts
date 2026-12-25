@@ -697,28 +697,38 @@ app.get('/uploads/{*splat}', async (req, res) => {
     return res.status(404).json({ error: 'Invalid upload path' });
   }
 
-  if (UPSTREAM_ORIGIN) {
-    const candidateUrls = [
-      `${UPSTREAM_ORIGIN}/uploads/${encodeURI(cleanRel)}`,
-      `${UPSTREAM_ORIGIN}/api/uploads/${encodeURI(cleanRel)}`,
-    ];
-    for (const targetUrl of candidateUrls) {
-      try {
-        const upstream = await fetch(targetUrl, {
-          signal: AbortSignal.timeout(6000),
-        });
-        if (!upstream.ok) continue;
-        const ct = String(upstream.headers.get('content-type') || '');
-        const buf = Buffer.from(await upstream.arrayBuffer());
-        const detectedMime = detectImageMimeType(buf, ct);
-        if (detectedMime) {
-          res.setHeader('Content-Type', detectedMime);
-          res.setHeader('Cache-Control', 'public, max-age=3600');
-          return res.status(200).send(buf);
-        }
-      } catch {
-        // Try next candidate or return 404
+  const proxyOrigins = Array.from(
+    new Set(
+      [
+        UPSTREAM_ORIGIN,
+        'https://zamdey.com',
+        'https://api.zamdey.com',
+        'https://zamdey-backend-1.onrender.com',
+      ].filter(Boolean),
+    ),
+  );
+  const candidateUrls = [];
+  for (const origin of proxyOrigins) {
+    candidateUrls.push(`${origin}/uploads/${encodeURI(cleanRel)}`);
+    candidateUrls.push(`${origin}/api/uploads/${encodeURI(cleanRel)}`);
+  }
+
+  for (const targetUrl of candidateUrls) {
+    try {
+      const upstream = await fetch(targetUrl, {
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!upstream.ok) continue;
+      const ct = String(upstream.headers.get('content-type') || '');
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      const detectedMime = detectImageMimeType(buf, ct);
+      if (detectedMime) {
+        res.setHeader('Content-Type', detectedMime);
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        return res.status(200).send(buf);
       }
+    } catch {
+      // Try next candidate or return 404
     }
   }
 

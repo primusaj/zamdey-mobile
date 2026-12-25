@@ -1,5 +1,6 @@
 import React, { useContext } from 'react';
-import { View, FlatList, StyleSheet, Text, SafeAreaView } from 'react-native';
+import { View, FlatList, StyleSheet, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { FavoritesContext } from '../context/FavoritesContext';
 import { useNavigation } from '../navigation/Navigator';
 import ScaleButton from '../components/ScaleButton';
@@ -14,7 +15,7 @@ export default function FavoritesScreen() {
   const { favorites } = useContext(FavoritesContext);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <View style={styles.header}>
         <Text style={styles.title}>Saved dishes</Text>
         <Text style={styles.countText}>

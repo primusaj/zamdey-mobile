@@ -6,9 +6,9 @@ import {
   TouchableOpacity,
   TextInput,
   Text,
-  SafeAreaView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '../navigation/Navigator';
 import { CartContext } from '../context/CartContext';
 import ScaleButton from '../components/ScaleButton';
@@ -41,7 +41,7 @@ export default function SeeAllScreen() {
   const filteredData = isRestaurantMode ? filteredRaw : mixMealsAcrossVendors(filteredRaw);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScreenHeader
         title={title}
         subtitle={`${filteredData.length} available`}
@@ -107,13 +107,15 @@ export default function SeeAllScreen() {
                   })
                 }
               >
-                <RemoteImage
-                  uri={media}
-                  fallbackUri={logoFallback}
-                  style={styles.restImage}
-                  fallbackIcon="store"
-                  fallbackIconSize={28}
-                />
+                <View style={styles.restImageWrap}>
+                  <RemoteImage
+                    uri={media}
+                    fallbackUri={logoFallback}
+                    style={styles.restImage}
+                    fallbackIcon="store"
+                    fallbackIconSize={28}
+                  />
+                </View>
                 <View style={styles.restContent}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.restName} numberOfLines={1}>
@@ -242,7 +244,15 @@ const styles = StyleSheet.create({
     minHeight: IS_NATIVE_MOBILE ? 116 : 108,
     marginBottom: 14,
   },
-  restImage: { width: 108, minHeight: IS_NATIVE_MOBILE ? 116 : 108, alignSelf: 'stretch' },
+  restImageWrap: {
+    width: 108,
+    minHeight: IS_NATIVE_MOBILE ? 116 : 108,
+    alignSelf: 'stretch',
+    overflow: 'hidden',
+    backgroundColor: THEME.colors.surfaceSubtle,
+    flexShrink: 0,
+  },
+  restImage: { width: '100%', height: '100%' },
   restImageFallback: {
     width: 108,
     backgroundColor: THEME.colors.surfaceSubtle,

@@ -1,5 +1,6 @@
 import React, { useEffect, useContext, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, TouchableOpacity, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet, Animated, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useRoute, CommonActions } from '../navigation/Navigator';
 import { AuthContext } from '../context/AuthContext';
@@ -95,7 +96,7 @@ export default function OrderSuccessScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <View style={styles.content}>
         <Animated.View
           style={[

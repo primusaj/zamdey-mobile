@@ -210,16 +210,38 @@ const MEDIA_MIRROR_ORIGINS = [
 ];
 
 export const getMediaFallbackUrls = (url) => {
-  if (useSameOriginUploadsProxy || !url || typeof url !== 'string') return [];
+  if (!url || typeof url !== 'string') return [];
   const trimmed = url.trim();
+  const fallbacks = [];
+
+  if (trimmed.startsWith('/uploads/')) {
+    for (const origin of MEDIA_MIRROR_ORIGINS) {
+      fallbacks.push(`${origin}${trimmed}`);
+    }
+    return fallbacks;
+  }
+
   const matchedOrigin = MEDIA_MIRROR_ORIGINS.find((origin) =>
     trimmed.startsWith(`${origin}/uploads/`),
   );
   if (!matchedOrigin) return [];
   const relPath = trimmed.slice(matchedOrigin.length);
-  return MEDIA_MIRROR_ORIGINS.filter((origin) => origin !== matchedOrigin).map(
-    (origin) => `${origin}${relPath}`,
-  );
+
+  for (const origin of MEDIA_MIRROR_ORIGINS) {
+    if (origin !== matchedOrigin) {
+      fallbacks.push(`${origin}${relPath}`);
+    }
+  }
+
+  if (
+    Platform.OS === 'web' &&
+    webHostname &&
+    (isLocalDevProxy || webHostname.endsWith('.run.app') || webHostname.endsWith('.googleusercontent.com'))
+  ) {
+    fallbacks.push(relPath);
+  }
+
+  return fallbacks;
 };
 
 export const getMediaFallbackUrl = (url) => {

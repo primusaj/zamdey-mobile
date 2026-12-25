@@ -6,8 +6,8 @@ import {
   TouchableOpacity,
   Modal,
   Text,
-  SafeAreaView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
 import { CartContext } from '../context/CartContext';
@@ -39,7 +39,7 @@ export default function CartScreen() {
   const restaurantName = cartItems[0]?.restaurant_name;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScreenHeader
         title="Your Basket"
         subtitle={restaurantName || undefined}

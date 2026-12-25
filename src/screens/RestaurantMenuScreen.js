@@ -10,9 +10,9 @@ import {
   Modal,
   Linking,
   ActivityIndicator,
-  SafeAreaView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useRoute } from '../navigation/Navigator';
 import { CartContext } from '../context/CartContext';
@@ -235,7 +235,7 @@ export default function RestaurantMenuScreen() {
 
   if (loading || !restaurant) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
+      <SafeAreaView style={styles.loadingContainer} edges={[]}>
         <ActivityIndicator size="large" color={THEME.colors.primary} />
         <Text style={styles.loadingText}>Loading kitchen menu...</Text>
       </SafeAreaView>
@@ -243,7 +243,7 @@ export default function RestaurantMenuScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <KeyboardSafeView>
         <ScrollView
           ref={scrollViewRef}
@@ -257,6 +257,7 @@ export default function RestaurantMenuScreen() {
             uri={restaurant.image}
             fallbackUri={restaurant.logo}
             style={styles.heroImage}
+            resizeMode="cover"
             fallbackIcon="chef-hat"
             fallbackIconSize={44}
             fallbackIconColor="rgba(255,255,255,0.45)"
@@ -299,6 +300,7 @@ export default function RestaurantMenuScreen() {
           <View style={styles.brandRow}>
             <RemoteImage
               uri={restaurant.logo}
+              fallbackUri={restaurant.image}
               style={styles.brandLogo}
               fallbackIcon="store"
               fallbackIconSize={24}
@@ -778,7 +780,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     backgroundColor: THEME.colors.ink,
   },
-  heroImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  heroImage: { width: '100%', height: '100%' },
   heroImageFallback: {
     flex: 1,
     alignItems: 'center',

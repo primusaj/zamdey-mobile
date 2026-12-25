@@ -7,10 +7,10 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Linking,
-  SafeAreaView,
   Modal,
   TextInput,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, CommonActions } from '../navigation/Navigator';
 import { trackOrderStatus } from '../api/client';
 import {
@@ -320,7 +320,7 @@ export default function TrackOrderScreen() {
 
   if (loading && !order) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
+      <SafeAreaView style={styles.loadingContainer} edges={[]}>
         <ActivityIndicator size="large" color={THEME.colors.primary} />
         <Text style={styles.loadingText}>Loading live order status...</Text>
       </SafeAreaView>
@@ -329,7 +329,7 @@ export default function TrackOrderScreen() {
 
   if (!order) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
+      <SafeAreaView style={styles.loadingContainer} edges={[]}>
         <AppIcon name="moped" size={50} color={THEME.colors.inkSubtle} />
         <Text style={styles.emptyTitle}>No active order found</Text>
         <ScaleButton style={[styles.doneBtn, { marginTop: 20, width: 220 }]} onPress={handleDone}>
@@ -365,7 +365,7 @@ export default function TrackOrderScreen() {
   const refundAmt = Number(order.refund_amount || 0);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <View
         style={[
           styles.heroHeader,

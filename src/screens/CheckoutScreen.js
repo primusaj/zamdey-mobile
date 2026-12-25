@@ -8,10 +8,10 @@ import {
   Modal,
   ActivityIndicator,
   Text,
-  SafeAreaView,
   Linking,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useRoute, useFocusEffect } from '../navigation/Navigator';
 import { CartContext, resolveRestaurantId } from '../context/CartContext';
@@ -607,7 +607,7 @@ export default function CheckoutScreen() {
   const totalItemsCount = cartItems.reduce((s, i) => s + Number(i.quantity || 1), 0);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScreenHeader
         title="Checkout"
         subtitle={displayRestaurantName}
