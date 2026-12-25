@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Image, StyleSheet } from 'react-native';
 import AppIcon from './AppIcon';
 import { THEME } from '../constants/theme';
+import { normalizeMediaUrl, getMediaFallbackUrl } from '../api/client';
 
 export default function RemoteImage({
   uri,
@@ -14,20 +15,27 @@ export default function RemoteImage({
   fallbackBgColor = THEME.colors.surfaceSubtle,
   fallbackStyle,
 }) {
-  const [primaryFailed, setPrimaryFailed] = useState(false);
-  const [secondaryFailed, setSecondaryFailed] = useState(false);
-
-  useEffect(() => {
-    setPrimaryFailed(false);
-    setSecondaryFailed(false);
+  const candidates = useMemo(() => {
+    const list = [];
+    const pushUnique = (val) => {
+      const normalized = normalizeMediaUrl(val, null);
+      if (normalized && !list.includes(normalized)) list.push(normalized);
+      const mirror = getMediaFallbackUrl(normalized);
+      if (mirror && !list.includes(mirror)) list.push(mirror);
+    };
+    pushUnique(uri);
+    pushUnique(fallbackUri);
+    return list;
   }, [uri, fallbackUri]);
 
-  const activeUri =
-    !primaryFailed && uri
-      ? uri
-      : !secondaryFailed && fallbackUri && fallbackUri !== uri
-        ? fallbackUri
-        : null;
+  const candidatesKey = candidates.join('|');
+  const [candidateIndex, setCandidateIndex] = useState(0);
+
+  useEffect(() => {
+    setCandidateIndex(0);
+  }, [candidatesKey]);
+
+  const activeUri = candidateIndex < candidates.length ? candidates[candidateIndex] : null;
 
   if (!activeUri) {
     const flatStyle = StyleSheet.flatten(style) || {};
@@ -66,11 +74,7 @@ export default function RemoteImage({
       ]}
       resizeMode={resizeMode}
       onError={() => {
-        if (!primaryFailed && uri && activeUri === uri) {
-          setPrimaryFailed(true);
-        } else {
-          setSecondaryFailed(true);
-        }
+        setCandidateIndex((prev) => prev + 1);
       }}
     />
   );

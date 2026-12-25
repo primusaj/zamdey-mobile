@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect, useRef } from 'react';
+import React, { useContext, useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -13,13 +13,14 @@ import {
   Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useNavigation, useRoute } from '../navigation/Navigator';
+import { useNavigation, useRoute, useFocusEffect } from '../navigation/Navigator';
 import { CartContext, resolveRestaurantId } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { NotificationContext } from '../context/NotificationContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
+import RemoteImage from '../components/RemoteImage';
 import ScreenHeader from '../components/ScreenHeader';
 import {
   KeyboardSafeView,
@@ -28,7 +29,14 @@ import {
   dismissKeyboard,
 } from '../components/KeyboardUX';
 import { THEME, TABULAR_NUMS, CARD_SHADOW, IS_NATIVE_MOBILE, rf, rlh } from '../constants/theme';
-import { createOrder, getOrderPreview, getRestaurants, trackOrderStatus } from '../api/client';
+import {
+  createOrder,
+  getOrderPreview,
+  getRestaurants,
+  getZones,
+  pickMediaUrl,
+  trackOrderStatus,
+} from '../api/client';
 import {
   initiatePayment,
   getPaymentStatus,
@@ -57,9 +65,10 @@ export default function CheckoutScreen() {
   const [paymentStage, setPaymentStage] = useState(null);
   const [paymentError, setPaymentError] = useState('');
   const [deliveryMode, setDeliveryMode] = useState('delivery');
-  const [paymentMethod, setPaymentMethod] = useState('MTN_MOMO_CMR');
+  const paymentMethod = 'MTN_MOMO_CMR';
 
-  const [deliveryFee, setDeliveryFee] = useState(1000);
+  const [deliveryFee, setDeliveryFee] = useState(0);
+  const [selectedZone, setSelectedZone] = useState(null);
   const [isCalculating, setIsCalculating] = useState(false);
 
   const [name, setName] = useState('');
@@ -152,6 +161,7 @@ export default function CheckoutScreen() {
           name: found.restaurant_name || found.name || resNameFallback || 'Kitchen',
           location: found.location || found.address || firstItem?.restaurant_location || 'Bamenda',
           phone: extractRestaurantPhone(found, firstItem),
+          logo: pickMediaUrl(found, ['logo_url', 'logo', 'cover_image', 'image']),
         });
       } else {
         setRestaurantDetails({
@@ -159,6 +169,7 @@ export default function CheckoutScreen() {
           name: resNameFallback || 'Kitchen',
           location: firstItem?.restaurant_location || 'Bamenda',
           phone: firstItem?.restaurant_phone || null,
+          logo: pickMediaUrl(firstItem, ['logo_url', 'logo', 'image', 'image_url']),
         });
       }
     };
@@ -168,29 +179,80 @@ export default function CheckoutScreen() {
     };
   }, [cartItems]);
 
-  useEffect(() => {
-    const calculateFee = async () => {
-      if (deliveryMode === 'pickup') {
-        setDeliveryFee(0);
-        return;
-      }
-      if (cartItems.length === 0) return;
-      setIsCalculating(true);
-      try {
-        const preview = await getOrderPreview({
-          restaurant_id: cartItems[0]?.restaurant_id || restaurantDetails?.id,
-          delivery_mode: deliveryMode,
-          items: cartItems.map((i) => ({ price: i.price, quantity: i.quantity })),
-        });
-        if (preview && preview.delivery_fee !== undefined) {
-          setDeliveryFee(preview.delivery_fee);
+  const refreshDeliveryFee = useCallback(async () => {
+    if (deliveryMode === 'pickup') {
+      setDeliveryFee(0);
+      return;
+    }
+    if (!cartItems || cartItems.length === 0) return;
+
+    setIsCalculating(true);
+    try {
+      const [activeZones, savedLocRaw] = await Promise.all([
+        getZones(),
+        AsyncStorage.getItem('userLocation').catch(() => null),
+      ]);
+
+      let savedZoneId = null;
+      if (savedLocRaw) {
+        try {
+          savedZoneId = JSON.parse(savedLocRaw)?.zone_id || null;
+        } catch {
+          savedZoneId = null;
         }
-      } finally {
-        setIsCalculating(false);
       }
-    };
-    calculateFee();
+
+      const matchedZone =
+        (Array.isArray(activeZones) &&
+          savedZoneId &&
+          activeZones.find((z) => String(z.id) === String(savedZoneId))) ||
+        (Array.isArray(activeZones) && activeZones.length > 0 ? activeZones[0] : null);
+
+      if (matchedZone) {
+        setSelectedZone(matchedZone);
+        if (String(savedZoneId || '') !== String(matchedZone.id)) {
+          await AsyncStorage.setItem(
+            'userLocation',
+            JSON.stringify({
+              address: matchedZone.name,
+              zone_id: String(matchedZone.id),
+              delivery_fee: matchedZone.delivery_fee,
+            }),
+          ).catch(() => {});
+        }
+      }
+
+      const preview = await getOrderPreview({
+        restaurant_id:
+          resolveRestaurantId(cartItems[0]) || cartItems[0]?.restaurant_id || restaurantDetails?.id,
+        user_zone_id: matchedZone ? String(matchedZone.id) : undefined,
+        delivery_mode: deliveryMode,
+        items: cartItems.map((i) => ({
+          menu_item_id: i.menu_item_id || i.id,
+          price: i.price,
+          quantity: i.quantity,
+        })),
+      });
+
+      if (preview && preview.delivery_fee !== undefined && Number.isFinite(Number(preview.delivery_fee))) {
+        setDeliveryFee(Number(preview.delivery_fee));
+      } else if (matchedZone && Number.isFinite(Number(matchedZone.delivery_fee))) {
+        setDeliveryFee(Number(matchedZone.delivery_fee));
+      }
+    } finally {
+      setIsCalculating(false);
+    }
   }, [deliveryMode, cartItems, restaurantDetails?.id]);
+
+  useEffect(() => {
+    refreshDeliveryFee();
+  }, [refreshDeliveryFee]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshDeliveryFee();
+    }, [refreshDeliveryFee]),
+  );
 
   const subtotal = getTotalPrice();
   const total = subtotal + deliveryFee;
@@ -342,12 +404,8 @@ export default function CheckoutScreen() {
       feedback?.showAlert?.('Missing Info', 'Please enter your delivery address.');
       return;
     }
-    if (paymentMethod !== 'CASH_ON_DELIVERY' && !phoneValidation.valid) {
+    if (!phoneValidation.valid) {
       feedback?.showAlert?.('Invalid Mobile Number', phoneValidation.error);
-      return;
-    }
-    if (paymentMethod === 'CASH_ON_DELIVERY' && !phoneNumber.trim()) {
-      feedback?.showAlert?.('Missing Contact Phone', 'Enter a phone number so the rider can reach you.');
       return;
     }
     if (cartItems.length === 0) return;
@@ -366,21 +424,11 @@ export default function CheckoutScreen() {
     setLoading(true);
     try {
       let orderRecord = pendingOrder;
-      // Avoid reusing a MoMo-initialized order when switching to Cash on Delivery
-      if (
-        orderRecord &&
-        orderRecord.order?.payment_method &&
-        orderRecord.order.payment_method !== paymentMethod
-      ) {
-        orderRecord = null;
-        setPendingOrder(null);
-        setActiveDepositId(null);
-        idempotencyKeyRef.current = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      }
       if (!orderRecord) {
         const resId = Array.from(vendorIds)[0] || restaurantDetails?.id;
         const payload = {
           restaurant_id: resId,
+          user_zone_id: selectedZone ? String(selectedZone.id) : undefined,
           items: cartItems.map((item) => ({
             menu_item_id: item.menu_item_id || item.id,
             name: item.name,
@@ -403,25 +451,6 @@ export default function CheckoutScreen() {
       }
 
       setLoading(false);
-
-      if (paymentMethod === 'CASH_ON_DELIVERY') {
-        await saveActiveOrder(orderRecord.orderId, {
-          ticket: orderRecord.ticket || orderRecord.order?.ticket,
-          restaurantName: restaurantDetails?.name || cartItems[0]?.restaurant_name,
-          totalAmount: orderRecord.totalAmount || total,
-        });
-        await clearCart();
-        refreshNotifications?.();
-        navigation.replace('OrderSuccess', {
-          orderId: orderRecord.orderId,
-          verificationCode: orderRecord.verificationCode,
-          totalPrice: orderRecord.totalAmount || total,
-          paymentMethodLabel: 'Cash on Delivery',
-          paymentStatus: 'CASH_DUE',
-        });
-        return;
-      }
-
       await runMobileMoneyPayment(orderRecord);
     } catch (err) {
       setLoading(false);
@@ -499,9 +528,14 @@ export default function CheckoutScreen() {
         </Text>
         <View style={[styles.card, CARD_SHADOW]}>
           <View style={styles.restaurantTopRow}>
-            <View style={styles.restaurantIconBox}>
-              <AppIcon name="store" size={20} color={THEME.colors.primaryDark} />
-            </View>
+            <RemoteImage
+              uri={restaurantDetails?.logo}
+              style={styles.restaurantIconBox}
+              fallbackIcon="store"
+              fallbackIconSize={20}
+              fallbackIconColor={THEME.colors.primaryDark}
+              fallbackBgColor={THEME.colors.primarySoft}
+            />
             <View style={{ flex: 1 }}>
               <Text style={styles.dynamicResName} numberOfLines={1}>
                 {displayRestaurantName}
@@ -623,180 +657,84 @@ export default function CheckoutScreen() {
           )}
         </View>
 
-        {/* Payment Method Selector */}
+        {/* Payment Method (MTN Mobile Money Only) */}
         <Text style={styles.sectionLabel}>Payment method</Text>
-        <View style={styles.segmentedTrack}>
-          <TouchableOpacity
-            style={[
-              styles.segmentBtn,
-              paymentMethod === 'MTN_MOMO_CMR' && styles.segmentBtnActive,
-            ]}
-            onPress={() => setPaymentMethod('MTN_MOMO_CMR')}
-            activeOpacity={0.8}
-          >
-            <View style={styles.mtnBadgeMini}>
-              <Text style={styles.mtnBadgeMiniText}>MTN</Text>
+        <View
+          style={[styles.card, CARD_SHADOW]}
+          onLayout={(e) => setOffset('paymentCard', e.nativeEvent.layout.y)}
+        >
+          <View style={styles.mtnHeaderRow}>
+            <View style={styles.mtnLogo}>
+              <Text style={styles.mtnLogoText}>MTN</Text>
             </View>
-            <Text
-              style={[
-                styles.segmentText,
-                paymentMethod === 'MTN_MOMO_CMR' && styles.segmentTextActive,
-              ]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              MTN MoMo
-            </Text>
-          </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.mtnTitle}>MTN Mobile Money</Text>
+              <Text style={styles.mtnSub}>Instant USSD prompt approval</Text>
+            </View>
+            <AppIcon name="check-circle" size={20} color={THEME.colors.primary} />
+          </View>
 
-          <TouchableOpacity
-            style={[
-              styles.segmentBtn,
-              paymentMethod === 'CASH_ON_DELIVERY' && styles.segmentBtnActive,
-            ]}
-            onPress={() => setPaymentMethod('CASH_ON_DELIVERY')}
-            activeOpacity={0.8}
-          >
-            <AppIcon
-              name="cash"
-              size={17}
-              color={
-                paymentMethod === 'CASH_ON_DELIVERY'
-                  ? THEME.colors.primaryDark
-                  : THEME.colors.inkMuted
-              }
-            />
-            <Text
-              style={[
-                styles.segmentText,
-                paymentMethod === 'CASH_ON_DELIVERY' && styles.segmentTextActive,
-              ]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              Cash on Delivery
+          <View onLayout={(e) => setOffset('phone', e.nativeEvent.layout.y)}>
+            <Text style={styles.inputLabel}>
+              9-digit MTN MoMo number <Text style={styles.asterisk}>*</Text>
             </Text>
-          </TouchableOpacity>
+            <View
+              style={[
+                styles.phoneInputShell,
+                focusedField === 'phone' && styles.inputFieldFocused,
+              ]}
+            >
+              <View style={styles.prefixTag}>
+                <Text style={styles.prefixText}>+237</Text>
+              </View>
+              <TextInput
+                ref={phoneInputRef}
+                style={styles.phoneInput}
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                placeholder="670 12 34 56"
+                placeholderTextColor={THEME.colors.inkSubtle}
+                keyboardType="phone-pad"
+                returnKeyType="done"
+                onFocus={() => {
+                  setFocusedField('phone');
+                  scrollToField('phone', 'paymentCard');
+                }}
+                onBlur={() => setFocusedField(null)}
+                onSubmitEditing={dismissKeyboard}
+              />
+            </View>
+          </View>
+
+          {savedMomoNumbers.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginTop: 10 }}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {savedMomoNumbers.map((m) => {
+                const selected = String(phoneNumber || '').replace(/\D/g, '') === String(m.phone || '').replace(/\D/g, '');
+                return (
+                  <TouchableOpacity
+                    key={m.id}
+                    style={[styles.savedNumChip, selected && styles.savedNumChipActive]}
+                    onPress={() => setPhoneNumber(m.phone)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.savedNumText, selected && styles.savedNumTextActive]}>
+                      {m.label || 'MTN'} · {m.phone}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
+
+          {phoneNumber.length > 0 && !phoneValidation.valid && (
+            <Text style={styles.phoneErrorHint}>{phoneValidation.error}</Text>
+          )}
         </View>
-
-        {paymentMethod !== 'CASH_ON_DELIVERY' ? (
-          <View
-            style={[styles.card, CARD_SHADOW]}
-            onLayout={(e) => setOffset('paymentCard', e.nativeEvent.layout.y)}
-          >
-            <View style={styles.mtnHeaderRow}>
-              <View style={styles.mtnLogo}>
-                <Text style={styles.mtnLogoText}>MTN</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.mtnTitle}>MTN Mobile Money</Text>
-                <Text style={styles.mtnSub}>Instant USSD prompt approval</Text>
-              </View>
-              <AppIcon name="check-circle" size={20} color={THEME.colors.primary} />
-            </View>
-
-            <View onLayout={(e) => setOffset('phone', e.nativeEvent.layout.y)}>
-              <Text style={styles.inputLabel}>
-                9-digit MTN MoMo number <Text style={styles.asterisk}>*</Text>
-              </Text>
-              <View
-                style={[
-                  styles.phoneInputShell,
-                  focusedField === 'phone' && styles.inputFieldFocused,
-                ]}
-              >
-                <View style={styles.prefixTag}>
-                  <Text style={styles.prefixText}>+237</Text>
-                </View>
-                <TextInput
-                  ref={phoneInputRef}
-                  style={styles.phoneInput}
-                  value={phoneNumber}
-                  onChangeText={setPhoneNumber}
-                  placeholder="670 12 34 56"
-                  placeholderTextColor={THEME.colors.inkSubtle}
-                  keyboardType="phone-pad"
-                  returnKeyType="done"
-                  onFocus={() => {
-                    setFocusedField('phone');
-                    scrollToField('phone', 'paymentCard');
-                  }}
-                  onBlur={() => setFocusedField(null)}
-                  onSubmitEditing={dismissKeyboard}
-                />
-              </View>
-            </View>
-
-            {savedMomoNumbers.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{ marginTop: 10 }}
-                contentContainerStyle={{ gap: 8 }}
-              >
-                {savedMomoNumbers.map((m) => {
-                  const selected = String(phoneNumber || '').replace(/\D/g, '') === String(m.phone || '').replace(/\D/g, '');
-                  return (
-                    <TouchableOpacity
-                      key={m.id}
-                      style={[styles.savedNumChip, selected && styles.savedNumChipActive]}
-                      onPress={() => setPhoneNumber(m.phone)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={[styles.savedNumText, selected && styles.savedNumTextActive]}>
-                        {m.label || 'MTN'} · {m.phone}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            )}
-
-            {phoneNumber.length > 0 && !phoneValidation.valid && (
-              <Text style={styles.phoneErrorHint}>{phoneValidation.error}</Text>
-            )}
-          </View>
-        ) : (
-          <View
-            style={[styles.card, CARD_SHADOW]}
-            onLayout={(e) => setOffset('paymentCard', e.nativeEvent.layout.y)}
-          >
-            <View onLayout={(e) => setOffset('phone', e.nativeEvent.layout.y)}>
-              <Text style={styles.inputLabel}>
-                Contact phone for rider <Text style={styles.asterisk}>*</Text>
-              </Text>
-              <View
-                style={[
-                  styles.phoneInputShell,
-                  focusedField === 'phone' && styles.inputFieldFocused,
-                ]}
-              >
-                <View style={styles.prefixTag}>
-                  <Text style={styles.prefixText}>+237</Text>
-                </View>
-                <TextInput
-                  ref={phoneInputRef}
-                  style={styles.phoneInput}
-                  value={phoneNumber}
-                  onChangeText={setPhoneNumber}
-                  placeholder="670 12 34 56"
-                  placeholderTextColor={THEME.colors.inkSubtle}
-                  keyboardType="phone-pad"
-                  returnKeyType="done"
-                  onFocus={() => {
-                    setFocusedField('phone');
-                    scrollToField('phone', 'paymentCard');
-                  }}
-                  onBlur={() => setFocusedField(null)}
-                  onSubmitEditing={dismissKeyboard}
-                />
-              </View>
-            </View>
-            <Text style={styles.cashHelperNote}>
-              Pay {total.toLocaleString()} XAF in cash when your order arrives.
-            </Text>
-          </View>
-        )}
 
         {/* Basket & Order Summary */}
         <Text style={styles.sectionLabel}>
@@ -858,9 +796,7 @@ export default function CheckoutScreen() {
               ) : (
                 <View style={styles.payRow}>
                   <Text style={styles.payBtnText}>
-                    {paymentMethod === 'CASH_ON_DELIVERY'
-                      ? `Place Order · ${total.toLocaleString()} XAF`
-                      : `Pay ${total.toLocaleString()} XAF`}
+                    Pay {total.toLocaleString()} XAF
                   </Text>
                   <AppIcon name="lock" size={16} color="#FFFFFF" />
                 </View>
@@ -921,18 +857,6 @@ export default function CheckoutScreen() {
                 >
                   <Text style={styles.retryBtnText}>Retry MTN MoMo</Text>
                 </ScaleButton>
-                <TouchableOpacity
-                  style={styles.switchBtn}
-                  onPress={() => {
-                    setPaymentStage(null);
-                    setActiveDepositId(null);
-                    setPendingOrder(null);
-                    idempotencyKeyRef.current = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-                    setPaymentMethod('CASH_ON_DELIVERY');
-                  }}
-                >
-                  <Text style={styles.switchBtnText}>Switch to Cash on Delivery</Text>
-                </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.editNumBtn}
                   onPress={() => setPaymentStage(null)}
@@ -1034,6 +958,9 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
   },
   dynamicResName: {
     fontFamily: THEME.font,

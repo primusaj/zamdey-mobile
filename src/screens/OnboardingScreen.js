@@ -44,7 +44,7 @@ const SLIDES = [
     kicker: 'Simple payments',
     title: 'Pay effortlessly in XAF, your way',
     description:
-      'Confirm in seconds with MTN Mobile Money prompts or pay cash comfortably when your rider arrives.',
+      'Confirm in seconds with instant MTN Mobile Money prompts — fast, secure, and cashless.',
     image: slidePayImg,
     alt: 'Grilled beef skewers beside a sealed takeaway bag and phone confirming a 3,500 XAF payment',
     fallbackIcon: 'wallet',

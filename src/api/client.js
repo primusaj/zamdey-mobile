@@ -120,6 +120,18 @@ export const fetchWithApiFallback = async (path, options = {}) => {
 
 const apiFetch = fetchWithApiFallback;
 
+export const getMediaFallbackUrl = (url) => {
+  if (Platform.OS === 'web' || !url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (trimmed.startsWith('https://api.zamdey.com/uploads/')) {
+    return `https://zamdey-backend-1.onrender.com/${trimmed.slice('https://api.zamdey.com/'.length)}`;
+  }
+  if (trimmed.startsWith('https://zamdey-backend-1.onrender.com/uploads/')) {
+    return `https://api.zamdey.com/${trimmed.slice('https://zamdey-backend-1.onrender.com/'.length)}`;
+  }
+  return null;
+};
+
 export const normalizeMediaUrl = (url, fallback = null) => {
   if (!url || typeof url !== 'string') return fallback;
   const trimmed = url.trim().replace(/\\/g, '/');
@@ -133,11 +145,19 @@ export const normalizeMediaUrl = (url, fallback = null) => {
     const httpsUrl = trimmed.startsWith('http://api.zamdey.com')
       ? `https://${trimmed.slice('http://'.length)}`
       : trimmed;
-    if (Platform.OS === 'web' && httpsUrl.startsWith('https://api.zamdey.com/uploads/')) {
-      return `/${httpsUrl.slice('https://api.zamdey.com/'.length)}`;
-    }
-    if (Platform.OS === 'web' && httpsUrl.startsWith('https://api.zamdey.com/api/uploads/')) {
-      return `/${httpsUrl.slice('https://api.zamdey.com/api/'.length)}`;
+    if (Platform.OS === 'web') {
+      const webPrefixes = [
+        'https://api.zamdey.com/api/uploads/',
+        'https://api.zamdey.com/uploads/',
+        'https://zamdey-backend-1.onrender.com/api/uploads/',
+        'https://zamdey-backend-1.onrender.com/uploads/',
+      ];
+      for (const prefix of webPrefixes) {
+        if (httpsUrl.startsWith(prefix)) {
+          const rest = httpsUrl.slice(prefix.length);
+          return `/uploads/${rest}`;
+        }
+      }
     }
     if (
       Platform.OS !== 'web' &&
@@ -390,15 +410,40 @@ export const linkAllGuestOrdersToUser = async (userId) => {
 };
 
 const resolveUserZoneId = async (explicitZoneId) => {
-  if (explicitZoneId) return String(explicitZoneId);
   try {
-    const locData = await AsyncStorage.getItem('userLocation');
-    const savedId = locData ? JSON.parse(locData)?.zone_id : null;
-    if (savedId) return String(savedId);
-    const zones = await getZones();
-    if (Array.isArray(zones) && zones.length > 0) {
-      return String(zones[0].id);
+    const [locData, zones] = await Promise.all([
+      AsyncStorage.getItem('userLocation').catch(() => null),
+      getZones(),
+    ]);
+    let savedId = null;
+    if (locData) {
+      try {
+        savedId = JSON.parse(locData)?.zone_id || null;
+      } catch {
+        savedId = null;
+      }
     }
+
+    const candidateId = explicitZoneId || savedId;
+    if (Array.isArray(zones) && zones.length > 0) {
+      const matched = candidateId
+        ? zones.find((z) => String(z.id) === String(candidateId))
+        : null;
+      if (matched) return String(matched.id);
+
+      const firstZone = zones[0];
+      await AsyncStorage.setItem(
+        'userLocation',
+        JSON.stringify({
+          address: firstZone.name,
+          zone_id: String(firstZone.id),
+          delivery_fee: firstZone.delivery_fee,
+        }),
+      ).catch(() => {});
+      return String(firstZone.id);
+    }
+
+    if (candidateId) return String(candidateId);
   } catch {
     // ignore
   }
