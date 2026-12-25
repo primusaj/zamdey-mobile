@@ -1,10 +1,13 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+const ENV_API_URL =
+  typeof process !== 'undefined' && process?.env?.EXPO_PUBLIC_API_URL
+    ? process.env.EXPO_PUBLIC_API_URL
+    : '';
+
 const RAW_CONFIGURED_URL =
-  Platform.OS === 'web'
-    ? '/api'
-    : process.env.EXPO_PUBLIC_API_URL || 'https://api.zamdey.com/api';
+  ENV_API_URL || (Platform.OS === 'web' ? '/api' : 'https://api.zamdey.com/api');
 
 const BASE_URL = String(RAW_CONFIGURED_URL).replace(/\/+$/, '');
 
@@ -95,7 +98,12 @@ export const isApprovedRestaurant = (r) => {
 export const testConnection = async () => {
   try {
     const response = await fetch(`${BASE_URL}/health`);
-    return response.ok;
+    if (response.ok) return true;
+    if (response.status === 404) {
+      const fallback = await fetch(`${BASE_URL}/zones`);
+      return fallback.ok;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -104,7 +112,10 @@ export const testConnection = async () => {
 export const getRestaurants = async () => {
   try {
     const response = await fetch(`${BASE_URL}/restaurant`);
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.warn(`[Zamdey API] GET ${BASE_URL}/restaurant returned HTTP ${response.status}`);
+      return [];
+    }
     const json = await response.json();
     const list = Array.isArray(json)
       ? json
@@ -112,7 +123,8 @@ export const getRestaurants = async () => {
         ? json.restaurants
         : [];
     return list.filter(isApprovedRestaurant);
-  } catch {
+  } catch (err) {
+    console.warn(`[Zamdey API] GET ${BASE_URL}/restaurant failed:`, err?.message || err);
     return [];
   }
 };
@@ -120,7 +132,10 @@ export const getRestaurants = async () => {
 export const getMenu = async () => {
   try {
     const response = await fetch(`${BASE_URL}/menu`);
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.warn(`[Zamdey API] GET ${BASE_URL}/menu returned HTTP ${response.status}`);
+      return [];
+    }
     const json = await response.json();
     const list = Array.isArray(json) ? json : Array.isArray(json?.items) ? json.items : [];
     return list.filter(
@@ -131,7 +146,8 @@ export const getMenu = async () => {
         Number(m.price) > 0 &&
         (m.restaurant_id || m.restaurantId),
     );
-  } catch {
+  } catch (err) {
+    console.warn(`[Zamdey API] GET ${BASE_URL}/menu failed:`, err?.message || err);
     return [];
   }
 };
@@ -139,7 +155,10 @@ export const getMenu = async () => {
 export const getZones = async () => {
   try {
     const response = await fetch(`${BASE_URL}/zones`);
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.warn(`[Zamdey API] GET ${BASE_URL}/zones returned HTTP ${response.status}`);
+      return [];
+    }
     const json = await response.json();
     const list = Array.isArray(json) ? json : Array.isArray(json?.zones) ? json.zones : [];
     return list
@@ -165,7 +184,8 @@ export const getZones = async () => {
           is_active: true,
         };
       });
-  } catch {
+  } catch (err) {
+    console.warn(`[Zamdey API] GET ${BASE_URL}/zones failed:`, err?.message || err);
     return [];
   }
 };
@@ -173,7 +193,10 @@ export const getZones = async () => {
 export const getHomeContent = async () => {
   try {
     const response = await fetch(`${BASE_URL}/content/home`);
-    if (!response.ok) return { success: false, categories: [], promotions: [] };
+    if (!response.ok) {
+      console.warn(`[Zamdey API] GET ${BASE_URL}/content/home returned HTTP ${response.status}`);
+      return { success: false, categories: [], promotions: [] };
+    }
     const json = await response.json();
     return {
       success: Boolean(json?.success),
@@ -184,7 +207,8 @@ export const getHomeContent = async () => {
         ? json.promotions.filter((p) => p && p.id && p.title)
         : [],
     };
-  } catch {
+  } catch (err) {
+    console.warn(`[Zamdey API] GET ${BASE_URL}/content/home failed:`, err?.message || err);
     return { success: false, categories: [], promotions: [] };
   }
 };
