@@ -20,6 +20,7 @@ import { validateCameroonPhone } from '../services/pawapay';
 import { THEME, TABULAR_NUMS, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
+import GradientBox from '../components/GradientBox';
 import { ZamdeyBadge } from '../components/ZamdeyLogo';
 import { KeyboardSafeView, useFormAutoScroll, dismissKeyboard } from '../components/KeyboardUX';
 import authHeroImg from '../assets/images/auth_kitchen_welcome_1798187809658.jpg';
@@ -179,8 +180,20 @@ export default function AuthScreen() {
                 onError={() => setImgError(true)}
               />
             )}
-            <View style={styles.topScrim} pointerEvents="none" />
-            <View style={styles.bottomScrim} pointerEvents="none" />
+            <GradientBox
+              colors={['rgba(6, 20, 30, 0.56)', 'rgba(6, 20, 30, 0)']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.topScrim}
+              pointerEvents="none"
+            />
+            <GradientBox
+              colors={['rgba(6, 20, 30, 0)', 'rgba(6, 20, 30, 0.42)', 'rgba(6, 20, 30, 0.86)']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.bottomScrim}
+              pointerEvents="none"
+            />
 
             <View style={styles.topNav}>
               <TouchableOpacity
@@ -473,12 +486,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 88,
-    ...(Platform.OS === 'web'
-      ? {
-          backgroundImage:
-            'linear-gradient(180deg, rgba(6, 20, 30, 0.56) 0%, rgba(6, 20, 30, 0) 100%)',
-        }
-      : { backgroundColor: 'rgba(6, 20, 30, 0.24)' }),
   },
   bottomScrim: {
     position: 'absolute',
@@ -486,12 +493,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 164,
-    ...(Platform.OS === 'web'
-      ? {
-          backgroundImage:
-            'linear-gradient(0deg, rgba(6, 20, 30, 0.86) 0%, rgba(6, 20, 30, 0.42) 55%, rgba(6, 20, 30, 0) 100%)',
-        }
-      : { backgroundColor: 'rgba(6, 20, 30, 0.48)' }),
   },
   topNav: {
     marginTop: 14,

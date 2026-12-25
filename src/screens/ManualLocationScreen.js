@@ -17,6 +17,7 @@ import { FeedbackContext } from '../context/FeedbackContext';
 import { getZones } from '../api/client';
 import AppIcon from '../components/AppIcon';
 import ScreenHeader from '../components/ScreenHeader';
+import GradientBox from '../components/GradientBox';
 import { KeyboardSafeView, dismissKeyboard } from '../components/KeyboardUX';
 import { THEME, TABULAR_NUMS, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import streetHeroImg from '../assets/images/manual_zones_street_1798187809739.jpg';
@@ -107,7 +108,13 @@ export default function ManualLocationScreen() {
                 onError={() => setImgError(true)}
               />
             )}
-            <View style={styles.bannerScrim} pointerEvents="none" />
+            <GradientBox
+              colors={['rgba(6, 20, 30, 0)', 'rgba(6, 20, 30, 0.18)', 'rgba(6, 20, 30, 0.78)']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.bannerScrim}
+              pointerEvents="none"
+            />
             <View style={styles.bannerCopy}>
               <Text style={styles.bannerKicker}>Serviced quarters</Text>
               <Text style={styles.bannerTitle}>Choose your exact neighborhood</Text>
@@ -238,12 +245,6 @@ const styles = StyleSheet.create({
   },
   bannerScrim: {
     ...StyleSheet.absoluteFillObject,
-    ...(Platform.OS === 'web'
-      ? {
-          backgroundImage:
-            'linear-gradient(0deg, rgba(6, 20, 30, 0.78) 0%, rgba(6, 20, 30, 0.18) 65%, rgba(6, 20, 30, 0) 100%)',
-        }
-      : { backgroundColor: 'rgba(6, 20, 30, 0.36)' }),
   },
   bannerCopy: {
     paddingHorizontal: 16,

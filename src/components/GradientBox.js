@@ -6,10 +6,17 @@ export default function GradientBox({
   start = { x: 0, y: 0 },
   end = { x: 1, y: 1 },
   style,
+  pointerEvents,
   children,
 }) {
   return (
-    <LinearGradient colors={colors} start={start} end={end} style={style}>
+    <LinearGradient
+      colors={colors}
+      start={start}
+      end={end}
+      style={style}
+      pointerEvents={pointerEvents}
+    >
       {children}
     </LinearGradient>
   );

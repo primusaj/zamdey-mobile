@@ -16,6 +16,7 @@ import { FeedbackContext } from '../context/FeedbackContext';
 import { getZones } from '../api/client';
 import AppIcon from '../components/AppIcon';
 import ScaleButton from '../components/ScaleButton';
+import GradientBox from '../components/GradientBox';
 import { THEME, TABULAR_NUMS, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import locationHeroImg from '../assets/images/location_bamenda_aerial_1798187809325.jpg';
 
@@ -161,8 +162,20 @@ export default function LocationPermissionScreen() {
               onError={() => setImgError(true)}
             />
           )}
-          <View style={styles.topScrim} pointerEvents="none" />
-          <View style={styles.bottomScrim} pointerEvents="none" />
+          <GradientBox
+            colors={['rgba(6, 20, 30, 0.56)', 'rgba(6, 20, 30, 0)']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.topScrim}
+            pointerEvents="none"
+          />
+          <GradientBox
+            colors={['rgba(6, 20, 30, 0)', 'rgba(6, 20, 30, 0.42)', 'rgba(6, 20, 30, 0.86)']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.bottomScrim}
+            pointerEvents="none"
+          />
 
           <View style={styles.topBar}>
             <TouchableOpacity
@@ -380,12 +393,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 92,
-    ...(Platform.OS === 'web'
-      ? {
-          backgroundImage:
-            'linear-gradient(180deg, rgba(6, 20, 30, 0.56) 0%, rgba(6, 20, 30, 0) 100%)',
-        }
-      : { backgroundColor: 'rgba(6, 20, 30, 0.24)' }),
   },
   bottomScrim: {
     position: 'absolute',
@@ -393,12 +400,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 176,
-    ...(Platform.OS === 'web'
-      ? {
-          backgroundImage:
-            'linear-gradient(0deg, rgba(6, 20, 30, 0.86) 0%, rgba(6, 20, 30, 0.42) 55%, rgba(6, 20, 30, 0) 100%)',
-        }
-      : { backgroundColor: 'rgba(6, 20, 30, 0.5)' }),
   },
   topBar: {
     marginTop: 14,

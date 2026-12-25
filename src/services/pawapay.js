@@ -1,8 +1,6 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL } from '../config/api';
-
-const API_BASE = API_BASE_URL;
+import { fetchWithApiFallback } from '../api/client';
 
 const SUCCESS_STATUSES = new Set(['COMPLETED', 'PAID', 'IN_ESCROW', 'SUCCESS', 'SUCCESSFUL']);
 const FAILURE_STATUSES = new Set(['FAILED', 'REJECTED', 'CANCELLED', 'CANCELED', 'EXPIRED']);
@@ -94,7 +92,7 @@ export async function initiatePayment({ phone, amount, orderId, provider, forceN
 
   // Use snake_case fields matching api.zamdey.com/api/payments/initiate directly on mobile
   // and accepted identically by server.ts on web.
-  const response = await fetch(`${API_BASE}/payments/initiate`, {
+  const response = await fetchWithApiFallback('/payments/initiate', {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -135,7 +133,7 @@ export async function getPaymentStatus(depositId, orderId = null) {
   }
   const qs = Platform.OS === 'web' && orderId ? `?orderId=${encodeURIComponent(orderId)}` : '';
   const headers = await getAuthHeaders(false);
-  const response = await fetch(`${API_BASE}/payments/status/${encodeURIComponent(cleanDepositId)}${qs}`, {
+  const response = await fetchWithApiFallback(`/payments/status/${encodeURIComponent(cleanDepositId)}${qs}`, {
     headers,
   });
   const data = await response.json().catch(() => ({}));
@@ -158,7 +156,7 @@ async function checkOrderPaymentStatusFallback(orderId) {
   if (!orderId) return null;
   try {
     const headers = await getAuthHeaders(false);
-    const res = await fetch(`${API_BASE}/orders/${encodeURIComponent(String(orderId))}/track`, {
+    const res = await fetchWithApiFallback(`/orders/${encodeURIComponent(String(orderId))}/track`, {
       headers,
     });
     if (!res.ok) return null;
@@ -285,7 +283,7 @@ export async function requestOrderRefund({
   const headers = await getAuthHeaders(true);
 
   if (Platform.OS === 'web') {
-    const response = await fetch(`${API_BASE}/orders/${encodeURIComponent(cleanOrderId)}/refund-request`, {
+    const response = await fetchWithApiFallback(`/orders/${encodeURIComponent(cleanOrderId)}/refund-request`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -304,7 +302,7 @@ export async function requestOrderRefund({
 
   // On native mobile, api.zamdey.com exposes POST /support (not /orders/:id/refund-request).
   // Verify the order is actually paid before submitting to the live support queue.
-  const trackRes = await fetch(`${API_BASE}/orders/${encodeURIComponent(cleanOrderId)}/track`, {
+  const trackRes = await fetchWithApiFallback(`/orders/${encodeURIComponent(cleanOrderId)}/track`, {
     headers: await getAuthHeaders(false),
   });
   const trackJson = await trackRes.json().catch(() => null);
@@ -331,7 +329,7 @@ export async function requestOrderRefund({
     .filter(Boolean)
     .join('\n');
 
-  const response = await fetch(`${API_BASE}/support`, {
+  const response = await fetchWithApiFallback('/support', {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -359,7 +357,7 @@ export async function requestOrderRefund({
 
 export async function getRefundStatus(refundId) {
   const headers = await getAuthHeaders(false);
-  const response = await fetch(`${API_BASE}/payments/refunds/${encodeURIComponent(refundId)}`, {
+  const response = await fetchWithApiFallback(`/payments/refunds/${encodeURIComponent(refundId)}`, {
     headers,
   });
   const data = await response.json().catch(() => ({}));

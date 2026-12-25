@@ -31,6 +31,7 @@ import {
   getRestaurants,
   getHomeContent,
   getZones,
+  getLastApiError,
   isApprovedRestaurant,
   normalizeMediaUrl,
   pickMediaUrl,
@@ -177,7 +178,9 @@ export default function HomeScreen() {
   const [allRestaurants, setAllRestaurants] = useState([]);
   const [dynamicCategories, setDynamicCategories] = useState([]);
   const [dynamicPromos, setDynamicPromos] = useState([]);
+  const [loadError, setLoadError] = useState(null);
   const hasLoadedOnceRef = useRef(false);
+  const lastFocusRefreshRef = useRef(0);
 
   const syncLocationWithZones = useCallback(async () => {
     try {
@@ -231,6 +234,12 @@ export default function HomeScreen() {
         getHomeContent(),
         getZones(),
       ]);
+
+      const apiErr = getLastApiError();
+      const gotAnyCoreData =
+        (Array.isArray(mealsData) && mealsData.length > 0) ||
+        (Array.isArray(restaurantsData) && restaurantsData.length > 0);
+      setLoadError(!gotAnyCoreData && apiErr ? apiErr : null);
 
       const zoneById = new Map((activeZones || []).map((z) => [String(z.id), z]));
 
@@ -347,8 +356,10 @@ export default function HomeScreen() {
         mixMealsAcrossVendors(formattedMeals, { userZoneId, restaurantById }),
       );
       hasLoadedOnceRef.current = true;
+      lastFocusRefreshRef.current = Date.now();
     } catch (error) {
       console.error('Failed to load home data', error);
+      setLoadError(String(error?.message || 'Unable to reach Zamdey servers.'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -363,7 +374,7 @@ export default function HomeScreen() {
     useCallback(() => {
       syncLocationWithZones();
       if (refreshUnreadCount) refreshUnreadCount();
-      if (hasLoadedOnceRef.current) {
+      if (hasLoadedOnceRef.current && Date.now() - lastFocusRefreshRef.current > 2500) {
         fetchData({ silent: true });
       }
     }, [syncLocationWithZones, refreshUnreadCount, fetchData]),
@@ -685,9 +696,30 @@ export default function HomeScreen() {
           {loading ? (
             <ActivityIndicator color={THEME.colors.primary} style={{ marginVertical: 24 }} />
           ) : mealRows.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyText}>No matching dishes available.</Text>
-            </View>
+            loadError ? (
+              <View style={styles.errorCard}>
+                <AppIcon name="wifi-off" size={32} color={THEME.colors.danger} />
+                <Text style={styles.emptyStateTitle}>Couldn&apos;t load menu</Text>
+                <Text style={styles.emptyText}>
+                  {String(loadError).toLowerCase().includes('ssl') ||
+                  String(loadError).toLowerCase().includes('secure connection')
+                    ? 'Secure connection failed. Check your device date & time, VPN, or try switching between Wi-Fi and mobile data.'
+                    : 'Please check your internet connection and try again.'}
+                </Text>
+                <TouchableOpacity
+                  style={styles.retryBtn}
+                  onPress={() => fetchData({ silent: false })}
+                  activeOpacity={0.82}
+                >
+                  <AppIcon name="refresh" size={16} color="#FFFFFF" />
+                  <Text style={styles.retryBtnText}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyText}>No matching dishes available.</Text>
+              </View>
+            )
           ) : (
             <View style={styles.mealsGrid}>
               {mealRows.map((row, rowIndex) => (
@@ -1359,4 +1391,31 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptyCard: { padding: 20, alignItems: 'center' },
+  errorCard: {
+    marginHorizontal: SCREEN_PADDING,
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: THEME.colors.surface,
+    borderRadius: THEME.radius.lg,
+    borderWidth: 1,
+    borderColor: THEME.colors.dangerBorder,
+    gap: 4,
+  },
+  retryBtn: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: THEME.colors.ink,
+    paddingHorizontal: 20,
+    minHeight: 44,
+    borderRadius: 12,
+  },
+  retryBtnText: {
+    fontFamily: THEME.font,
+    fontSize: rf(14.5),
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
 });

@@ -11,10 +11,114 @@ const RAW_CONFIGURED_URL =
 
 const BASE_URL = String(RAW_CONFIGURED_URL).replace(/\/+$/, '');
 
+const FALLBACK_API_BASES =
+  Platform.OS === 'web' || ENV_API_URL
+    ? [BASE_URL]
+    : Array.from(
+        new Set([
+          BASE_URL,
+          'https://zamdey.com/api',
+          'https://zamdey-backend-1.onrender.com/api',
+        ]),
+      );
+
+const MEDIA_SERVING_BASES = new Set([
+  'https://api.zamdey.com/api',
+  'https://zamdey-backend-1.onrender.com/api',
+]);
+
+let activeBaseUrl = BASE_URL;
+
 const ORIGIN_URL =
   Platform.OS === 'web'
     ? ''
     : BASE_URL.replace(/\/api\/?$/, '');
+
+let activeMediaOrigin = ORIGIN_URL;
+let lastApiError = null;
+
+export const getLastApiError = () => lastApiError;
+
+const getErrorMessage = (error) => String(error?.message || error || '');
+
+const isPreConnectTransportError = (error) => {
+  const msg = getErrorMessage(error).toLowerCase();
+  return (
+    msg.includes('ssl') ||
+    msg.includes('tls') ||
+    msg.includes('certificate') ||
+    msg.includes('certpath') ||
+    msg.includes('handshake') ||
+    msg.includes('secure connection') ||
+    msg.includes('trust anchor') ||
+    msg.includes('could not resolve') ||
+    msg.includes('unable to resolve') ||
+    msg.includes('enotfound') ||
+    msg.includes('econnrefused') ||
+    msg.includes('host unreachable')
+  );
+};
+
+const isRetryableTransportError = (error, method = 'GET') => {
+  if (isPreConnectTransportError(error)) return true;
+  const upperMethod = String(method || 'GET').toUpperCase();
+  if (upperMethod !== 'GET' && upperMethod !== 'HEAD') return false;
+  const msg = getErrorMessage(error).toLowerCase();
+  return (
+    msg.includes('network request failed') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('fetch failed') ||
+    msg.includes('econnreset') ||
+    msg.includes('timed out') ||
+    msg.includes('timeout')
+  );
+};
+
+const rememberWorkingBase = (base) => {
+  activeBaseUrl = base;
+  if (Platform.OS !== 'web' && MEDIA_SERVING_BASES.has(base)) {
+    activeMediaOrigin = base.replace(/\/api\/?$/, '');
+  }
+};
+
+export const fetchWithApiFallback = async (path, options = {}) => {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const method = String(options?.method || 'GET').toUpperCase();
+  const candidates =
+    FALLBACK_API_BASES.length <= 1
+      ? [BASE_URL]
+      : [activeBaseUrl, ...FALLBACK_API_BASES.filter((b) => b !== activeBaseUrl)];
+
+  let lastError = null;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const candidate = candidates[i];
+    const url = `${candidate}${cleanPath}`;
+    try {
+      const response = await fetch(url, options);
+      lastApiError = null;
+      if (candidate !== activeBaseUrl) {
+        rememberWorkingBase(candidate);
+        console.warn(`[Zamdey API] Switched active backend to ${candidate}`);
+      }
+      return response;
+    } catch (err) {
+      lastError = err;
+      const canRetry = i < candidates.length - 1 && isRetryableTransportError(err, method);
+      if (!canRetry) {
+        lastApiError = getErrorMessage(err);
+        throw err;
+      }
+      console.warn(
+        `[Zamdey API] ${method} ${url} failed (${getErrorMessage(err)}); trying fallback...`,
+      );
+    }
+  }
+  const finalErr = lastError || new Error('Connection failed.');
+  lastApiError = getErrorMessage(finalErr);
+  throw finalErr;
+};
+
+const apiFetch = fetchWithApiFallback;
 
 export const normalizeMediaUrl = (url, fallback = null) => {
   if (!url || typeof url !== 'string') return fallback;
@@ -35,6 +139,14 @@ export const normalizeMediaUrl = (url, fallback = null) => {
     if (Platform.OS === 'web' && httpsUrl.startsWith('https://api.zamdey.com/api/uploads/')) {
       return `/${httpsUrl.slice('https://api.zamdey.com/api/'.length)}`;
     }
+    if (
+      Platform.OS !== 'web' &&
+      activeMediaOrigin &&
+      activeMediaOrigin !== 'https://api.zamdey.com' &&
+      httpsUrl.startsWith('https://api.zamdey.com/uploads/')
+    ) {
+      return `${activeMediaOrigin}/${httpsUrl.slice('https://api.zamdey.com/'.length)}`;
+    }
     return httpsUrl;
   }
 
@@ -47,7 +159,7 @@ export const normalizeMediaUrl = (url, fallback = null) => {
   }
 
   const normalizedPath = `/${cleanPath}`;
-  return Platform.OS === 'web' ? normalizedPath : `${ORIGIN_URL}${normalizedPath}`;
+  return Platform.OS === 'web' ? normalizedPath : `${activeMediaOrigin || ORIGIN_URL}${normalizedPath}`;
 };
 
 export const pickMediaUrl = (record, keys = [], fallback = null) => {
@@ -61,7 +173,20 @@ export const pickMediaUrl = (record, keys = [], fallback = null) => {
 };
 
 const handleNetworkError = (error) => {
-  if (error.message && error.message.includes('Network request failed')) {
+  const msg = getErrorMessage(error);
+  const lower = msg.toLowerCase();
+  if (
+    lower.includes('ssl') ||
+    lower.includes('tls') ||
+    lower.includes('certificate') ||
+    lower.includes('secure connection') ||
+    lower.includes('handshake')
+  ) {
+    throw new Error(
+      'Secure connection (SSL) failed. Check your device date/time, VPN, or try switching networks (Wi-Fi / mobile data).',
+    );
+  }
+  if (msg.includes('Network request failed') || lower.includes('failed to fetch')) {
     throw new Error('Connection failed. Please check your internet connection.');
   }
   throw error;
@@ -97,10 +222,10 @@ export const isApprovedRestaurant = (r) => {
 
 export const testConnection = async () => {
   try {
-    const response = await fetch(`${BASE_URL}/health`);
+    const response = await apiFetch('/health');
     if (response.ok) return true;
     if (response.status === 404) {
-      const fallback = await fetch(`${BASE_URL}/zones`);
+      const fallback = await apiFetch('/zones');
       return fallback.ok;
     }
     return false;
@@ -111,9 +236,9 @@ export const testConnection = async () => {
 
 export const getRestaurants = async () => {
   try {
-    const response = await fetch(`${BASE_URL}/restaurant`);
+    const response = await apiFetch('/restaurant');
     if (!response.ok) {
-      console.warn(`[Zamdey API] GET ${BASE_URL}/restaurant returned HTTP ${response.status}`);
+      console.warn(`[Zamdey API] GET ${activeBaseUrl}/restaurant returned HTTP ${response.status}`);
       return [];
     }
     const json = await response.json();
@@ -124,16 +249,16 @@ export const getRestaurants = async () => {
         : [];
     return list.filter(isApprovedRestaurant);
   } catch (err) {
-    console.warn(`[Zamdey API] GET ${BASE_URL}/restaurant failed:`, err?.message || err);
+    console.warn(`[Zamdey API] GET ${activeBaseUrl}/restaurant failed:`, err?.message || err);
     return [];
   }
 };
 
 export const getMenu = async () => {
   try {
-    const response = await fetch(`${BASE_URL}/menu`);
+    const response = await apiFetch('/menu');
     if (!response.ok) {
-      console.warn(`[Zamdey API] GET ${BASE_URL}/menu returned HTTP ${response.status}`);
+      console.warn(`[Zamdey API] GET ${activeBaseUrl}/menu returned HTTP ${response.status}`);
       return [];
     }
     const json = await response.json();
@@ -147,16 +272,16 @@ export const getMenu = async () => {
         (m.restaurant_id || m.restaurantId),
     );
   } catch (err) {
-    console.warn(`[Zamdey API] GET ${BASE_URL}/menu failed:`, err?.message || err);
+    console.warn(`[Zamdey API] GET ${activeBaseUrl}/menu failed:`, err?.message || err);
     return [];
   }
 };
 
 export const getZones = async () => {
   try {
-    const response = await fetch(`${BASE_URL}/zones`);
+    const response = await apiFetch('/zones');
     if (!response.ok) {
-      console.warn(`[Zamdey API] GET ${BASE_URL}/zones returned HTTP ${response.status}`);
+      console.warn(`[Zamdey API] GET ${activeBaseUrl}/zones returned HTTP ${response.status}`);
       return [];
     }
     const json = await response.json();
@@ -185,16 +310,16 @@ export const getZones = async () => {
         };
       });
   } catch (err) {
-    console.warn(`[Zamdey API] GET ${BASE_URL}/zones failed:`, err?.message || err);
+    console.warn(`[Zamdey API] GET ${activeBaseUrl}/zones failed:`, err?.message || err);
     return [];
   }
 };
 
 export const getHomeContent = async () => {
   try {
-    const response = await fetch(`${BASE_URL}/content/home`);
+    const response = await apiFetch('/content/home');
     if (!response.ok) {
-      console.warn(`[Zamdey API] GET ${BASE_URL}/content/home returned HTTP ${response.status}`);
+      console.warn(`[Zamdey API] GET ${activeBaseUrl}/content/home returned HTTP ${response.status}`);
       return { success: false, categories: [], promotions: [] };
     }
     const json = await response.json();
@@ -208,7 +333,7 @@ export const getHomeContent = async () => {
         : [],
     };
   } catch (err) {
-    console.warn(`[Zamdey API] GET ${BASE_URL}/content/home failed:`, err?.message || err);
+    console.warn(`[Zamdey API] GET ${activeBaseUrl}/content/home failed:`, err?.message || err);
     return { success: false, categories: [], promotions: [] };
   }
 };
@@ -283,7 +408,7 @@ const resolveUserZoneId = async (explicitZoneId) => {
 export const getOrderPreview = async (previewData) => {
   try {
     const userZoneId = await resolveUserZoneId(previewData?.user_zone_id);
-    const response = await fetch(`${BASE_URL}/orders/preview`, {
+    const response = await apiFetch('/orders/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...previewData, user_zone_id: userZoneId }),
@@ -303,7 +428,7 @@ export const createOrder = async (orderData) => {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    const response = await fetch(`${BASE_URL}/orders`, {
+    const response = await apiFetch('/orders', {
       method: 'POST',
       headers,
       body: JSON.stringify({ ...orderData, user_zone_id: userZoneId }),
@@ -319,7 +444,7 @@ export const createOrder = async (orderData) => {
 
 export const linkOrderToUser = async (orderId, userId) => {
   try {
-    const response = await fetch(`${BASE_URL}/orders/${orderId}/assign-user`, {
+    const response = await apiFetch(`/orders/${orderId}/assign-user`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: userId }),
@@ -332,7 +457,7 @@ export const linkOrderToUser = async (orderId, userId) => {
 
 export const trackOrderStatus = async (orderId) => {
   try {
-    const response = await fetch(`${BASE_URL}/orders/${orderId}/track`);
+    const response = await apiFetch(`/orders/${orderId}/track`);
     if (!response.ok) return null;
     return await response.json();
   } catch {
@@ -347,7 +472,7 @@ export const lookupOrderByReference = async (ref) => {
     const token = await AsyncStorage.getItem('token');
     const headers = {};
     if (token) headers.Authorization = `Bearer ${token}`;
-    const response = await fetch(`${BASE_URL}/orders/lookup/${encodeURIComponent(cleanRef)}`, {
+    const response = await apiFetch(`/orders/lookup/${encodeURIComponent(cleanRef)}`, {
       headers,
     });
     if (!response.ok) return null;
@@ -359,7 +484,7 @@ export const lookupOrderByReference = async (ref) => {
 
 export const advanceOrderStep = async (orderId) => {
   try {
-    const response = await fetch(`${BASE_URL}/orders/${orderId}/advance`, {
+    const response = await apiFetch(`/orders/${orderId}/advance`, {
       method: 'POST',
     });
     if (!response.ok) return null;
@@ -406,7 +531,7 @@ export const getOrderHistory = async () => {
       return guestOrders;
     }
 
-    const response = await fetch(`${BASE_URL}/orders/history`, {
+    const response = await apiFetch('/orders/history', {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -435,7 +560,7 @@ export const getUserProfile = async () => {
     const token = await AsyncStorage.getItem('token');
     if (!token) return { user: null, unauthorized: false };
 
-    const response = await fetch(`${BASE_URL}/auth/profile`, {
+    const response = await apiFetch('/auth/profile', {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -468,7 +593,7 @@ export const updateUserProfile = async (userId, userData) => {
     const token = await AsyncStorage.getItem('token');
     if (!token) throw new Error('Please log in again to save your profile.');
 
-    const response = await fetch(`${BASE_URL}/auth/profile`, {
+    const response = await apiFetch('/auth/profile', {
       method: 'PATCH',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -486,7 +611,7 @@ export const updateUserProfile = async (userId, userData) => {
 
 export const registerUser = async (userData) => {
   try {
-    const response = await fetch(`${BASE_URL}/auth/register`, {
+    const response = await apiFetch('/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userData),
@@ -501,7 +626,7 @@ export const registerUser = async (userData) => {
 
 export const loginUser = async (credentials) => {
   try {
-    const response = await fetch(`${BASE_URL}/auth/login`, {
+    const response = await apiFetch('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(credentials),
@@ -519,7 +644,7 @@ export const deleteUserAccount = async () => {
     const token = await AsyncStorage.getItem('token');
     if (!token) throw new Error('Authentication required to delete account.');
 
-    let response = await fetch(`${BASE_URL}/auth/profile`, {
+    let response = await apiFetch('/auth/profile', {
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -527,7 +652,7 @@ export const deleteUserAccount = async () => {
       },
     });
     if (response.status === 404) {
-      response = await fetch(`${BASE_URL}/customer/account`, {
+      response = await apiFetch('/customer/account', {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -547,7 +672,7 @@ export const deleteUserAccount = async () => {
 
 export const getSupportInfo = async () => {
   try {
-    const response = await fetch(`${BASE_URL}/support`);
+    const response = await apiFetch('/support');
     if (!response.ok) {
       return { success: false, support_phone: '', support_whatsapp: '' };
     }
@@ -568,7 +693,7 @@ export const submitSupportTicket = async (ticketData) => {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    const response = await fetch(`${BASE_URL}/support`, {
+    const response = await apiFetch('/support', {
       method: 'POST',
       headers,
       body: JSON.stringify(ticketData),
@@ -587,7 +712,7 @@ export const getMySupportTickets = async () => {
   try {
     const token = await AsyncStorage.getItem('token');
     if (!token) return [];
-    const response = await fetch(`${BASE_URL}/support/tickets`, {
+    const response = await apiFetch('/support/tickets', {
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
@@ -609,12 +734,12 @@ export const getUserNotifications = async () => {
 
     const guestRecords = await getGuestOrderRecords();
     const orderIdsParam = guestRecords.map((r) => r.orderId).filter(Boolean).join(',');
-    const url =
+    const path =
       !token && orderIdsParam
-        ? `${BASE_URL}/notifications?orderIds=${encodeURIComponent(orderIdsParam)}`
-        : `${BASE_URL}/notifications`;
+        ? `/notifications?orderIds=${encodeURIComponent(orderIdsParam)}`
+        : '/notifications';
 
-    const response = await fetch(url, { method: 'GET', headers });
+    const response = await apiFetch(path, { method: 'GET', headers });
     if (!response.ok) return { success: false, notifications: [], unreadCount: 0 };
     return await response.json();
   } catch {
@@ -627,7 +752,7 @@ export const markNotificationAsRead = async (notificationId) => {
     const token = await AsyncStorage.getItem('token');
     const headers = {};
     if (token) headers.Authorization = `Bearer ${token}`;
-    const response = await fetch(`${BASE_URL}/notifications/${notificationId}/read`, {
+    const response = await apiFetch(`/notifications/${notificationId}/read`, {
       method: 'PATCH',
       headers,
     });
@@ -642,7 +767,7 @@ export const markAllNotificationsAsRead = async () => {
     const token = await AsyncStorage.getItem('token');
     const headers = {};
     if (token) headers.Authorization = `Bearer ${token}`;
-    const response = await fetch(`${BASE_URL}/notifications/read-all`, {
+    const response = await apiFetch('/notifications/read-all', {
       method: 'PATCH',
       headers,
     });
@@ -657,7 +782,7 @@ export const registerPushToken = async ({ token: pushToken, platform }) => {
     const authToken = await AsyncStorage.getItem('token');
     const headers = { 'Content-Type': 'application/json' };
     if (authToken) headers.Authorization = `Bearer ${authToken}`;
-    const response = await fetch(`${BASE_URL}/notifications/push-token`, {
+    const response = await apiFetch('/notifications/push-token', {
       method: 'POST',
       headers,
       body: JSON.stringify({ token: pushToken, platform }),
@@ -670,7 +795,7 @@ export const registerPushToken = async ({ token: pushToken, platform }) => {
 
 export const unregisterPushToken = async (pushToken) => {
   try {
-    const response = await fetch(`${BASE_URL}/notifications/push-token`, {
+    const response = await apiFetch('/notifications/push-token', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: pushToken }),
@@ -686,7 +811,7 @@ export const sendTestNotification = async () => {
     const token = await AsyncStorage.getItem('token');
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
-    const response = await fetch(`${BASE_URL}/notifications/test`, {
+    const response = await apiFetch('/notifications/test', {
       method: 'POST',
       headers,
     });

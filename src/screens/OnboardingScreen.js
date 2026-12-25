@@ -16,6 +16,7 @@ import { FeedbackContext } from '../context/FeedbackContext';
 import { ZamdeyBadge } from '../components/ZamdeyLogo';
 import AppIcon from '../components/AppIcon';
 import ScaleButton from '../components/ScaleButton';
+import GradientBox from '../components/GradientBox';
 import { THEME, TABULAR_NUMS, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import slideFeastImg from '../assets/images/onboarding_local_feast_1798146303116.jpg';
 import slidePayImg from '../assets/images/onboarding_momo_pay_1798146321893.jpg';
@@ -219,8 +220,20 @@ export default function OnboardingScreen() {
           </Animated.View>
         ))}
 
-        <View style={styles.topScrim} pointerEvents="none" />
-        <View style={styles.bottomScrim} pointerEvents="none" />
+        <GradientBox
+          colors={['rgba(6, 20, 30, 0.62)', 'rgba(6, 20, 30, 0.16)', 'rgba(6, 20, 30, 0)']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.topScrim}
+          pointerEvents="none"
+        />
+        <GradientBox
+          colors={['rgba(6, 20, 30, 0)', 'rgba(6, 20, 30, 0.42)']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.bottomScrim}
+          pointerEvents="none"
+        />
 
         <View style={styles.topBar}>
           <View style={styles.brandGlass}>
@@ -334,8 +347,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#071B26',
   },
   heroWrap: {
-    flex: 1.45,
-    minHeight: 340,
+    flex: 1,
+    minHeight: 260,
     position: 'relative',
     overflow: 'hidden',
     backgroundColor: '#0A2533',
@@ -358,14 +371,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 118,
-    ...(Platform.OS === 'web'
-      ? {
-          backgroundImage:
-            'linear-gradient(180deg, rgba(6, 20, 30, 0.62) 0%, rgba(6, 20, 30, 0.16) 62%, rgba(6, 20, 30, 0) 100%)',
-        }
-      : {
-          backgroundColor: 'rgba(6, 20, 30, 0.24)',
-        }),
   },
   bottomScrim: {
     position: 'absolute',
@@ -373,14 +378,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 96,
-    ...(Platform.OS === 'web'
-      ? {
-          backgroundImage:
-            'linear-gradient(0deg, rgba(6, 20, 30, 0.42) 0%, rgba(6, 20, 30, 0) 100%)',
-        }
-      : {
-          backgroundColor: 'transparent',
-        }),
   },
   topBar: {
     position: 'absolute',
@@ -447,9 +444,10 @@ const styles = StyleSheet.create({
     marginTop: -28,
     paddingHorizontal: 24,
     paddingTop: 14,
-    paddingBottom: 22,
+    paddingBottom: 20,
     justifyContent: 'space-between',
-    minHeight: 276,
+    flexShrink: 0,
+    minHeight: 256,
     ...(Platform.OS === 'web'
       ? {
           boxShadow: '0 -12px 32px rgba(6, 18, 28, 0.16)',
