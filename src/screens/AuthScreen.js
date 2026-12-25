@@ -7,7 +7,8 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  SafeAreaView,
+  Image,
+  Animated,
   Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -16,11 +17,14 @@ import { AuthContext } from '../context/AuthContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { linkAllGuestOrdersToUser } from '../api/client';
 import { validateCameroonPhone } from '../services/pawapay';
-import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
+import { THEME, TABULAR_NUMS, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import { ZamdeyBadge } from '../components/ZamdeyLogo';
 import { KeyboardSafeView, useFormAutoScroll, dismissKeyboard } from '../components/KeyboardUX';
+import authHeroImg from '../assets/images/auth_kitchen_welcome_1798187809658.jpg';
+
+const toImageSource = (asset) => (typeof asset === 'string' ? { uri: asset } : asset);
 
 export default function AuthScreen() {
   const navigation = useNavigation();
@@ -30,6 +34,8 @@ export default function AuthScreen() {
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
+  const [imgError, setImgError] = useState(false);
+  const [segmentWidth, setSegmentWidth] = useState(0);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -38,36 +44,51 @@ export default function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState('');
 
+  const thumbAnim = useRef(new Animated.Value(0)).current;
   const emailInputRef = useRef(null);
   const phoneInputRef = useRef(null);
   const passwordInputRef = useRef(null);
   const { scrollViewRef, setOffset, scrollToField } = useFormAutoScroll(18);
 
   const switchMode = (nextIsLogin) => {
+    if (nextIsLogin === isLogin) return;
     setIsLogin(nextIsLogin);
     setFormError('');
+    Animated.spring(thumbAnim, {
+      toValue: nextIsLogin ? 0 : 1,
+      friction: 9,
+      tension: 82,
+      useNativeDriver: false,
+    }).start();
   };
 
   const handleSubmit = async () => {
     setFormError('');
     const cleanEmail = email.trim();
     if (!isLogin && name.trim().length < 2) {
-      setFormError('Please enter your full name (at least 2 characters).');
+      const msg = 'Please enter your full name (at least 2 characters).';
+      setFormError(msg);
+      feedback?.showToast?.(msg, 'error');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setFormError('Please enter a valid email address.');
+      const msg = 'Please enter a valid email address.';
+      setFormError(msg);
+      feedback?.showToast?.(msg, 'error');
       return;
     }
     if (!isLogin && phone.trim()) {
       const check = validateCameroonPhone(phone.trim());
       if (!check.valid) {
         setFormError(check.error);
+        feedback?.showToast?.(check.error, 'error');
         return;
       }
     }
     if (!password || password.length < 6) {
-      setFormError('Password must be at least 6 characters.');
+      const msg = 'Password must be at least 6 characters.';
+      setFormError(msg);
+      feedback?.showToast?.(msg, 'error');
       return;
     }
 
@@ -84,6 +105,20 @@ export default function AuthScreen() {
       if (userId) {
         await linkAllGuestOrdersToUser(userId);
       }
+
+      const displayName =
+        authData?.user?.full_name || authData?.user?.name || name.trim().split(' ')[0] || '';
+      feedback?.showToast?.(
+        isLogin
+          ? displayName
+            ? `Welcome back, ${displayName.split(' ')[0]}`
+            : 'Signed in successfully'
+          : 'Account created',
+        'success',
+        {
+          subtitle: isLogin ? 'Your saved zones and orders are ready' : 'Enjoy faster checkout on Zamdey',
+        },
+      );
 
       const pendingRedirect = await AsyncStorage.getItem('post_login_redirect');
       if (pendingRedirect) {
@@ -115,8 +150,14 @@ export default function AuthScreen() {
     }
   };
 
+  const thumbWidth = segmentWidth > 8 ? (segmentWidth - 8) / 2 : 0;
+  const thumbTranslateX = thumbAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, thumbWidth],
+  });
+
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <KeyboardSafeView>
         <ScrollView
           ref={scrollViewRef}
@@ -125,378 +166,448 @@ export default function AuthScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
-        <View style={styles.topNav}>
-          <TouchableOpacity
-            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('MainTabs'))}
-            style={styles.backBtn}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <AppIcon name="arrow-left" size={20} color={THEME.colors.ink} />
-          </TouchableOpacity>
-
-          <View style={styles.brandRow}>
-            <ZamdeyBadge size={32} />
-            <Text style={styles.brandText}>Zamdey</Text>
-          </View>
-
-          <View style={styles.navSpacer} />
-        </View>
-
-        <View style={styles.heroBlock}>
-          <Text style={styles.heroTitle}>
-            {isLogin ? 'Welcome back' : 'Create your account'}
-          </Text>
-          <Text style={styles.heroSub}>
-            {isLogin
-              ? 'Sign in to access saved delivery zones, MTN MoMo numbers, and live orders.'
-              : 'Set up your profile once for faster checkouts and real-time order updates.'}
-          </Text>
-        </View>
-
-        <View
-          style={styles.card}
-          onLayout={(e) => setOffset('card', e.nativeEvent.layout.y)}
-        >
-          <View style={styles.segmentedWrap}>
-            <TouchableOpacity
-              style={[styles.segmentBtn, isLogin && styles.segmentBtnActive]}
-              onPress={() => switchMode(true)}
-              activeOpacity={0.85}
-            >
-              <Text
-                style={[styles.segmentText, isLogin && styles.segmentTextActive]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
-              >
-                Sign In
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.segmentBtn, !isLogin && styles.segmentBtnActive]}
-              onPress={() => switchMode(false)}
-              activeOpacity={0.85}
-            >
-              <Text
-                style={[styles.segmentText, !isLogin && styles.segmentTextActive]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
-              >
-                Create Account
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {formError ? (
-            <View style={styles.errorBanner}>
-              <AppIcon name="alert-circle-outline" size={16} color={THEME.colors.danger} />
-              <Text style={styles.errorBannerText}>{formError}</Text>
+          <View style={styles.heroWrap}>
+            <View style={styles.heroFallback}>
+              <AppIcon name="silverware-fork-knife" size={44} color="rgba(255,255,255,0.35)" />
             </View>
-          ) : null}
-
-          {!isLogin && (
-            <View
-              style={styles.fieldBlock}
-              onLayout={(e) => setOffset('name', e.nativeEvent.layout.y)}
-            >
-              <Text style={styles.fieldLabel}>Full Name</Text>
-              <View
-                style={[
-                  styles.inputShell,
-                  focusedField === 'name' && styles.inputShellFocused,
-                ]}
-              >
-                <AppIcon
-                  name="account-outline"
-                  size={18}
-                  color={focusedField === 'name' ? THEME.colors.primary : THEME.colors.inkSubtle}
-                />
-                <TextInput
-                  style={styles.input}
-                  placeholder="e.g. Amina Ndi"
-                  placeholderTextColor={THEME.colors.inkSubtle}
-                  value={name}
-                  onChangeText={setName}
-                  returnKeyType="next"
-                  blurOnSubmit={false}
-                  onFocus={() => {
-                    setFocusedField('name');
-                    scrollToField('name', 'card');
-                  }}
-                  onBlur={() => setFocusedField(null)}
-                  onSubmitEditing={() => emailInputRef.current?.focus()}
-                />
-              </View>
-            </View>
-          )}
-
-          <View
-            style={styles.fieldBlock}
-            onLayout={(e) => setOffset('email', e.nativeEvent.layout.y)}
-          >
-            <Text style={styles.fieldLabel}>Email Address</Text>
-            <View
-              style={[
-                styles.inputShell,
-                focusedField === 'email' && styles.inputShellFocused,
-              ]}
-            >
-              <AppIcon
-                name="email-outline"
-                size={18}
-                color={focusedField === 'email' ? THEME.colors.primary : THEME.colors.inkSubtle}
+            {!imgError && (
+              <Image
+                source={toImageSource(authHeroImg)}
+                style={styles.heroImg}
+                resizeMode="cover"
+                accessibilityLabel="Herb-grilled chicken, caramelized plantains, greens, and chilled hibiscus drink on stone table"
+                onError={() => setImgError(true)}
               />
-              <TextInput
-                ref={emailInputRef}
-                style={styles.input}
-                placeholder="you@example.com"
-                placeholderTextColor={THEME.colors.inkSubtle}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={email}
-                onChangeText={setEmail}
-                returnKeyType="next"
-                blurOnSubmit={false}
-                onFocus={() => {
-                  setFocusedField('email');
-                  scrollToField('email', 'card');
-                }}
-                onBlur={() => setFocusedField(null)}
-                onSubmitEditing={() => {
-                  if (!isLogin) {
-                    phoneInputRef.current?.focus();
-                  } else {
-                    passwordInputRef.current?.focus();
-                  }
-                }}
-              />
-            </View>
-          </View>
+            )}
+            <View style={styles.topScrim} pointerEvents="none" />
+            <View style={styles.bottomScrim} pointerEvents="none" />
 
-          {!isLogin && (
-            <View
-              style={styles.fieldBlock}
-              onLayout={(e) => setOffset('phone', e.nativeEvent.layout.y)}
-            >
-              <Text style={styles.fieldLabel}>MTN MoMo / Phone Number</Text>
-              <View
-                style={[
-                  styles.inputShell,
-                  focusedField === 'phone' && styles.inputShellFocused,
-                ]}
-              >
-                <View style={styles.prefixTag}>
-                  <Text style={styles.prefixText}>+237</Text>
-                </View>
-                <TextInput
-                  ref={phoneInputRef}
-                  style={[styles.input, TABULAR_NUMS]}
-                  placeholder="670 12 34 56"
-                  placeholderTextColor={THEME.colors.inkSubtle}
-                  keyboardType="phone-pad"
-                  value={phone}
-                  onChangeText={setPhone}
-                  returnKeyType="next"
-                  blurOnSubmit={false}
-                  onFocus={() => {
-                    setFocusedField('phone');
-                    scrollToField('phone', 'card');
-                  }}
-                  onBlur={() => setFocusedField(null)}
-                  onSubmitEditing={() => passwordInputRef.current?.focus()}
-                />
-              </View>
-              <Text style={styles.fieldHint}>
-                Optional — saves your 9-digit number for faster checkout.
-              </Text>
-            </View>
-          )}
-
-          <View
-            style={styles.fieldBlock}
-            onLayout={(e) => setOffset('password', e.nativeEvent.layout.y)}
-          >
-            <Text style={styles.fieldLabel}>Password</Text>
-            <View
-              style={[
-                styles.inputShell,
-                focusedField === 'password' && styles.inputShellFocused,
-              ]}
-            >
-              <AppIcon
-                name="lock-outline"
-                size={18}
-                color={focusedField === 'password' ? THEME.colors.primary : THEME.colors.inkSubtle}
-              />
-              <TextInput
-                ref={passwordInputRef}
-                style={styles.input}
-                placeholder={isLogin ? 'Enter your password' : 'Minimum 6 characters'}
-                placeholderTextColor={THEME.colors.inkSubtle}
-                secureTextEntry={!showPassword}
-                value={password}
-                onChangeText={setPassword}
-                returnKeyType="done"
-                onFocus={() => {
-                  setFocusedField('password');
-                  scrollToField('password', 'card');
-                }}
-                onBlur={() => setFocusedField(null)}
-                onSubmitEditing={() => {
-                  dismissKeyboard();
-                  handleSubmit();
-                }}
-              />
+            <View style={styles.topNav}>
               <TouchableOpacity
-                onPress={() => setShowPassword((v) => !v)}
-                style={styles.eyeBtn}
+                onPress={() =>
+                  navigation.canGoBack() ? navigation.goBack() : navigation.replace('MainTabs')
+                }
+                style={styles.glassBackBtn}
+                activeOpacity={0.75}
                 accessibilityRole="button"
-                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                accessibilityLabel="Go back"
+              >
+                <AppIcon name="chevron-left" size={22} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              <View style={styles.brandGlass}>
+                <ZamdeyBadge size={24} />
+                <Text style={styles.brandText}>Zamdey</Text>
+              </View>
+
+              <View style={styles.navSpacer} />
+            </View>
+
+            <View style={styles.heroCopy}>
+              <Text style={styles.heroTitle}>
+                {isLogin ? 'Welcome back' : 'Create your account'}
+              </Text>
+              <Text style={styles.heroSub}>
+                {isLogin
+                  ? 'Access saved delivery zones, MoMo numbers, and live orders.'
+                  : 'Set up once for quicker checkout and real-time updates.'}
+              </Text>
+            </View>
+          </View>
+
+          <View
+            style={styles.sheet}
+            onLayout={(e) => setOffset('card', e.nativeEvent.layout.y)}
+          >
+            <View
+              style={styles.segmentedWrap}
+              onLayout={(e) => setSegmentWidth(e.nativeEvent.layout.width)}
+            >
+              {thumbWidth > 0 && (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.segmentThumb,
+                    {
+                      width: thumbWidth,
+                      transform: [{ translateX: thumbTranslateX }],
+                    },
+                  ]}
+                />
+              )}
+
+              <TouchableOpacity
+                style={styles.segmentBtn}
+                onPress={() => switchMode(true)}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[styles.segmentText, isLogin && styles.segmentTextActive]}
+                  numberOfLines={1}
+                >
+                  Sign In
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.segmentBtn}
+                onPress={() => switchMode(false)}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[styles.segmentText, !isLogin && styles.segmentTextActive]}
+                  numberOfLines={1}
+                >
+                  Create Account
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {formError ? (
+              <View style={styles.errorBanner}>
+                <AppIcon name="alert-circle-outline" size={16} color={THEME.colors.danger} />
+                <Text style={styles.errorBannerText}>{formError}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.fieldsCard}>
+              {!isLogin && (
+                <View
+                  style={[styles.inputRow, styles.rowBorderBottom]}
+                  onLayout={(e) => setOffset('name', e.nativeEvent.layout.y)}
+                >
+                  <AppIcon
+                    name="account-outline"
+                    size={19}
+                    color={focusedField === 'name' ? THEME.colors.primaryDark : THEME.colors.inkSubtle}
+                  />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Full name"
+                    placeholderTextColor={THEME.colors.inkSubtle}
+                    value={name}
+                    onChangeText={setName}
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onFocus={() => {
+                      setFocusedField('name');
+                      scrollToField('name', 'card');
+                    }}
+                    onBlur={() => setFocusedField(null)}
+                    onSubmitEditing={() => emailInputRef.current?.focus()}
+                  />
+                </View>
+              )}
+
+              <View
+                style={[styles.inputRow, styles.rowBorderBottom]}
+                onLayout={(e) => setOffset('email', e.nativeEvent.layout.y)}
               >
                 <AppIcon
-                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                  size={18}
-                  color={THEME.colors.inkMuted}
+                  name="email-outline"
+                  size={19}
+                  color={focusedField === 'email' ? THEME.colors.primaryDark : THEME.colors.inkSubtle}
                 />
+                <TextInput
+                  ref={emailInputRef}
+                  style={styles.input}
+                  placeholder="Email address"
+                  placeholderTextColor={THEME.colors.inkSubtle}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  value={email}
+                  onChangeText={setEmail}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onFocus={() => {
+                    setFocusedField('email');
+                    scrollToField('email', 'card');
+                  }}
+                  onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={() => {
+                    if (!isLogin) {
+                      phoneInputRef.current?.focus();
+                    } else {
+                      passwordInputRef.current?.focus();
+                    }
+                  }}
+                />
+              </View>
+
+              {!isLogin && (
+                <View
+                  style={[styles.inputRow, styles.rowBorderBottom]}
+                  onLayout={(e) => setOffset('phone', e.nativeEvent.layout.y)}
+                >
+                  <View style={styles.prefixTag}>
+                    <Text style={styles.prefixText}>+237</Text>
+                  </View>
+                  <TextInput
+                    ref={phoneInputRef}
+                    style={[styles.input, TABULAR_NUMS]}
+                    placeholder="MTN MoMo (optional)"
+                    placeholderTextColor={THEME.colors.inkSubtle}
+                    keyboardType="phone-pad"
+                    value={phone}
+                    onChangeText={setPhone}
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onFocus={() => {
+                      setFocusedField('phone');
+                      scrollToField('phone', 'card');
+                    }}
+                    onBlur={() => setFocusedField(null)}
+                    onSubmitEditing={() => passwordInputRef.current?.focus()}
+                  />
+                </View>
+              )}
+
+              <View
+                style={styles.inputRow}
+                onLayout={(e) => setOffset('password', e.nativeEvent.layout.y)}
+              >
+                <AppIcon
+                  name="lock-outline"
+                  size={19}
+                  color={
+                    focusedField === 'password' ? THEME.colors.primaryDark : THEME.colors.inkSubtle
+                  }
+                />
+                <TextInput
+                  ref={passwordInputRef}
+                  style={styles.input}
+                  placeholder={isLogin ? 'Password' : 'Password (min 6 characters)'}
+                  placeholderTextColor={THEME.colors.inkSubtle}
+                  secureTextEntry={!showPassword}
+                  value={password}
+                  onChangeText={setPassword}
+                  returnKeyType="done"
+                  onFocus={() => {
+                    setFocusedField('password');
+                    scrollToField('password', 'card');
+                  }}
+                  onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={() => {
+                    dismissKeyboard();
+                    handleSubmit();
+                  }}
+                />
+                <TouchableOpacity
+                  onPress={() => setShowPassword((v) => !v)}
+                  style={styles.eyeBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  <AppIcon
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={19}
+                    color={THEME.colors.inkMuted}
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <ScaleButton
+              style={[styles.submitBtn, loading && { opacity: 0.75 }]}
+              onPress={handleSubmit}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color={THEME.colors.white} />
+              ) : (
+                <View style={styles.submitRow}>
+                  <Text style={styles.submitBtnText}>
+                    {isLogin ? 'Sign In' : 'Create Account'}
+                  </Text>
+                  <AppIcon name="arrow-right" size={18} color={THEME.colors.white} />
+                </View>
+              )}
+            </ScaleButton>
+
+            <View style={styles.footerSwitchRow}>
+              <Text style={styles.footerSwitchLabel}>
+                {isLogin ? "New to Zamdey?" : 'Already have an account?'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => switchMode(!isLogin)}
+                style={styles.footerSwitchBtn}
+              >
+                <Text style={styles.footerSwitchAction}>
+                  {isLogin ? 'Create account' : 'Sign in'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
-
-          <ScaleButton
-            style={[styles.submitBtn, loading && { opacity: 0.75 }]}
-            onPress={handleSubmit}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color={THEME.colors.white} />
-            ) : (
-              <View style={styles.submitRow}>
-                <Text style={styles.submitBtnText}>
-                  {isLogin ? 'Sign In' : 'Create Account'}
-                </Text>
-                <AppIcon name="arrow-right" size={18} color={THEME.colors.white} />
-              </View>
-            )}
-          </ScaleButton>
-        </View>
-
-        <View style={styles.footerSwitchRow}>
-          <Text style={styles.footerSwitchLabel}>
-            {isLogin ? "Don't have an account?" : 'Already have an account?'}
-          </Text>
-          <TouchableOpacity
-            onPress={() => switchMode(!isLogin)}
-            style={styles.footerSwitchBtn}
-          >
-            <Text style={styles.footerSwitchAction}>
-              {isLogin ? 'Create one' : 'Sign in'}
-            </Text>
-          </TouchableOpacity>
-        </View>
         </ScrollView>
       </KeyboardSafeView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: THEME.colors.canvas },
+  container: { flex: 1, backgroundColor: '#F2F4F7' },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 36,
+    paddingBottom: 32,
+  },
+  heroWrap: {
+    height: 258,
+    position: 'relative',
+    backgroundColor: '#0B2836',
+    justifyContent: 'space-between',
+    overflow: 'hidden',
+  },
+  heroFallback: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroImg: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  topScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 88,
+    ...(Platform.OS === 'web'
+      ? {
+          backgroundImage:
+            'linear-gradient(180deg, rgba(6, 20, 30, 0.56) 0%, rgba(6, 20, 30, 0) 100%)',
+        }
+      : { backgroundColor: 'rgba(6, 20, 30, 0.24)' }),
+  },
+  bottomScrim: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 164,
+    ...(Platform.OS === 'web'
+      ? {
+          backgroundImage:
+            'linear-gradient(0deg, rgba(6, 20, 30, 0.86) 0%, rgba(6, 20, 30, 0.42) 55%, rgba(6, 20, 30, 0) 100%)',
+        }
+      : { backgroundColor: 'rgba(6, 20, 30, 0.48)' }),
   },
   topNav: {
+    marginTop: 14,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 22,
+    zIndex: 4,
   },
-  backBtn: {
-    width: THEME.hitTarget,
-    height: THEME.hitTarget,
-    borderRadius: THEME.radius.md,
-    backgroundColor: THEME.colors.surface,
+  glassBackBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(7, 24, 34, 0.44)',
     borderWidth: 1,
-    borderColor: THEME.colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     alignItems: 'center',
     justifyContent: 'center',
+    ...(Platform.OS === 'web'
+      ? {
+          backdropFilter: 'blur(18px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+        }
+      : {}),
   },
   navSpacer: {
-    width: THEME.hitTarget,
-    height: THEME.hitTarget,
+    width: 40,
+    height: 40,
   },
-  brandRow: {
+  brandGlass: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    height: 40,
+    paddingLeft: 8,
+    paddingRight: 14,
+    borderRadius: 20,
+    backgroundColor: 'rgba(7, 24, 34, 0.44)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    ...(Platform.OS === 'web'
+      ? {
+          backdropFilter: 'blur(18px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+        }
+      : {}),
   },
   brandText: {
     fontFamily: THEME.font,
-    fontSize: rf(20),
-    fontWeight: '800',
-    color: THEME.colors.ink,
-    letterSpacing: -0.4,
+    fontSize: rf(15.5),
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
   },
-  heroBlock: {
-    marginBottom: 20,
-    paddingHorizontal: 2,
+  heroCopy: {
+    paddingHorizontal: 22,
+    paddingBottom: 38,
+    zIndex: 3,
   },
   heroTitle: {
     fontFamily: THEME.font,
-    fontSize: rf(28),
+    fontSize: rf(27),
     fontWeight: '800',
-    color: THEME.colors.ink,
+    color: '#FFFFFF',
     letterSpacing: -0.6,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   heroSub: {
     fontFamily: THEME.font,
-    fontSize: rf(15.5),
-    color: THEME.colors.inkMuted,
-    lineHeight: rlh(22),
+    fontSize: rf(14.5),
+    color: 'rgba(241, 245, 249, 0.88)',
+    lineHeight: rlh(20.5),
     fontWeight: '500',
   },
-  card: {
-    backgroundColor: THEME.colors.surface,
-    borderRadius: THEME.radius.xl,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    ...CARD_SHADOW,
+  sheet: {
+    flex: 1,
+    backgroundColor: '#F2F4F7',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    marginTop: -22,
+    paddingHorizontal: 20,
+    paddingTop: 22,
   },
   segmentedWrap: {
+    position: 'relative',
     flexDirection: 'row',
-    backgroundColor: THEME.colors.canvasAlt,
-    borderRadius: THEME.radius.md,
+    backgroundColor: '#E3E8EE',
+    borderRadius: 12,
     padding: 4,
-    marginBottom: 20,
+    marginBottom: 18,
+  },
+  segmentThumb: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: 9,
+    backgroundColor: '#FFFFFF',
+    ...(Platform.OS === 'web'
+      ? {
+          boxShadow: '0 2px 6px rgba(10, 37, 51, 0.1)',
+        }
+      : {}),
   },
   segmentBtn: {
     flex: 1,
-    minWidth: 0,
-    minHeight: IS_NATIVE_MOBILE ? 48 : 44,
-    paddingHorizontal: 8,
-    borderRadius: 10,
+    minHeight: IS_NATIVE_MOBILE ? 42 : 38,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  segmentBtnActive: {
-    backgroundColor: THEME.colors.surface,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    ...CARD_SHADOW,
+    zIndex: 2,
   },
   segmentText: {
     fontFamily: THEME.font,
-    fontSize: rf(15),
+    fontSize: rf(14.5),
     fontWeight: '600',
-    color: THEME.colors.inkMuted,
+    color: THEME.colors.inkSecondary,
   },
   segmentTextActive: {
     color: THEME.colors.ink,
@@ -507,52 +618,46 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: THEME.colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: THEME.colors.dangerBorder,
-    borderRadius: THEME.radius.md,
-    paddingHorizontal: 12,
+    borderRadius: 12,
+    paddingHorizontal: 13,
     paddingVertical: 10,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   errorBannerText: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: rf(14),
+    fontSize: rf(13.5),
     fontWeight: '600',
     color: THEME.colors.danger,
-    lineHeight: rlh(19),
+    lineHeight: rlh(18.5),
   },
-  fieldBlock: {
-    marginBottom: 16,
+  fieldsCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    overflow: 'hidden',
+    marginBottom: 18,
+    ...(Platform.OS === 'web'
+      ? {
+          boxShadow: '0 1px 3px rgba(10, 37, 51, 0.05)',
+        }
+      : {}),
   },
-  fieldLabel: {
-    fontFamily: THEME.font,
-    fontSize: rf(14),
-    fontWeight: '700',
-    color: THEME.colors.ink,
-    marginBottom: 7,
-    marginLeft: 2,
-  },
-  inputShell: {
+  inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.colors.surfaceSubtle,
-    borderRadius: THEME.radius.md,
-    paddingLeft: 14,
-    paddingRight: 6,
-    height: IS_NATIVE_MOBILE ? 56 : 54,
-    borderWidth: 1.5,
-    borderColor: THEME.colors.border,
-    gap: 10,
+    paddingLeft: 16,
+    paddingRight: 8,
+    height: IS_NATIVE_MOBILE ? 58 : 54,
+    gap: 12,
   },
-  inputShellFocused: {
-    backgroundColor: THEME.colors.surface,
-    borderColor: THEME.colors.primary,
+  rowBorderBottom: {
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(10, 37, 51, 0.07)',
   },
   prefixTag: {
     paddingRight: 10,
     borderRightWidth: 1,
-    borderRightColor: THEME.colors.border,
+    borderRightColor: 'rgba(10, 37, 51, 0.1)',
   },
   prefixText: {
     fontFamily: THEME.font,
@@ -564,8 +669,8 @@ const styles = StyleSheet.create({
   input: {
     fontFamily: THEME.font,
     flex: 1,
-    fontSize: rf(16),
-    fontWeight: '600',
+    fontSize: rf(15.5),
+    fontWeight: '500',
     color: THEME.colors.ink,
   },
   eyeBtn: {
@@ -574,20 +679,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  fieldHint: {
-    fontFamily: THEME.font,
-    fontSize: rf(13),
-    color: THEME.colors.inkMuted,
-    marginTop: 6,
-    marginLeft: 2,
-  },
   submitBtn: {
-    backgroundColor: THEME.colors.primary,
-    height: IS_NATIVE_MOBILE ? 58 : 54,
-    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.ink,
+    height: IS_NATIVE_MOBILE ? 56 : 54,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
   },
   submitRow: {
     flexDirection: 'row',
@@ -597,19 +694,20 @@ const styles = StyleSheet.create({
   submitBtnText: {
     fontFamily: THEME.font,
     color: THEME.colors.white,
-    fontSize: rf(16.5),
+    fontSize: rf(16),
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
   footerSwitchRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: 4,
-    marginTop: 20,
+    marginTop: 18,
   },
   footerSwitchLabel: {
     fontFamily: THEME.font,
-    fontSize: rf(15),
+    fontSize: rf(14.5),
     color: THEME.colors.inkMuted,
     fontWeight: '500',
   },
@@ -620,7 +718,7 @@ const styles = StyleSheet.create({
   },
   footerSwitchAction: {
     fontFamily: THEME.font,
-    fontSize: rf(15),
+    fontSize: rf(14.5),
     color: THEME.colors.primaryDark,
     fontWeight: '700',
   },
