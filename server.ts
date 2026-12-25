@@ -953,9 +953,13 @@ app.get('/api/zones', async (_req, res) => {
   return res.json(zonesList.filter(isValidZone).map(normalizeZone));
 });
 
-app.get('/api/restaurant', async (_req, res) => {
+app.get('/api/restaurant', async (req, res) => {
   if (UPSTREAM_BACKEND) {
-    const upstream = await fetchUpstream('/restaurant');
+    const rawZoneId = typeof req.query.user_zone_id === 'string' ? req.query.user_zone_id.trim() : '';
+    const upstreamPath = rawZoneId
+      ? `/restaurant?user_zone_id=${encodeURIComponent(rawZoneId)}`
+      : '/restaurant';
+    const upstream = await fetchUpstream(upstreamPath);
     if (upstream?.ok) {
       const rawList = Array.isArray(upstream.json)
         ? upstream.json

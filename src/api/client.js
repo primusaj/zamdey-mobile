@@ -254,11 +254,15 @@ export const testConnection = async () => {
   }
 };
 
-export const getRestaurants = async () => {
+export const getRestaurants = async (explicitZoneId) => {
   try {
-    const response = await apiFetch('/restaurant');
+    const userZoneId = await resolveUserZoneId(explicitZoneId);
+    const endpoint = userZoneId
+      ? `/restaurant?user_zone_id=${encodeURIComponent(userZoneId)}`
+      : '/restaurant';
+    const response = await apiFetch(endpoint);
     if (!response.ok) {
-      console.warn(`[Zamdey API] GET ${activeBaseUrl}/restaurant returned HTTP ${response.status}`);
+      console.warn(`[Zamdey API] GET ${activeBaseUrl}${endpoint} returned HTTP ${response.status}`);
       return [];
     }
     const json = await response.json();
