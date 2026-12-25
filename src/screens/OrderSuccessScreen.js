@@ -6,7 +6,14 @@ import { AuthContext } from '../context/AuthContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
-import { getPaymentStatusMeta } from '../utils/paymentStatus';
+import {
+  getPaymentStatusMeta,
+  resolveOrderNextStep,
+  isOrderPaidByNextStep,
+  getNextStepCopy,
+  RIDER_NEXT_STEPS,
+  NEXT_STEPS,
+} from '../utils/paymentStatus';
 
 export default function OrderSuccessScreen() {
   const navigation = useNavigation();
@@ -15,10 +22,14 @@ export default function OrderSuccessScreen() {
 
   const {
     orderId = '',
-    verificationCode = '1234',
+    verificationCode = null,
     totalPrice = 0,
     paymentMethodLabel = 'MTN Mobile Money',
-    paymentStatus = 'PAID',
+    paymentStatus = 'AWAITING_PAYMENT',
+    nextStep = null,
+    prepTime = null,
+    failureMessage = null,
+    isPickup = false,
   } = route.params || {};
 
   const scaleAnim = useRef(new Animated.Value(0.75)).current;
@@ -40,9 +51,25 @@ export default function OrderSuccessScreen() {
     );
   };
 
+  const resolvedNextStep = resolveOrderNextStep(
+    { payment_status: paymentStatus, next_step: nextStep },
+    nextStep,
+  );
+  const payMeta = getPaymentStatusMeta(paymentStatus);
+  const isPaid = isOrderPaidByNextStep(resolvedNextStep, { payment_status: paymentStatus });
+  const stepCopy = getNextStepCopy(resolvedNextStep, { prepTime, isPickup, failureMessage });
+  const showOtp =
+    isPaid &&
+    RIDER_NEXT_STEPS.has(resolvedNextStep) &&
+    Boolean(verificationCode);
+  const isDelivered = resolvedNextStep === NEXT_STEPS.DELIVERED;
+
   const handleTrackOrder = () => {
     if (orderId) {
-      navigation.replace('TrackOrder', { orderId });
+      navigation.replace('TrackOrder', {
+        orderId,
+        initialNextStep: resolvedNextStep,
+      });
     } else {
       handleGoHome();
     }
@@ -53,13 +80,19 @@ export default function OrderSuccessScreen() {
       'post_login_redirect',
       JSON.stringify({
         screen: 'OrderSuccess',
-        params: { orderId, verificationCode, totalPrice, paymentMethodLabel, paymentStatus },
+        params: {
+          orderId,
+          verificationCode,
+          totalPrice,
+          paymentMethodLabel,
+          paymentStatus,
+          nextStep: resolvedNextStep,
+          prepTime,
+        },
       }),
     );
     navigation.navigate('Auth');
   };
-
-  const payMeta = getPaymentStatusMeta(paymentStatus);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -67,16 +100,19 @@ export default function OrderSuccessScreen() {
         <Animated.View
           style={[
             styles.iconCircle,
+            !isPaid && { backgroundColor: THEME.colors.warning },
             { transform: [{ scale: scaleAnim }], opacity: opacityAnim },
           ]}
         >
-          <AppIcon name="check" size={38} color="#FFFFFF" />
+          <AppIcon
+            name={isDelivered ? 'check-circle' : isPaid ? 'clock-outline' : 'cellphone'}
+            size={38}
+            color="#FFFFFF"
+          />
         </Animated.View>
 
-        <Text style={styles.title}>Order confirmed</Text>
-        <Text style={styles.subtitle}>
-          The kitchen has received your order. Share your 4-digit PIN when your rider arrives.
-        </Text>
+        <Text style={styles.title}>{stepCopy.title}</Text>
+        <Text style={styles.subtitle}>{stepCopy.message}</Text>
 
         <View style={[styles.summaryCard, CARD_SHADOW]}>
           <View style={styles.rowBetween}>
@@ -88,10 +124,10 @@ export default function OrderSuccessScreen() {
             <Text
               style={[
                 styles.statusText,
-                { color: payMeta.color },
+                { color: isPaid ? THEME.colors.primaryDark : payMeta.color },
               ]}
             >
-              {paymentMethodLabel} · {payMeta.shortLabel}
+              {paymentMethodLabel} · {isPaid ? 'Paid' : payMeta.shortLabel}
             </Text>
           </View>
           <View style={styles.rowBetween}>
@@ -99,13 +135,15 @@ export default function OrderSuccessScreen() {
             <Text style={styles.amountValue}>{Number(totalPrice).toLocaleString()} XAF</Text>
           </View>
 
-          <View style={styles.pinBox}>
-            <Text style={styles.pinLabel}>Delivery security PIN</Text>
-            <Text style={styles.pinValue}>{verificationCode}</Text>
-            <Text style={styles.pinHint}>
-              Show this 4-digit code to confirm delivery handoff
-            </Text>
-          </View>
+          {showOtp ? (
+            <View style={styles.pinBox}>
+              <Text style={styles.pinLabel}>Delivery security PIN</Text>
+              <Text style={styles.pinValue}>{verificationCode}</Text>
+              <Text style={styles.pinHint}>
+                Show this 4-digit code to confirm delivery handoff
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {!user && (

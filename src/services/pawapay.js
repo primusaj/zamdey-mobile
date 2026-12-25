@@ -29,7 +29,13 @@ function normalizeStatus(rawStatus) {
 
 function extractFailureReason(data) {
   if (!data || typeof data !== 'object') return null;
+  if (typeof data.failure_message === 'string' && data.failure_message.trim()) {
+    return data.failure_message.trim();
+  }
   const record = data.data && typeof data.data === 'object' ? data.data : data;
+  if (typeof record.failure_message === 'string' && record.failure_message.trim()) {
+    return record.failure_message.trim();
+  }
   const reason = record.failureReason || data.failureReason;
   if (typeof reason === 'string' && reason.trim()) return reason.trim();
   if (reason && typeof reason === 'object') {
@@ -43,6 +49,20 @@ function extractFailureReason(data) {
     if (msg) return String(msg);
   }
   return data.error || data.message || null;
+}
+
+const PAID_STEPS = new Set([
+  'WAIT_FOR_KITCHEN',
+  'KITCHEN_PREPARING',
+  'FINDING_RIDER',
+  'RIDER_TO_KITCHEN',
+  'RIDER_ON_THE_WAY',
+  'DELIVERED',
+]);
+
+function normalizeNextStep(raw) {
+  const clean = String(raw || '').trim().toUpperCase();
+  return clean || null;
 }
 
 export function validateCameroonPhone(rawPhone) {
@@ -71,7 +91,7 @@ export function formatPhoneDisplay(rawPhone) {
   return `${national.slice(0, 3)} ${national.slice(3, 5)} ${national.slice(5, 7)} ${national.slice(7, 9)}`;
 }
 
-export async function initiatePayment({ phone, amount, orderId, provider, forceNew = false }) {
+export async function initiatePayment({ phone, amount, orderId }) {
   const validation = validateCameroonPhone(phone);
   if (!validation.valid) {
     throw new Error(validation.error);
@@ -87,30 +107,101 @@ export async function initiatePayment({ phone, amount, orderId, provider, forceN
     throw new Error('Payment amount must be at least 100 XAF.');
   }
 
-  const momoProvider = String(provider || 'MTN').toUpperCase().includes('ORANGE') ? 'ORANGE' : 'MTN';
   const headers = await getAuthHeaders(true);
 
-  // Use snake_case fields matching api.zamdey.com/api/payments/initiate directly on mobile
-  // and accepted identically by server.ts on web.
   const response = await fetchWithApiFallback('/payments/initiate', {
     method: 'POST',
     headers,
     body: JSON.stringify({
       order_id: cleanOrderId,
       phone_number: validation.national,
-      momo_provider: momoProvider,
+      momo_provider: 'MTN_MOMO_CMR',
       amount: numericAmount,
-      ...(Platform.OS === 'web' && forceNew ? { forceNew: true } : {}),
     }),
   });
 
   const data = await response.json().catch(() => ({}));
   const nested = data?.data && typeof data.data === 'object' ? data.data : {};
   const depositId = data.depositId || data.deposit_id || nested.depositId || nested.deposit_id || null;
-  const status = normalizeStatus(data.status || nested.status || 'ACCEPTED');
+  const status = normalizeStatus(data.status || nested.status || 'PENDING');
+  const nextStep = normalizeNextStep(data.next_step || nested.next_step);
+  const failureMessage = extractFailureReason(data);
+  const prepTime = data.prep_time ?? nested.prep_time ?? null;
 
-  if (!response.ok || data.success === false || status === 'REJECTED' || status === 'FAILED' || !depositId) {
-    throw new Error(extractFailureReason(data) || 'Could not initiate Mobile Money payment.');
+  // Handle HTTP 409 cleanly (alreadyPaid or inFlight payment on this order)
+  if (response.status === 409) {
+    if (data.alreadyPaid === true || (nextStep && PAID_STEPS.has(nextStep))) {
+      return {
+        ...data,
+        success: true,
+        alreadyPaid: true,
+        depositId: depositId ? String(depositId) : null,
+        status: 'COMPLETED',
+        next_step: nextStep && PAID_STEPS.has(nextStep) ? nextStep : 'WAIT_FOR_KITCHEN',
+        prep_time: prepTime,
+        order_id: data.order_id || cleanOrderId,
+      };
+    }
+    if (data.inFlight === true && depositId) {
+      return {
+        ...data,
+        success: true,
+        inFlight: true,
+        depositId: String(depositId),
+        status: normalizeStatus(data.status || nested.status || 'PENDING'),
+        next_step: nextStep || 'CONFIRM_MOMO_PIN',
+        prep_time: prepTime,
+        order_id: data.order_id || cleanOrderId,
+      };
+    }
+    return {
+      ...data,
+      success: false,
+      conflict: true,
+      depositId: depositId ? String(depositId) : null,
+      status,
+      next_step: nextStep || (depositId ? 'CONFIRM_MOMO_PIN' : 'RETRY_PAYMENT'),
+      failure_message: failureMessage || 'A payment attempt is already in progress for this order.',
+      error: failureMessage || 'A payment attempt is already in progress for this order.',
+      order_id: data.order_id || cleanOrderId,
+    };
+  }
+
+  // Handle already-paid response even if returned with HTTP 200
+  if (data.alreadyPaid === true || (nextStep && PAID_STEPS.has(nextStep))) {
+    return {
+      ...data,
+      success: true,
+      alreadyPaid: true,
+      depositId: depositId ? String(depositId) : null,
+      status: 'COMPLETED',
+      next_step: nextStep && PAID_STEPS.has(nextStep) ? nextStep : 'WAIT_FOR_KITCHEN',
+      prep_time: prepTime,
+      order_id: data.order_id || cleanOrderId,
+    };
+  }
+
+  // Handle API-driven retry state cleanly (do not throw opaque error or discard order)
+  if (
+    nextStep === 'RETRY_PAYMENT' ||
+    ((!response.ok || data.success === false || status === 'REJECTED' || status === 'FAILED') &&
+      (failureMessage || nextStep))
+  ) {
+    const resolvedMessage = failureMessage || 'Could not initiate Mobile Money payment.';
+    return {
+      ...data,
+      success: false,
+      depositId: depositId ? String(depositId) : null,
+      status: status === 'PENDING' ? 'FAILED' : status,
+      next_step: 'RETRY_PAYMENT',
+      failure_message: resolvedMessage,
+      error: resolvedMessage,
+      order_id: data.order_id || cleanOrderId,
+    };
+  }
+
+  if (!response.ok || data.success === false || !depositId) {
+    throw new Error(failureMessage || 'Could not initiate Mobile Money payment.');
   }
 
   return {
@@ -118,6 +209,10 @@ export async function initiatePayment({ phone, amount, orderId, provider, forceN
     success: true,
     depositId: String(depositId),
     status,
+    next_step: nextStep || 'CONFIRM_MOMO_PIN',
+    prep_time: prepTime,
+    failure_message: failureMessage,
+    order_id: data.order_id || cleanOrderId,
     amount: data.amount ?? numericAmount,
     msisdn: data.msisdn || validation.msisdn,
     providerLabel: data.providerLabel || 'MTN Mobile Money',
@@ -137,18 +232,27 @@ export async function getPaymentStatus(depositId, orderId = null) {
     headers,
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.success === false) {
-    const err = new Error(extractFailureReason(data) || 'Could not verify payment status.');
+  const nested = data?.data && typeof data.data === 'object' ? data.data : {};
+  const nextStep = normalizeNextStep(data.next_step || nested.next_step);
+  const failureMessage = extractFailureReason(data);
+  const prepTime = data.prep_time ?? nested.prep_time ?? null;
+
+  if (!response.ok || (data.success === false && !nextStep)) {
+    const err = new Error(failureMessage || 'Could not verify payment status.');
     err.status = response.status;
     throw err;
   }
-  const nested = data?.data && typeof data.data === 'object' ? data.data : {};
+
   return {
     ...data,
-    success: true,
+    success: data.success !== false,
     depositId: cleanDepositId,
+    order_id: data.order_id || nested.order_id || orderId || null,
     status: normalizeStatus(data.status || nested.status || 'PENDING'),
-    failureReason: extractFailureReason(data),
+    next_step: nextStep,
+    prep_time: prepTime,
+    failure_message: failureMessage,
+    failureReason: failureMessage,
   };
 }
 
@@ -162,16 +266,33 @@ async function checkOrderPaymentStatusFallback(orderId) {
     if (!res.ok) return null;
     const json = await res.json().catch(() => null);
     const ord = json?.order;
-    if (!ord) return null;
-    const payStatus = String(ord.payment_status || '').toUpperCase();
-    if (SUCCESS_STATUSES.has(payStatus)) {
-      return { success: true, status: 'COMPLETED', order: ord };
+    const topNextStep = normalizeNextStep(json?.next_step || ord?.next_step);
+    if (!ord && !topNextStep) return null;
+    const payStatus = String(ord?.payment_status || '').toUpperCase();
+    if ((topNextStep && PAID_STEPS.has(topNextStep)) || SUCCESS_STATUSES.has(payStatus)) {
+      return {
+        success: true,
+        status: 'COMPLETED',
+        next_step: topNextStep && PAID_STEPS.has(topNextStep) ? topNextStep : 'WAIT_FOR_KITCHEN',
+        prep_time: json?.prep_time ?? ord?.prep_time ?? null,
+        order: ord,
+      };
     }
-    if (String(ord.status || '').toUpperCase() === 'CANCELLED' || FAILURE_STATUSES.has(payStatus)) {
+    if (
+      topNextStep === 'RETRY_PAYMENT' ||
+      String(ord?.status || '').toUpperCase() === 'CANCELLED' ||
+      FAILURE_STATUSES.has(payStatus)
+    ) {
+      const msg =
+        json?.failure_message ||
+        ord?.failure_message ||
+        'Mobile Money transaction failed or was cancelled.';
       return {
         success: false,
         status: 'FAILED',
-        failureReason: 'Mobile Money transaction failed or was cancelled.',
+        next_step: 'RETRY_PAYMENT',
+        failure_message: msg,
+        failureReason: msg,
       };
     }
     return null;
@@ -185,8 +306,8 @@ export async function pollPaymentStatus(
   {
     orderId = null,
     onStatus,
-    intervalMs = 2500,
-    maxAttempts = 36,
+    intervalMs = 3500,
+    maxAttempts = 30,
     shouldStop,
   } = {},
 ) {
@@ -197,7 +318,8 @@ export async function pollPaymentStatus(
       return {
         success: false,
         status: 'CANCELLED_BY_CLIENT',
-        error: 'Payment check paused. Tap "Check status" to verify if your payment went through.',
+        next_step: 'CONFIRM_MOMO_PIN',
+        error: 'Check your phone and enter your Mobile Money PIN. Tap "Check Payment Status" to verify.',
       };
     }
 
@@ -206,14 +328,26 @@ export async function pollPaymentStatus(
       consecutiveErrors = 0;
       if (onStatus) onStatus(result, attempt);
 
-      if (SUCCESS_STATUSES.has(result.status)) {
-        return { success: true, ...result, status: 'COMPLETED' };
-      }
-      if (FAILURE_STATUSES.has(result.status)) {
+      const step = normalizeNextStep(result.next_step);
+      if ((step && PAID_STEPS.has(step)) || (!step && SUCCESS_STATUSES.has(result.status))) {
         return {
-          success: false,
-          error: result.failureReason || 'Payment was declined or cancelled.',
           ...result,
+          success: true,
+          status: 'COMPLETED',
+          next_step: step && PAID_STEPS.has(step) ? step : 'WAIT_FOR_KITCHEN',
+        };
+      }
+      if (step === 'RETRY_PAYMENT' || (!step && FAILURE_STATUSES.has(result.status))) {
+        const msg =
+          result.failure_message ||
+          result.failureReason ||
+          'Payment was declined or cancelled.';
+        return {
+          ...result,
+          success: false,
+          next_step: 'RETRY_PAYMENT',
+          failure_message: msg,
+          error: msg,
         };
       }
     } catch (err) {
@@ -222,21 +356,30 @@ export async function pollPaymentStatus(
         return {
           success: false,
           status: 'FAILED',
+          next_step: 'RETRY_PAYMENT',
+          failure_message: err.message || 'Invalid payment reference.',
           error: err.message || 'Invalid payment reference.',
         };
       }
-      // On mobile (or temporary 404 indexing lag), cross-check the order record directly
       if (orderId && (err?.status === 404 || consecutiveErrors >= 2)) {
         const orderCheck = await checkOrderPaymentStatusFallback(orderId);
         if (orderCheck?.status === 'COMPLETED') {
-          return { success: true, depositId, status: 'COMPLETED' };
+          return {
+            success: true,
+            depositId,
+            status: 'COMPLETED',
+            next_step: orderCheck.next_step || 'WAIT_FOR_KITCHEN',
+            prep_time: orderCheck.prep_time ?? null,
+          };
         }
         if (orderCheck?.status === 'FAILED') {
           return {
             success: false,
             depositId,
             status: 'FAILED',
-            error: orderCheck.failureReason,
+            next_step: 'RETRY_PAYMENT',
+            failure_message: orderCheck.failure_message || orderCheck.failureReason,
+            error: orderCheck.failure_message || orderCheck.failureReason,
           };
         }
       }
@@ -244,8 +387,9 @@ export async function pollPaymentStatus(
         return {
           success: false,
           status: 'TIMEOUT',
+          next_step: 'CONFIRM_MOMO_PIN',
           error:
-            'We lost connection while confirming your payment. Do not pay again until you check the status below.',
+            'We lost connection while confirming your payment. Check your phone and tap "Check Payment Status" before retrying.',
         };
       }
     }
@@ -256,8 +400,9 @@ export async function pollPaymentStatus(
   return {
     success: false,
     status: 'TIMEOUT',
+    next_step: 'CONFIRM_MOMO_PIN',
     error:
-      'Still waiting for MTN MoMo confirmation. If you already entered your PIN, tap "Check status" before retrying.',
+      'Check your phone and enter your Mobile Money PIN. Tap "Check Payment Status" if you already approved the prompt.',
   };
 }
 

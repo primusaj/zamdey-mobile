@@ -43,6 +43,14 @@ import {
   pollPaymentStatus,
   validateCameroonPhone,
 } from '../services/pawapay';
+import {
+  NEXT_STEPS,
+  PAID_NEXT_STEPS,
+  normalizeNextStep,
+} from '../utils/paymentStatus';
+
+const resolveOrderIdFromRecord = (rec) =>
+  String(rec?.orderId || rec?.order_id || rec?.id || rec?.order?.id || '').trim();
 
 const extractRestaurantPhone = (res, fallbackItem) =>
   res?.phone ||
@@ -277,49 +285,149 @@ export default function CheckoutScreen() {
 
   const phoneValidation = validateCameroonPhone(phoneNumber);
 
-  const finalizePaidOrder = async (orderRecord) => {
-    const tracked = await trackOrderStatus(orderRecord.orderId).catch(() => null);
-    const verificationCode = tracked?.order?.delivery_otp || orderRecord.verificationCode;
-    const ticket = tracked?.order?.ticket || orderRecord.ticket || orderRecord.order?.ticket;
+  const finalizePaidOrder = async (
+    orderRecord,
+    nextStep = NEXT_STEPS.WAIT_FOR_KITCHEN,
+    prepTime = null,
+  ) => {
+    const resolvedOrderId = resolveOrderIdFromRecord(orderRecord);
+    const tracked = resolvedOrderId
+      ? await trackOrderStatus(resolvedOrderId).catch(() => null)
+      : null;
+    const trackedOrder = tracked?.order
+      ? {
+          ...tracked.order,
+          next_step: tracked.next_step || tracked.order.next_step || nextStep,
+          prep_time: tracked.prep_time ?? tracked.order.prep_time ?? prepTime ?? null,
+        }
+      : {
+          id: resolvedOrderId,
+          ticket: orderRecord?.ticket || orderRecord?.order?.ticket || null,
+          total_amount: orderRecord?.totalAmount || orderRecord?.total_amount || total,
+          payment_method: paymentMethod,
+          payment_status: 'PAID',
+          next_step: nextStep,
+          prep_time: prepTime,
+          delivery_mode: deliveryMode,
+          restaurant: {
+            name: restaurantDetails?.name || cartItems[0]?.restaurant_name || 'Kitchen',
+          },
+          items: cartItems.map((i) => ({
+            name: i.name,
+            quantity: i.quantity,
+            price: i.price,
+          })),
+        };
+    const resolvedStep =
+      normalizeNextStep(tracked?.next_step || tracked?.order?.next_step || nextStep) ||
+      NEXT_STEPS.WAIT_FOR_KITCHEN;
+    const ticket = trackedOrder?.ticket || orderRecord?.ticket || orderRecord?.order?.ticket;
     if (!isMountedRef.current) return;
     setPaymentStage(null);
     setPaymentError('');
     setPaymentNote('');
-    await saveActiveOrder(orderRecord.orderId, {
+    await saveActiveOrder(resolvedOrderId, {
       ticket,
       restaurantName: restaurantDetails?.name || cartItems[0]?.restaurant_name,
-      totalAmount: orderRecord.totalAmount || total,
+      totalAmount: orderRecord?.totalAmount || orderRecord?.total_amount || total,
     });
     await clearCart();
     refreshNotifications?.();
-    navigation.replace('OrderSuccess', {
-      orderId: orderRecord.orderId,
-      verificationCode,
-      totalPrice: orderRecord.totalAmount || total,
-      paymentMethodLabel: 'MTN Mobile Money',
-      paymentStatus: 'PAID',
+    navigation.replace('TrackOrder', {
+      orderId: resolvedOrderId,
+      initialNextStep: resolvedStep,
+      initialOrder: trackedOrder,
     });
   };
 
+  const pollDeposit = async (depositIdToPoll, orderRecord) => {
+    const resolvedOrderId = resolveOrderIdFromRecord(orderRecord);
+    setActiveDepositId(String(depositIdToPoll));
+    setPaymentError('');
+    setPaymentStage('CONFIRM_MOMO_PIN');
+    setPaymentNote('Check your phone and enter your Mobile Money PIN');
+
+    const pollResult = await pollPaymentStatus(depositIdToPoll, {
+      orderId: resolvedOrderId,
+      intervalMs: 3500,
+      maxAttempts: 30,
+      shouldStop: () => stopPollingRef.current || !isMountedRef.current,
+      onStatus: (res) => {
+        if (!isMountedRef.current) return;
+        const step = normalizeNextStep(res?.next_step);
+        if (step === NEXT_STEPS.CONFIRM_MOMO_PIN || !step) {
+          setPaymentNote('Check your phone and enter your Mobile Money PIN');
+        }
+      },
+    });
+
+    if (!isMountedRef.current) return;
+
+    const resultStep = normalizeNextStep(pollResult.next_step);
+    if (pollResult.success || (resultStep && PAID_NEXT_STEPS.has(resultStep))) {
+      await finalizePaidOrder(
+        orderRecord,
+        resultStep && PAID_NEXT_STEPS.has(resultStep) ? resultStep : NEXT_STEPS.WAIT_FOR_KITCHEN,
+        pollResult.prep_time ?? null,
+      );
+      return;
+    }
+
+    if (pollResult.status === 'TIMEOUT' || pollResult.status === 'CANCELLED_BY_CLIENT') {
+      setPaymentError(
+        pollResult.error ||
+          'Check your phone and enter your Mobile Money PIN. Tap "Check Payment Status" once approved.',
+      );
+      setPaymentStage('TIMEOUT');
+      return;
+    }
+
+    setActiveDepositId(null);
+    setPaymentError(
+      pollResult.failure_message ||
+        pollResult.error ||
+        'Mobile Money payment failed. Tap Retry Payment to try again.',
+    );
+    setPaymentStage('RETRY_PAYMENT');
+  };
+
   const verifyExistingDeposit = async (depositIdToCheck, orderRecord) => {
-    if (!depositIdToCheck || !orderRecord) return;
+    const resolvedOrderId = resolveOrderIdFromRecord(orderRecord);
+    if (!depositIdToCheck || !resolvedOrderId) return;
     setCheckingStatus(true);
     setPaymentError('');
     try {
-      const result = await getPaymentStatus(depositIdToCheck, orderRecord.orderId);
+      const result = await getPaymentStatus(depositIdToCheck, resolvedOrderId);
       if (!isMountedRef.current) return;
-      if (result.status === 'COMPLETED' || result.status === 'PAID') {
-        await finalizePaidOrder(orderRecord);
+      const step = normalizeNextStep(result.next_step);
+
+      if (
+        (step && PAID_NEXT_STEPS.has(step)) ||
+        (!step && (result.status === 'COMPLETED' || result.status === 'PAID'))
+      ) {
+        await finalizePaidOrder(
+          orderRecord,
+          step && PAID_NEXT_STEPS.has(step) ? step : NEXT_STEPS.WAIT_FOR_KITCHEN,
+          result.prep_time ?? null,
+        );
         return;
       }
-      if (result.status === 'FAILED' || result.status === 'REJECTED' || result.status === 'CANCELLED') {
+
+      if (
+        step === NEXT_STEPS.RETRY_PAYMENT ||
+        (!step && (result.status === 'FAILED' || result.status === 'REJECTED' || result.status === 'CANCELLED'))
+      ) {
         setActiveDepositId(null);
-        setPaymentError(result.failureReason || 'Payment was declined or cancelled.');
-        setPaymentStage('FAILED');
+        setPaymentError(
+          result.failure_message || result.failureReason || 'Payment was declined or cancelled.',
+        );
+        setPaymentStage('RETRY_PAYMENT');
         return;
       }
+
+      setPaymentNote('Check your phone and enter your Mobile Money PIN');
       setPaymentError(
-        'Your payment is still processing with MTN MoMo. Please wait a moment and check again before retrying.',
+        'Still waiting for MTN MoMo confirmation. Check your phone and enter your Mobile Money PIN, then tap Check Payment Status again.',
       );
       setPaymentStage('TIMEOUT');
     } catch (err) {
@@ -331,67 +439,65 @@ export default function CheckoutScreen() {
     }
   };
 
-  const runMobileMoneyPayment = async (orderRecord, { forceNew = false } = {}) => {
+  const runMobileMoneyPayment = async (orderRecord) => {
+    const resolvedOrderId = resolveOrderIdFromRecord(orderRecord);
+    if (!resolvedOrderId) {
+      setPaymentError('Order ID is missing. Please try again.');
+      setPaymentStage('RETRY_PAYMENT');
+      return;
+    }
     stopPollingRef.current = false;
     setPaymentError('');
-    setPaymentNote('Connecting to MTN Mobile Money...');
+    setPaymentNote('Sending MTN Mobile Money prompt...');
     setPaymentStage('INITIATING');
     try {
-      let depositIdToPoll = !forceNew ? activeDepositId : null;
-
-      if (!depositIdToPoll) {
-        const initResult = await initiatePayment({
-          phone: phoneNumber,
-          amount: orderRecord.totalAmount || total,
-          orderId: orderRecord.orderId,
-          provider: 'MTN_MOMO_CMR',
-          forceNew,
-        });
-        if (!isMountedRef.current) return;
-
-        depositIdToPoll = initResult.depositId;
-        setActiveDepositId(depositIdToPoll);
-
-        if (initResult.alreadyPaid || String(initResult.status || '').toUpperCase() === 'COMPLETED') {
-          await finalizePaidOrder(orderRecord);
-          return;
-        }
-      }
-
-      setPaymentStage('WAITING_PIN');
-      setPaymentNote(
-        `Approve the ${(orderRecord.totalAmount || total).toLocaleString()} XAF prompt on ${phoneNumber}.`,
-      );
-
-      const pollResult = await pollPaymentStatus(depositIdToPoll, {
-        orderId: orderRecord.orderId,
-        intervalMs: 2500,
-        maxAttempts: 36,
-        shouldStop: () => stopPollingRef.current || !isMountedRef.current,
-        onStatus: (_res, attempt) => {
-          if (!isMountedRef.current) return;
-          if (attempt >= 8) {
-            setPaymentNote('Still confirming with MTN Mobile Money. Please keep this screen open...');
-          }
-        },
+      const initResult = await initiatePayment({
+        phone: phoneNumber,
+        amount: orderRecord.totalAmount || orderRecord.total_amount || total,
+        orderId: resolvedOrderId,
       });
-
       if (!isMountedRef.current) return;
 
-      if (pollResult.success) {
-        await finalizePaidOrder(orderRecord);
-      } else if (pollResult.status === 'TIMEOUT' || pollResult.status === 'CANCELLED_BY_CLIENT') {
-        setPaymentError(pollResult.error || 'Still waiting for MTN MoMo confirmation.');
-        setPaymentStage('TIMEOUT');
-      } else {
-        setActiveDepositId(null);
-        setPaymentError(pollResult.error || 'Payment could not be completed.');
-        setPaymentStage('FAILED');
+      const step = normalizeNextStep(initResult.next_step);
+
+      // 409 alreadyPaid OR paid next_step → go straight to tracking (WAIT_FOR_KITCHEN)
+      if (initResult.alreadyPaid || (step && PAID_NEXT_STEPS.has(step))) {
+        await finalizePaidOrder(
+          orderRecord,
+          step && PAID_NEXT_STEPS.has(step) ? step : NEXT_STEPS.WAIT_FOR_KITCHEN,
+          initResult.prep_time ?? null,
+        );
+        return;
       }
+
+      // RETRY_PAYMENT → show API failure_message + Retry Payment button (keep same order_id)
+      if (step === NEXT_STEPS.RETRY_PAYMENT || initResult.success === false) {
+        if (initResult.inFlight && initResult.depositId) {
+          await pollDeposit(initResult.depositId, orderRecord);
+          return;
+        }
+        setActiveDepositId(null);
+        setPaymentError(
+          initResult.failure_message ||
+            initResult.error ||
+            'Could not initiate Mobile Money payment.',
+        );
+        setPaymentStage('RETRY_PAYMENT');
+        return;
+      }
+
+      // 409 inFlight OR CONFIRM_MOMO_PIN → resume polling returned depositId
+      if (initResult.depositId) {
+        await pollDeposit(initResult.depositId, orderRecord);
+        return;
+      }
+
+      setPaymentError('Check your phone and enter your Mobile Money PIN');
+      setPaymentStage('TIMEOUT');
     } catch (err) {
       if (!isMountedRef.current) return;
       setPaymentError(err.message || 'Payment initiation failed. Please check your number.');
-      setPaymentStage('FAILED');
+      setPaymentStage('RETRY_PAYMENT');
     }
   };
 
@@ -451,6 +557,41 @@ export default function CheckoutScreen() {
       }
 
       setLoading(false);
+
+      const createStep = normalizeNextStep(
+        orderRecord?.next_step || orderRecord?.order?.next_step,
+      );
+      const existingDepositId =
+        orderRecord?.depositId ||
+        orderRecord?.deposit_id ||
+        orderRecord?.order?.deposit_id ||
+        activeDepositId;
+
+      if (createStep && PAID_NEXT_STEPS.has(createStep)) {
+        await finalizePaidOrder(
+          orderRecord,
+          createStep,
+          orderRecord?.prep_time ?? orderRecord?.order?.prep_time ?? null,
+        );
+        return;
+      }
+
+      if (createStep === NEXT_STEPS.CONFIRM_MOMO_PIN && existingDepositId) {
+        stopPollingRef.current = false;
+        await pollDeposit(existingDepositId, orderRecord);
+        return;
+      }
+
+      if (createStep === NEXT_STEPS.RETRY_PAYMENT) {
+        setPaymentError(
+          orderRecord?.failure_message ||
+            orderRecord?.order?.failure_message ||
+            'Payment failed. Tap Retry Payment to try again.',
+        );
+        setPaymentStage('RETRY_PAYMENT');
+        return;
+      }
+
       await runMobileMoneyPayment(orderRecord);
     } catch (err) {
       setLoading(false);
@@ -814,8 +955,10 @@ export default function CheckoutScreen() {
                 <View style={styles.warnIconBg}>
                   <AppIcon name="clock-outline" size={28} color={THEME.colors.warning} />
                 </View>
-                <Text style={styles.modalTitle}>Still confirming</Text>
-                <Text style={styles.modalText}>{paymentError}</Text>
+                <Text style={styles.modalTitle}>Check your phone</Text>
+                <Text style={styles.modalText}>
+                  {paymentError || 'Check your phone and enter your Mobile Money PIN'}
+                </Text>
                 <ScaleButton
                   style={styles.retryBtn}
                   disabled={checkingStatus}
@@ -830,32 +973,26 @@ export default function CheckoutScreen() {
                   </Text>
                 </ScaleButton>
                 <TouchableOpacity
-                  style={styles.switchBtn}
-                  onPress={() => pendingOrder && runMobileMoneyPayment(pendingOrder, { forceNew: true })}
-                >
-                  <Text style={styles.switchBtnText}>No debit? Resend MoMo prompt</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
                   style={styles.editNumBtn}
                   onPress={() => setPaymentStage(null)}
                 >
                   <Text style={styles.editNumText}>Close for now</Text>
                 </TouchableOpacity>
               </>
-            ) : paymentStage === 'FAILED' ? (
+            ) : paymentStage === 'RETRY_PAYMENT' ? (
               <>
                 <View style={styles.failIconBg}>
                   <AppIcon name="alert" size={28} color={THEME.colors.danger} />
                 </View>
                 <Text style={styles.modalTitle}>Payment not completed</Text>
-                <Text style={styles.modalText}>{paymentError}</Text>
+                <Text style={styles.modalText}>
+                  {paymentError || 'Mobile Money payment failed. Please try again.'}
+                </Text>
                 <ScaleButton
                   style={styles.retryBtn}
-                  onPress={() =>
-                    pendingOrder && runMobileMoneyPayment(pendingOrder, { forceNew: true })
-                  }
+                  onPress={() => pendingOrder && runMobileMoneyPayment(pendingOrder)}
                 >
-                  <Text style={styles.retryBtnText}>Retry MTN MoMo</Text>
+                  <Text style={styles.retryBtnText}>Retry Payment</Text>
                 </ScaleButton>
                 <TouchableOpacity
                   style={styles.editNumBtn}
@@ -872,15 +1009,17 @@ export default function CheckoutScreen() {
                   style={{ marginBottom: 18 }}
                 />
                 <Text style={styles.modalTitle}>
-                  {paymentStage === 'INITIATING' ? 'Sending prompt...' : 'Confirm payment'}
+                  {paymentStage === 'INITIATING'
+                    ? 'Sending MoMo prompt...'
+                    : 'Confirm Mobile Money PIN'}
                 </Text>
                 <Text style={styles.modalText}>
                   {paymentNote ||
                     (paymentStage === 'INITIATING'
                       ? 'Connecting to MTN Mobile Money...'
-                      : `Approve the ${total.toLocaleString()} XAF MTN MoMo prompt on ${phoneNumber}.`)}
+                      : 'Check your phone and enter your Mobile Money PIN')}
                 </Text>
-                {paymentStage === 'WAITING_PIN' && (
+                {paymentStage === 'CONFIRM_MOMO_PIN' && (
                   <TouchableOpacity
                     style={styles.editNumBtn}
                     onPress={() => {

@@ -12,36 +12,53 @@ import {
   TextInput,
 } from 'react-native';
 import { useNavigation, useRoute, CommonActions } from '../navigation/Navigator';
-import { trackOrderStatus, advanceOrderStep } from '../api/client';
-import { requestOrderRefund } from '../services/pawapay';
+import { trackOrderStatus } from '../api/client';
+import {
+  initiatePayment,
+  getPaymentStatus,
+  requestOrderRefund,
+  validateCameroonPhone,
+} from '../services/pawapay';
 import { CartContext } from '../context/CartContext';
 import { FeedbackContext } from '../context/FeedbackContext';
 import { NotificationContext } from '../context/NotificationContext';
 import ScaleButton from '../components/ScaleButton';
 import AppIcon from '../components/AppIcon';
 import { THEME, TABULAR_NUMS, CARD_SHADOW, rf, rlh, IS_NATIVE_MOBILE } from '../constants/theme';
-import { getPaymentStatusMeta, getPaymentMethodLabel } from '../utils/paymentStatus';
+import {
+  NEXT_STEPS,
+  PAID_NEXT_STEPS,
+  RIDER_NEXT_STEPS,
+  getPaymentStatusMeta,
+  getPaymentMethodLabel,
+  normalizeNextStep,
+  resolveOrderNextStep,
+  isOrderPaidByNextStep,
+  formatPrepTime,
+  getNextStepProgressIndex,
+  getNextStepCopy,
+} from '../utils/paymentStatus';
 
 const DELIVERY_STEPS = [
-  { step: 1, title: 'Order received', desc: 'Waiting for kitchen confirmation', icon: 'receipt' },
-  { step: 2, title: 'Kitchen preparing', desc: 'Your meal is being cooked fresh', icon: 'chef-hat' },
-  { step: 3, title: 'Locating rider', desc: 'Matching with nearest available rider', icon: 'radar' },
-  { step: 4, title: 'Rider assigned', desc: 'Rider heading to kitchen pickup', icon: 'account-tie' },
-  { step: 5, title: 'Out for delivery', desc: 'Meal is on the way to you', icon: 'moped' },
-  { step: 6, title: 'Order delivered', desc: 'Enjoy your meal', icon: 'check-circle' },
+  { step: 1, title: 'Payment received', desc: 'Waiting for the kitchen to confirm', icon: 'receipt' },
+  { step: 2, title: 'Kitchen preparing', desc: 'Kitchen is preparing your order', icon: 'chef-hat' },
+  { step: 3, title: 'Food ready', desc: 'Food ready — finding a rider', icon: 'radar' },
+  { step: 4, title: 'Rider to kitchen', desc: 'Rider heading to pick up your meal', icon: 'account-tie' },
+  { step: 5, title: 'Rider on the way', desc: 'Your rider is on the way to you', icon: 'moped' },
+  { step: 6, title: 'Delivered', desc: 'Order complete — enjoy your meal', icon: 'check-circle' },
 ];
 
 const PICKUP_STEPS = [
-  { step: 1, title: 'Order received', desc: 'Kitchen received your pickup order', icon: 'receipt' },
-  { step: 2, title: 'Kitchen preparing', desc: 'Your meal is being prepared fresh', icon: 'chef-hat' },
-  { step: 5, title: 'Ready for pick up', desc: 'Head to the kitchen counter', icon: 'store' },
+  { step: 1, title: 'Payment received', desc: 'Waiting for the kitchen to confirm', icon: 'receipt' },
+  { step: 2, title: 'Kitchen preparing', desc: 'Kitchen is preparing your order', icon: 'chef-hat' },
+  { step: 3, title: 'Ready for pick up', desc: 'Head to the kitchen counter', icon: 'store' },
   { step: 6, title: 'Picked up', desc: 'Order completed', icon: 'check-circle' },
 ];
 
 export default function TrackOrderScreen() {
   const navigation = useNavigation();
   const route = useRoute();
-  const { orderId: paramOrderId } = route.params || {};
+  const { orderId: paramOrderId, initialNextStep = null, initialOrder = null } = route.params || {};
   const { activeOrderId, clearActiveOrder } = useContext(CartContext);
   const feedback = useContext(FeedbackContext);
   const { refreshNotifications } = useContext(NotificationContext) || {};
@@ -49,12 +66,48 @@ export default function TrackOrderScreen() {
 
   const effectiveOrderId = paramOrderId || activeOrderId;
 
-  const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [advancing, setAdvancing] = useState(false);
+  const [order, setOrder] = useState(initialOrder || null);
+  const [apiNextStep, setApiNextStep] = useState(normalizeNextStep(initialNextStep));
+  const [apiFailureMessage, setApiFailureMessage] = useState(
+    initialOrder?.failure_message || null,
+  );
+  const [apiPrepTime, setApiPrepTime] = useState(initialOrder?.prep_time ?? null);
+  const [activeDepositId, setActiveDepositId] = useState(
+    initialOrder?.deposit_id || initialOrder?.depositId || null,
+  );
+  const [momoPhone, setMomoPhone] = useState(initialOrder?.customer_phone || '');
+  const [initiatingPay, setInitiatingPay] = useState(false);
+  const [checkingPayment, setCheckingPayment] = useState(false);
+  const [loading, setLoading] = useState(!initialOrder);
+  const [refreshing, setRefreshing] = useState(false);
   const [refundModalOpen, setRefundModalOpen] = useState(false);
   const [refundReason, setRefundReason] = useState('');
   const [submittingRefund, setSubmittingRefund] = useState(false);
+
+  const applyTrackResponse = (data) => {
+    const incomingOrder = data?.order || null;
+    if (!incomingOrder && !data?.next_step) return;
+    const resolvedStep = resolveOrderNextStep(incomingOrder, data?.next_step);
+    if (lastStepRef.current !== null && resolvedStep !== lastStepRef.current) {
+      refreshNotifications?.();
+    }
+    lastStepRef.current = resolvedStep;
+    if (incomingOrder) {
+      setOrder(incomingOrder);
+      setMomoPhone((prev) => prev || incomingOrder.customer_phone || '');
+      const depId = incomingOrder.deposit_id || incomingOrder.depositId || data?.depositId || data?.deposit_id;
+      if (depId) setActiveDepositId(String(depId));
+    }
+    setApiNextStep(resolvedStep);
+    const nextFailure = data?.failure_message ?? incomingOrder?.failure_message ?? null;
+    if (nextFailure) setApiFailureMessage(nextFailure);
+    else if (PAID_NEXT_STEPS.has(resolvedStep)) setApiFailureMessage(null);
+    const nextPrep = data?.prep_time ?? incomingOrder?.prep_time ?? null;
+    if (nextPrep !== null && nextPrep !== undefined) setApiPrepTime(nextPrep);
+    if (resolvedStep === NEXT_STEPS.DELIVERED || resolvedStep === NEXT_STEPS.CANCELLED) {
+      clearActiveOrder();
+    }
+  };
 
   useEffect(() => {
     if (!effectiveOrderId) {
@@ -65,16 +118,8 @@ export default function TrackOrderScreen() {
     let isMounted = true;
     const fetchStatus = async () => {
       const data = await trackOrderStatus(effectiveOrderId);
-      if (isMounted && data?.order) {
-        const nextStep = data.order.currentStep;
-        if (lastStepRef.current !== null && nextStep !== lastStepRef.current) {
-          refreshNotifications?.();
-        }
-        lastStepRef.current = nextStep;
-        setOrder(data.order);
-        if (data.order.status === 'DELIVERED' || data.order.status === 'CANCELLED') {
-          clearActiveOrder();
-        }
+      if (isMounted && data) {
+        applyTrackResponse(data);
       }
       if (isMounted) setLoading(false);
     };
@@ -85,27 +130,152 @@ export default function TrackOrderScreen() {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [effectiveOrderId, clearActiveOrder, refreshNotifications]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveOrderId]);
 
-  const isLocalSandboxOrder = String(effectiveOrderId || '').startsWith('ORD-');
+  const currentNextStep = resolveOrderNextStep(order, apiNextStep);
 
-  const handleAdvanceDemo = async () => {
-    if (!effectiveOrderId || advancing) return;
-    setAdvancing(true);
-    try {
-      const res = isLocalSandboxOrder
-        ? await advanceOrderStep(effectiveOrderId)
-        : await trackOrderStatus(effectiveOrderId);
-      if (res?.order) {
-        lastStepRef.current = res.order.currentStep;
-        setOrder(res.order);
-        refreshNotifications?.();
-        if (res.order.status === 'DELIVERED') {
-          clearActiveOrder();
+  // Poll GET /api/payments/status/:depositId every 3.5 seconds while waiting for MoMo PIN
+  useEffect(() => {
+    if (currentNextStep !== NEXT_STEPS.CONFIRM_MOMO_PIN || !activeDepositId || !effectiveOrderId) {
+      return undefined;
+    }
+    let isMounted = true;
+    const checkPayment = async () => {
+      try {
+        const res = await getPaymentStatus(activeDepositId, effectiveOrderId);
+        if (!isMounted || !res) return;
+        const step = normalizeNextStep(res.next_step);
+        if (step && PAID_NEXT_STEPS.has(step)) {
+          setApiNextStep(step);
+          if (res.prep_time !== null && res.prep_time !== undefined) setApiPrepTime(res.prep_time);
+          setApiFailureMessage(null);
+          const refreshed = await trackOrderStatus(effectiveOrderId);
+          if (isMounted && refreshed) applyTrackResponse(refreshed);
+          return;
         }
+        if (step === NEXT_STEPS.RETRY_PAYMENT || res.status === 'FAILED' || res.status === 'REJECTED') {
+          setActiveDepositId(null);
+          setApiNextStep(NEXT_STEPS.RETRY_PAYMENT);
+          setApiFailureMessage(
+            res.failure_message || res.failureReason || 'Payment was declined or cancelled.',
+          );
+          return;
+        }
+        if (!step && (res.status === 'COMPLETED' || res.status === 'PAID')) {
+          const refreshed = await trackOrderStatus(effectiveOrderId);
+          if (isMounted && refreshed) applyTrackResponse(refreshed);
+        }
+      } catch {
+        // Keep polling on transient errors; order track interval also runs
+      }
+    };
+
+    checkPayment();
+    const interval = setInterval(checkPayment, 3500);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentNextStep, activeDepositId, effectiveOrderId]);
+
+  const handleRefresh = async () => {
+    if (!effectiveOrderId || refreshing) return;
+    setRefreshing(true);
+    try {
+      if (currentNextStep === NEXT_STEPS.CONFIRM_MOMO_PIN && activeDepositId) {
+        await handleCheckPaymentStatus();
+      }
+      const res = await trackOrderStatus(effectiveOrderId);
+      if (res) {
+        applyTrackResponse(res);
       }
     } finally {
-      setAdvancing(false);
+      setRefreshing(false);
+    }
+  };
+
+  const handleCheckPaymentStatus = async () => {
+    if (!effectiveOrderId || checkingPayment) return;
+    setCheckingPayment(true);
+    try {
+      if (activeDepositId) {
+        const res = await getPaymentStatus(activeDepositId, effectiveOrderId);
+        const step = normalizeNextStep(res.next_step);
+        if (step && PAID_NEXT_STEPS.has(step)) {
+          setApiNextStep(step);
+          if (res.prep_time !== null && res.prep_time !== undefined) setApiPrepTime(res.prep_time);
+          setApiFailureMessage(null);
+        } else if (step === NEXT_STEPS.RETRY_PAYMENT || res.status === 'FAILED' || res.status === 'REJECTED') {
+          setActiveDepositId(null);
+          setApiNextStep(NEXT_STEPS.RETRY_PAYMENT);
+          setApiFailureMessage(
+            res.failure_message || res.failureReason || 'Payment was declined or cancelled.',
+          );
+        }
+      }
+      const refreshed = await trackOrderStatus(effectiveOrderId);
+      if (refreshed) applyTrackResponse(refreshed);
+    } catch (err) {
+      feedback?.showToast?.(err.message || 'Could not verify payment status yet.', 'error');
+    } finally {
+      setCheckingPayment(false);
+    }
+  };
+
+  const handlePayOrRetry = async () => {
+    if (!order?.id && !effectiveOrderId) return;
+    const phoneToUse = momoPhone || order?.customer_phone || '';
+    const check = validateCameroonPhone(phoneToUse);
+    if (!check.valid) {
+      feedback?.showAlert?.('Invalid Mobile Number', check.error);
+      return;
+    }
+
+    setInitiatingPay(true);
+    setApiFailureMessage(null);
+    try {
+      const targetOrderId = order?.id || effectiveOrderId;
+      const res = await initiatePayment({
+        phone: phoneToUse,
+        amount: Number(order?.total_amount ?? order?.total ?? 0),
+        orderId: targetOrderId,
+      });
+
+      const step = normalizeNextStep(res.next_step);
+      if (res.alreadyPaid || (step && PAID_NEXT_STEPS.has(step))) {
+        setApiNextStep(step && PAID_NEXT_STEPS.has(step) ? step : NEXT_STEPS.WAIT_FOR_KITCHEN);
+        if (res.prep_time !== null && res.prep_time !== undefined) setApiPrepTime(res.prep_time);
+        const refreshed = await trackOrderStatus(targetOrderId);
+        if (refreshed) applyTrackResponse(refreshed);
+        return;
+      }
+
+      if (res.inFlight && res.depositId) {
+        setActiveDepositId(String(res.depositId));
+        setApiNextStep(NEXT_STEPS.CONFIRM_MOMO_PIN);
+        return;
+      }
+
+      if (step === NEXT_STEPS.RETRY_PAYMENT || res.success === false) {
+        setActiveDepositId(null);
+        setApiNextStep(NEXT_STEPS.RETRY_PAYMENT);
+        setApiFailureMessage(
+          res.failure_message || res.error || 'Mobile Money payment failed. Please try again.',
+        );
+        return;
+      }
+
+      if (res.depositId) {
+        setActiveDepositId(String(res.depositId));
+        setApiNextStep(NEXT_STEPS.CONFIRM_MOMO_PIN);
+      }
+    } catch (err) {
+      setApiNextStep(NEXT_STEPS.RETRY_PAYMENT);
+      setApiFailureMessage(err.message || 'Could not initiate Mobile Money payment.');
+    } finally {
+      setInitiatingPay(false);
     }
   };
 
@@ -171,10 +341,25 @@ export default function TrackOrderScreen() {
 
   const isPickup = order.delivery_mode === 'pickup' || order.delivery_address === 'PICKUP';
   const steps = isPickup ? PICKUP_STEPS : DELIVERY_STEPS;
-  const currentStep = order.currentStep || 1;
-  const isCancelled = order.status === 'CANCELLED';
-  const isDelivered = !isCancelled && (order.status === 'DELIVERED' || currentStep >= 6);
-  const showPin = !isCancelled && currentStep >= 5;
+  const progressStep = getNextStepProgressIndex(currentNextStep);
+  const isCancelled = currentNextStep === NEXT_STEPS.CANCELLED;
+  const isDelivered = currentNextStep === NEXT_STEPS.DELIVERED;
+  const isPaid = isOrderPaidByNextStep(currentNextStep, order);
+  const isAwaitingPayment =
+    currentNextStep === NEXT_STEPS.PAY_ORDER ||
+    currentNextStep === NEXT_STEPS.CONFIRM_MOMO_PIN ||
+    currentNextStep === NEXT_STEPS.RETRY_PAYMENT;
+  const prepTimeValue = apiPrepTime ?? order.prep_time ?? null;
+  const prepLabel = formatPrepTime(prepTimeValue);
+  const failureMessageValue = apiFailureMessage || order.failure_message || null;
+  const stepCopy = getNextStepCopy(currentNextStep, {
+    prepTime: prepTimeValue,
+    isPickup,
+    failureMessage: failureMessageValue,
+  });
+  const isRiderStage = RIDER_NEXT_STEPS.has(currentNextStep);
+  const hasDeliveryOtp = Boolean(order.delivery_otp);
+  const showOtp = !isCancelled && isPaid && isRiderStage && hasDeliveryOtp;
   const payMeta = getPaymentStatusMeta(order);
   const methodLabel = getPaymentMethodLabel(order.payment_method, order.payment_status);
   const refundAmt = Number(order.refund_amount || 0);
@@ -224,45 +409,28 @@ export default function TrackOrderScreen() {
 
         <View style={styles.heroStatusBox}>
           <View style={styles.heroIconWrap}>
-            <AppIcon
-              name={
-                isCancelled
-                  ? 'close-circle-outline'
-                  : isDelivered
-                    ? 'check-circle'
-                    : isPickup
-                      ? 'store'
-                      : 'moped'
-              }
-              size={28}
-              color="#FFFFFF"
-            />
+            <AppIcon name={stepCopy.icon} size={28} color="#FFFFFF" />
           </View>
-          <Text style={styles.heroStatusTitle}>
-            {isCancelled
-              ? 'Order cancelled'
-              : isPickup && currentStep === 5
-                ? 'Ready for pick up'
-                : order.statusLabel || 'Preparing'}
-          </Text>
-          <Text style={styles.heroSubtitle}>
-            {order.restaurant?.name} · {payMeta.label}
-          </Text>
+          <Text style={styles.heroStatusTitle}>{stepCopy.title}</Text>
+          <Text style={styles.heroSubtitle}>{stepCopy.message}</Text>
+          {prepLabel &&
+            (currentNextStep === NEXT_STEPS.WAIT_FOR_KITCHEN ||
+              currentNextStep === NEXT_STEPS.KITCHEN_PREPARING) && (
+              <Text style={styles.heroSubtitle}>
+                {order.restaurant?.name ? `${order.restaurant.name} · ` : ''}Estimated prep: {prepLabel}
+              </Text>
+            )}
 
           {!isDelivered && !isCancelled && (
             <TouchableOpacity
               style={styles.refreshBtn}
-              onPress={handleAdvanceDemo}
-              disabled={advancing}
+              onPress={handleRefresh}
+              disabled={refreshing || checkingPayment}
               activeOpacity={0.8}
             >
               <AppIcon name="refresh" size={14} color="#FFFFFF" />
               <Text style={styles.refreshText}>
-                {advancing
-                  ? 'Updating...'
-                  : isLocalSandboxOrder
-                    ? 'Simulate next stage'
-                    : 'Refresh status'}
+                {refreshing || checkingPayment ? 'Updating...' : 'Refresh status'}
               </Text>
             </TouchableOpacity>
           )}
@@ -306,30 +474,96 @@ export default function TrackOrderScreen() {
           </View>
         )}
 
-        {!isCancelled && (
-          <View style={[styles.pinCard, showPin ? styles.pinCardActive : styles.pinCardLocked]}>
-            <View style={styles.pinHeader}>
-              <AppIcon
-                name={showPin ? 'lock' : 'shield-check'}
-                size={16}
-                color={showPin ? '#4ADE80' : '#94A3B8'}
+        {/* Unpaid Payment States (PAY_ORDER, CONFIRM_MOMO_PIN, RETRY_PAYMENT) */}
+        {!isCancelled && currentNextStep === NEXT_STEPS.CONFIRM_MOMO_PIN && (
+          <View style={[styles.card, CARD_SHADOW]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+              <ActivityIndicator size="small" color={THEME.colors.primary} />
+              <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Waiting for PIN</Text>
+            </View>
+            <Text style={styles.stepDesc}>
+              Check your phone and enter your Mobile Money PIN
+            </Text>
+            <TouchableOpacity
+              style={[styles.requestRefundBtn, { marginTop: 14, marginBottom: 0 }]}
+              onPress={handleCheckPaymentStatus}
+              disabled={checkingPayment}
+              activeOpacity={0.82}
+            >
+              <AppIcon name="refresh" size={16} color={THEME.colors.ink} />
+              <Text style={styles.requestRefundText}>
+                {checkingPayment ? 'Checking...' : 'Check Payment Status'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {!isCancelled &&
+          (currentNextStep === NEXT_STEPS.PAY_ORDER ||
+            currentNextStep === NEXT_STEPS.RETRY_PAYMENT) && (
+            <View style={[styles.card, CARD_SHADOW]}>
+              <Text style={styles.sectionTitle}>
+                {currentNextStep === NEXT_STEPS.RETRY_PAYMENT
+                  ? 'Payment failed'
+                  : 'Complete payment'}
+              </Text>
+              <Text
+                style={[
+                  styles.stepDesc,
+                  currentNextStep === NEXT_STEPS.RETRY_PAYMENT && {
+                    color: THEME.colors.danger,
+                    fontWeight: '600',
+                  },
+                ]}
+              >
+                {currentNextStep === NEXT_STEPS.RETRY_PAYMENT
+                  ? failureMessageValue || 'Mobile Money payment failed. Tap Retry Payment to try again.'
+                  : 'Enter your 9-digit MTN MoMo number to pay for this order.'}
+              </Text>
+              <TextInput
+                style={[styles.modalInput, { minHeight: IS_NATIVE_MOBILE ? 52 : 48, marginTop: 12 }]}
+                placeholder="e.g. 670 12 34 56"
+                placeholderTextColor={THEME.colors.inkSubtle}
+                keyboardType="phone-pad"
+                value={momoPhone}
+                onChangeText={setMomoPhone}
               />
-              <Text style={[styles.pinTitle, showPin && { color: '#4ADE80' }]}>
-                {showPin ? 'Delivery PIN unlocked' : 'Delivery security PIN'}
+              <ScaleButton
+                style={styles.doneBtn}
+                disabled={initiatingPay}
+                onPress={handlePayOrRetry}
+              >
+                <Text style={styles.doneBtnText}>
+                  {initiatingPay
+                    ? 'Sending MoMo prompt...'
+                    : currentNextStep === NEXT_STEPS.RETRY_PAYMENT
+                      ? 'Retry Payment'
+                      : 'Pay with MTN MoMo'}
+                </Text>
+              </ScaleButton>
+            </View>
+          )}
+
+        {/* Delivery OTP only once paid and in rider stages (with API-provided delivery_otp) */}
+        {showOtp && (
+          <View style={[styles.pinCard, styles.pinCardActive]}>
+            <View style={styles.pinHeader}>
+              <AppIcon name="lock" size={16} color="#4ADE80" />
+              <Text style={[styles.pinTitle, { color: '#4ADE80' }]}>
+                Delivery security PIN
               </Text>
             </View>
-            <Text style={[styles.pinCode, showPin && { color: '#4ADE80' }]}>
-              {showPin ? order.delivery_otp : '• • • •'}
+            <Text style={[styles.pinCode, { color: '#4ADE80' }]}>
+              {order.delivery_otp}
             </Text>
             <Text style={styles.pinDesc}>
-              {showPin
-                ? 'Read this 4-digit code to confirm delivery handoff.'
-                : 'PIN reveals automatically when your order is ready.'}
+              Share this 4-digit code with your rider to confirm delivery.
             </Text>
           </View>
         )}
 
-        {!isPickup && currentStep >= 4 && order.rider && (
+        {/* Rider Details on RIDER_TO_KITCHEN / RIDER_ON_THE_WAY */}
+        {!isPickup && isPaid && isRiderStage && order.rider && (
           <View style={[styles.riderCard, CARD_SHADOW]}>
             <View style={styles.riderAvatar}>
               <AppIcon name="account-tie" size={22} color={THEME.colors.ink} />
@@ -338,64 +572,67 @@ export default function TrackOrderScreen() {
               <Text style={styles.riderName}>{order.rider.name}</Text>
               <Text style={styles.riderPlate}>{order.rider.plate}</Text>
             </View>
-            <TouchableOpacity
-              style={[styles.contactIconBtn, { backgroundColor: THEME.colors.primarySoft }]}
-              onPress={() => Linking.openURL(`tel:${order.rider.phone}`).catch(() => {})}
-            >
-              <AppIcon name="phone" size={18} color={THEME.colors.primaryDark} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.contactIconBtn, { backgroundColor: THEME.colors.infoSoft, marginLeft: 8 }]}
-              onPress={() => Linking.openURL(order.rider.whatsapp).catch(() => {})}
-            >
-              <AppIcon name="whatsapp" size={18} color={THEME.colors.info} />
-            </TouchableOpacity>
+            {order.rider.phone ? (
+              <TouchableOpacity
+                style={[styles.contactIconBtn, { backgroundColor: THEME.colors.primarySoft }]}
+                onPress={() => Linking.openURL(`tel:${order.rider.phone}`).catch(() => {})}
+              >
+                <AppIcon name="phone" size={18} color={THEME.colors.primaryDark} />
+              </TouchableOpacity>
+            ) : null}
+            {order.rider.whatsapp ? (
+              <TouchableOpacity
+                style={[styles.contactIconBtn, { backgroundColor: THEME.colors.infoSoft, marginLeft: 8 }]}
+                onPress={() => Linking.openURL(order.rider.whatsapp).catch(() => {})}
+              >
+                <AppIcon name="whatsapp" size={18} color={THEME.colors.info} />
+              </TouchableOpacity>
+            ) : null}
           </View>
         )}
 
-        {!isCancelled && (
+        {!isCancelled && !isAwaitingPayment && (
           <View style={[styles.card, CARD_SHADOW]}>
             <Text style={styles.sectionTitle}>Live progress</Text>
-          {steps.map((s, idx) => {
-            const reached = currentStep >= s.step;
-            const isCurrent =
-              currentStep === s.step ||
-              (isPickup &&
-                idx < steps.length - 1 &&
-                currentStep > s.step &&
-                currentStep < steps[idx + 1].step);
-            return (
-              <View key={s.step} style={styles.stepRow}>
-                <View style={styles.stepLeftCol}>
-                  <View
-                    style={[
-                      styles.stepDot,
-                      reached && styles.stepDotDone,
-                      isCurrent && styles.stepDotCurrent,
-                    ]}
-                  >
-                    <AppIcon
-                      name={reached ? s.icon : 'clock-outline'}
-                      size={14}
-                      color={reached ? '#FFFFFF' : THEME.colors.inkSubtle}
-                    />
+            {steps.map((s, idx) => {
+              const reached = progressStep >= s.step;
+              const isCurrent =
+                progressStep === s.step ||
+                (isPickup &&
+                  idx < steps.length - 1 &&
+                  progressStep > s.step &&
+                  progressStep < steps[idx + 1].step);
+              return (
+                <View key={s.step} style={styles.stepRow}>
+                  <View style={styles.stepLeftCol}>
+                    <View
+                      style={[
+                        styles.stepDot,
+                        reached && styles.stepDotDone,
+                        isCurrent && styles.stepDotCurrent,
+                      ]}
+                    >
+                      <AppIcon
+                        name={reached ? s.icon : 'clock-outline'}
+                        size={14}
+                        color={reached ? '#FFFFFF' : THEME.colors.inkSubtle}
+                      />
+                    </View>
+                    {idx < steps.length - 1 && (
+                      <View style={[styles.stepLine, reached && styles.stepLineDone]} />
+                    )}
                   </View>
-                  {idx < steps.length - 1 && (
-                    <View style={[styles.stepLine, reached && styles.stepLineDone]} />
-                  )}
-                </View>
 
-                <View style={styles.stepRightCol}>
-                  <Text style={[styles.stepTitle, reached && { color: THEME.colors.ink }]}>
-                    {s.title}
-                  </Text>
-                  <Text style={styles.stepDesc}>{s.desc}</Text>
+                  <View style={styles.stepRightCol}>
+                    <Text style={[styles.stepTitle, reached && { color: THEME.colors.ink }]}>
+                      {s.title}
+                    </Text>
+                    <Text style={styles.stepDesc}>{s.desc}</Text>
+                  </View>
                 </View>
-              </View>
-            );
-          })}
-        </View>
-
+              );
+            })}
+          </View>
         )}
 
         <View style={[styles.card, CARD_SHADOW]}>
@@ -420,7 +657,7 @@ export default function TrackOrderScreen() {
           <View style={styles.receiptDivider} />
           <View style={[styles.receiptRow, { marginBottom: 0 }]}>
             <Text style={styles.receiptTotalLabel}>
-              Total ({methodLabel} · {payMeta.shortLabel})
+              Total ({methodLabel} · {isPaid ? 'Paid' : payMeta.shortLabel})
             </Text>
             <Text style={styles.receiptTotalValue}>
               {Number(order.total_amount ?? order.total ?? 0).toLocaleString()} XAF
@@ -428,7 +665,7 @@ export default function TrackOrderScreen() {
           </View>
         </View>
 
-        {payMeta.canRefund && !payMeta.isRefundPending && (
+        {isPaid && payMeta.canRefund && !payMeta.isRefundPending && (
           <TouchableOpacity
             style={styles.requestRefundBtn}
             onPress={() => setRefundModalOpen(true)}

@@ -1963,9 +1963,10 @@ app.post('/api/payments/initiate', async (req, res) => {
       if (String(existing.orderId || '') !== cleanOrderId) continue;
       const existingStatus = normalizePawaPayStatus(existing.status);
       if (existingStatus === 'COMPLETED') {
-        return res.json({
+        return res.status(409).json({
           success: true,
           alreadyPaid: true,
+          next_step: 'WAIT_FOR_KITCHEN',
           depositId: existing.depositId,
           status: 'COMPLETED',
           correspondent: existing.correspondent,
@@ -1980,9 +1981,11 @@ app.post('/api/payments/initiate', async (req, res) => {
         ['ACCEPTED', 'ENQUEUED', 'SUBMITTED', 'PROCESSING', 'PENDING'].includes(existingStatus) &&
         ageMs < 45_000
       ) {
-        return res.json({
+        return res.status(409).json({
           success: true,
+          inFlight: true,
           reused: true,
+          next_step: 'CONFIRM_MOMO_PIN',
           depositId: existing.depositId,
           status: existingStatus,
           correspondent: existing.correspondent,
@@ -2010,7 +2013,7 @@ app.post('/api/payments/initiate', async (req, res) => {
       body: JSON.stringify({
         order_id: cleanOrderId,
         phone_number: parsedPhone.national,
-        momo_provider: 'MTN',
+        momo_provider: 'MTN_MOMO_CMR',
         amount: numericAmount,
       }),
     });
@@ -2024,7 +2027,34 @@ app.post('/api/payments/initiate', async (req, res) => {
     const record = extractPawaPayRecord(rawJson) || rawJson;
     const resolvedDepositId =
       rawJson.depositId || rawJson.deposit_id || record.depositId || record.deposit_id || null;
-    const resolvedStatus = normalizePawaPayStatus(rawJson.status || record.status || 'ACCEPTED');
+    const resolvedStatus = normalizePawaPayStatus(rawJson.status || record.status || 'PENDING');
+
+    // Pass through 409 conflicts (alreadyPaid / inFlight) with original fields intact
+    if (upstream.status === 409) {
+      if (resolvedDepositId && rawJson.inFlight) {
+        depositsById.set(String(resolvedDepositId), {
+          depositId: String(resolvedDepositId),
+          orderId: cleanOrderId,
+          amount: numericAmount,
+          currency: 'XAF',
+          msisdn: parsedPhone.msisdn,
+          correspondent: parsedPhone.correspondent,
+          providerLabel: parsedPhone.providerLabel,
+          status: resolvedStatus,
+          mode: 'upstream_backend',
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+        savePersistentStore();
+      }
+      return res.status(409).json({
+        ...rawJson,
+        ...(resolvedDepositId ? { depositId: String(resolvedDepositId) } : {}),
+        next_step:
+          rawJson.next_step ||
+          (rawJson.alreadyPaid ? 'WAIT_FOR_KITCHEN' : rawJson.inFlight ? 'CONFIRM_MOMO_PIN' : undefined),
+      });
+    }
 
     if (upstream.ok && resolvedDepositId && rawJson.success !== false && resolvedStatus !== 'REJECTED') {
       const depRecord = {
@@ -2047,6 +2077,7 @@ app.post('/api/payments/initiate', async (req, res) => {
         success: true,
         depositId: String(resolvedDepositId),
         status: resolvedStatus,
+        next_step: rawJson.next_step || 'CONFIRM_MOMO_PIN',
         correspondent: parsedPhone.correspondent,
         providerLabel: parsedPhone.providerLabel,
         msisdn: parsedPhone.msisdn,
@@ -2054,10 +2085,13 @@ app.post('/api/payments/initiate', async (req, res) => {
       });
     }
 
+    const failMsg = extractFailureMessage(rawJson) || rawJson.message || 'Could not initiate Mobile Money payment.';
     return res.status(upstream.ok ? 400 : upstream.status).json({
       ...rawJson,
       success: false,
-      error: extractFailureMessage(rawJson) || rawJson.message || 'Could not initiate Mobile Money payment.',
+      next_step: rawJson.next_step || 'RETRY_PAYMENT',
+      failure_message: rawJson.failure_message || failMsg,
+      error: failMsg,
     });
   }
 
