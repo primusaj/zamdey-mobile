@@ -179,6 +179,7 @@ export default function HomeScreen() {
   const [dynamicCategories, setDynamicCategories] = useState([]);
   const [dynamicPromos, setDynamicPromos] = useState([]);
   const [loadError, setLoadError] = useState(null);
+  const [mediaRetryToken, setMediaRetryToken] = useState(0);
   const hasLoadedOnceRef = useRef(false);
   const lastFocusRefreshRef = useRef(0);
 
@@ -295,8 +296,26 @@ export default function HomeScreen() {
         return {
           id: r.id,
           name: r.name || r.restaurant_name,
-          image: pickMediaUrl(r, ['cover_image', 'image', 'banner_url', 'photo_url', 'logo_url', 'logo']),
-          logo: pickMediaUrl(r, ['logo_url', 'logo', 'photo_url', 'cover_image', 'image']),
+          image: pickMediaUrl(r, [
+            'cover_image',
+            'image',
+            'image_url',
+            'banner_url',
+            'banner',
+            'photo_url',
+            'thumbnail',
+            'logo_url',
+            'logo',
+          ]),
+          logo: pickMediaUrl(r, [
+            'logo_url',
+            'logo',
+            'photo_url',
+            'thumbnail',
+            'cover_image',
+            'image',
+            'image_url',
+          ]),
           slogan: r.slogan || '',
           location: r.location || r.address || z?.name || '',
           rating: r.rating || 4.8,
@@ -380,6 +399,7 @@ export default function HomeScreen() {
       syncLocationWithZones();
       if (refreshUnreadCount) refreshUnreadCount();
       if (hasLoadedOnceRef.current && Date.now() - lastFocusRefreshRef.current > 2500) {
+        setMediaRetryToken((n) => n + 1);
         fetchData({ silent: true });
       }
     }, [syncLocationWithZones, refreshUnreadCount, fetchData]),
@@ -387,6 +407,7 @@ export default function HomeScreen() {
 
   const handleRefresh = useCallback(() => {
     setRefreshing(true);
+    setMediaRetryToken((n) => n + 1);
     fetchData({ silent: true });
   }, [fetchData]);
 
@@ -821,8 +842,9 @@ export default function HomeScreen() {
                     item.slogan || (item.tags || []).slice(0, 3).join(' · ') || 'Fresh local kitchen';
 
                   return (
-                    <ScaleButton
+                    <TouchableOpacity
                       key={item.id}
+                      activeOpacity={0.92}
                       onPress={() =>
                         navigation.navigate('RestaurantMenuScreen', { restaurantId: item.id })
                       }
@@ -835,6 +857,9 @@ export default function HomeScreen() {
                           style={styles.resBannerImg}
                           fallbackIcon="store"
                           fallbackIconSize={36}
+                          fallbackBgColor={THEME.colors.ink}
+                          fallbackIconColor="rgba(255,255,255,0.55)"
+                          retryToken={mediaRetryToken}
                         />
                         <View style={styles.resTimeChip}>
                           <AppIcon name="clock-outline" size={13} color="#FFFFFF" />
@@ -848,11 +873,13 @@ export default function HomeScreen() {
                         <View style={styles.resTopRow}>
                           <RemoteImage
                             uri={item.logo}
+                            fallbackUri={item.image}
                             style={styles.resLogo}
                             fallbackIcon="store"
                             fallbackIconSize={20}
                             fallbackIconColor={THEME.colors.primaryDark}
                             fallbackBgColor={THEME.colors.primarySoft}
+                            retryToken={mediaRetryToken}
                           />
 
                           <View style={{ flex: 1 }}>
@@ -889,7 +916,7 @@ export default function HomeScreen() {
                           ) : null}
                         </View>
                       </View>
-                    </ScaleButton>
+                    </TouchableOpacity>
                   );
                 })
               ) : (
@@ -1256,16 +1283,19 @@ const styles = StyleSheet.create({
     borderRadius: THEME.radius.xl,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    overflow: 'hidden',
     marginBottom: 16,
   },
   resMediaWrap: {
     height: 170,
     width: '100%',
-    backgroundColor: THEME.colors.surfaceSubtle,
+    backgroundColor: THEME.colors.ink,
     position: 'relative',
+    overflow: 'hidden',
+    borderTopLeftRadius: THEME.radius.xl - 1,
+    borderTopRightRadius: THEME.radius.xl - 1,
   },
   resBannerImg: {
+    ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
     resizeMode: 'cover',
@@ -1279,6 +1309,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     left: 12,
+    zIndex: 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -1306,6 +1337,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 13,
+    overflow: 'hidden',
     backgroundColor: THEME.colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: THEME.colors.border,
