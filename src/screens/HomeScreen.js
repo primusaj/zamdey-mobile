@@ -317,13 +317,18 @@ export default function HomeScreen() {
 
       const restaurantById = new Map(approvedRestaurants.map((r) => [String(r.id), r]));
 
+      const hasApprovedList = approvedIds.size > 0;
       const formattedMeals = (mealsData || [])
-        .filter(
-          (item) =>
-            approvedIds.has(String(item.restaurant_id || item.restaurantId)) &&
-            item.is_available !== false &&
-            item.is_available !== 0,
-        )
+        .filter((item) => {
+          if (item.is_available === false || item.is_available === 0) return false;
+          const resId = String(item.restaurant_id || item.restaurantId || '');
+          if (!resId) return false;
+          if (hasApprovedList) return approvedIds.has(resId);
+          if (item.restaurant && typeof item.restaurant === 'object') {
+            return isApprovedRestaurant({ id: resId, ...item.restaurant });
+          }
+          return true;
+        })
         .map((item) => {
           const resId = item.restaurant_id || item.restaurantId;
           const res = restaurantById.get(String(resId));
@@ -703,8 +708,8 @@ export default function HomeScreen() {
                 <Text style={styles.emptyText}>
                   {String(loadError).toLowerCase().includes('ssl') ||
                   String(loadError).toLowerCase().includes('secure connection')
-                    ? 'Secure connection failed. Check your device date & time, VPN, or try switching between Wi-Fi and mobile data.'
-                    : 'Please check your internet connection and try again.'}
+                    ? `Secure connection failed (${String(loadError).slice(0, 120)}). Check your device date & time, VPN, or try switching between Wi-Fi and mobile data.`
+                    : `Unable to load menu right now (${String(loadError).slice(0, 120)}). Please check your internet connection and try again.`}
                 </Text>
                 <TouchableOpacity
                   style={styles.retryBtn}

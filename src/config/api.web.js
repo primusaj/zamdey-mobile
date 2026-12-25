@@ -1,4 +1,4 @@
-const DEFAULT_API_URL = 'https://api.zamdey.com/api';
+const DEFAULT_API_URL = 'https://zamdey.com/api';
 
 const hostname =
   typeof window !== 'undefined' && window.location

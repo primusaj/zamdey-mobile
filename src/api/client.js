@@ -6,7 +6,7 @@ const ENV_API_URL =
     ? process.env.EXPO_PUBLIC_API_URL
     : '';
 
-const DEFAULT_BACKEND_ORIGIN = 'https://api.zamdey.com';
+const DEFAULT_BACKEND_ORIGIN = 'https://zamdey.com';
 const DEFAULT_API_URL = `${DEFAULT_BACKEND_ORIGIN}/api`;
 
 const webHostname =
@@ -21,7 +21,8 @@ const webPort =
 // Only use same-origin /api when running on the local Vite+Express proxy (port 3000)
 // or on Cloudflare-hosted zamdey.com domains (where the Worker proxies /api/*).
 // Everywhere else (AI Studio ais-dev/ais-pre *.run.app, Expo Web on :8081, native apps),
-// talk directly to api.zamdey.com so proxies cannot intercept /api/* with 302/404.
+// talk directly to https://zamdey.com/api (proxied cleanly via Cloudflare Worker, avoiding
+// mobile ISP timeouts/SSL failures seen on api.zamdey.com).
 const isLocalDevProxy =
   Platform.OS === 'web' &&
   (webHostname === 'localhost' || webHostname === '127.0.0.1') &&
@@ -36,8 +37,6 @@ const isCloudflareProxyHost =
     webHostname.endsWith('.pages.dev') ||
     webHostname.endsWith('.workers.dev'));
 const useSameOriginApiProxy = !ENV_API_URL && (isLocalDevProxy || isCloudflareProxyHost);
-// Only the local port 3000 Express server currently proxies /uploads/*.
-// Cloudflare zamdey.com currently serves SPA HTML for /uploads/*, so keep absolute URLs elsewhere.
 const useSameOriginUploadsProxy = isLocalDevProxy;
 
 const RAW_CONFIGURED_URL =
@@ -51,14 +50,14 @@ const FALLBACK_API_BASES =
     : Array.from(
         new Set([
           BASE_URL,
-          'https://zamdey.com/api',
+          'https://api.zamdey.com/api',
           'https://zamdey-backend-1.onrender.com/api',
         ]),
       );
 
 const MEDIA_SERVING_BASES = new Set([
-  'https://api.zamdey.com/api',
   'https://zamdey.com/api',
+  'https://api.zamdey.com/api',
   'https://zamdey-backend-1.onrender.com/api',
 ]);
 
@@ -118,17 +117,56 @@ const rememberWorkingBase = (base) => {
 export const fetchWithApiFallback = async (path, options = {}) => {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   const method = String(options?.method || 'GET').toUpperCase();
+  const isSafeRead = method === 'GET' || method === 'HEAD';
   const candidates =
     FALLBACK_API_BASES.length <= 1
       ? [BASE_URL]
       : [activeBaseUrl, ...FALLBACK_API_BASES.filter((b) => b !== activeBaseUrl)];
 
   let lastError = null;
+  let lastBadResponse = null;
+
   for (let i = 0; i < candidates.length; i += 1) {
     const candidate = candidates[i];
     const url = `${candidate}${cleanPath}`;
+    const hasCallerSignal = Boolean(options?.signal);
+    const controller =
+      !hasCallerSignal && typeof AbortController !== 'undefined'
+        ? new AbortController()
+        : null;
+    const timeoutMs = i < candidates.length - 1 && isSafeRead ? 10000 : 25000;
+    const timeoutId = controller
+      ? setTimeout(() => {
+          try {
+            controller.abort();
+          } catch {
+            // ignore
+          }
+        }, timeoutMs)
+      : null;
+
     try {
-      const response = await fetch(url, options);
+      const response = await fetch(
+        url,
+        controller ? { ...options, signal: controller.signal } : options,
+      );
+      if (timeoutId) clearTimeout(timeoutId);
+
+      const contentType = String(response.headers?.get?.('content-type') || '').toLowerCase();
+      const isUnexpectedHtml = isSafeRead && contentType.includes('text/html');
+      const shouldRetryResponse =
+        i < candidates.length - 1 &&
+        isSafeRead &&
+        (response.status >= 500 || isUnexpectedHtml);
+
+      if (shouldRetryResponse) {
+        lastBadResponse = response;
+        console.warn(
+          `[Zamdey API] ${method} ${url} returned HTTP ${response.status} (${contentType || 'no content-type'}); trying fallback...`,
+        );
+        continue;
+      }
+
       lastApiError = null;
       if (candidate !== activeBaseUrl) {
         rememberWorkingBase(candidate);
@@ -136,17 +174,28 @@ export const fetchWithApiFallback = async (path, options = {}) => {
       }
       return response;
     } catch (err) {
-      lastError = err;
-      const canRetry = i < candidates.length - 1 && isRetryableTransportError(err, method);
+      if (timeoutId) clearTimeout(timeoutId);
+      const isAbort = err?.name === 'AbortError';
+      const normalizedErr = isAbort ? new Error('Request timed out.') : err;
+      lastError = normalizedErr;
+      const canRetry =
+        i < candidates.length - 1 &&
+        (isAbort ? isSafeRead : isRetryableTransportError(normalizedErr, method));
       if (!canRetry) {
-        lastApiError = getErrorMessage(err);
-        throw err;
+        lastApiError = getErrorMessage(normalizedErr);
+        throw normalizedErr;
       }
       console.warn(
-        `[Zamdey API] ${method} ${url} failed (${getErrorMessage(err)}); trying fallback...`,
+        `[Zamdey API] ${method} ${url} failed (${getErrorMessage(normalizedErr)}); trying fallback...`,
       );
     }
   }
+
+  if (lastBadResponse) {
+    lastApiError = `Server returned HTTP ${lastBadResponse.status}`;
+    return lastBadResponse;
+  }
+
   const finalErr = lastError || new Error('Connection failed.');
   lastApiError = getErrorMessage(finalErr);
   throw finalErr;
@@ -155,8 +204,8 @@ export const fetchWithApiFallback = async (path, options = {}) => {
 const apiFetch = fetchWithApiFallback;
 
 const MEDIA_MIRROR_ORIGINS = [
-  'https://api.zamdey.com',
   'https://zamdey.com',
+  'https://api.zamdey.com',
   'https://zamdey-backend-1.onrender.com',
 ];
 
@@ -195,6 +244,8 @@ export const normalizeMediaUrl = (url, fallback = null) => {
       const webPrefixes = [
         'https://api.zamdey.com/api/uploads/',
         'https://api.zamdey.com/uploads/',
+        'https://zamdey.com/api/uploads/',
+        'https://zamdey.com/uploads/',
         'https://zamdey-backend-1.onrender.com/api/uploads/',
         'https://zamdey-backend-1.onrender.com/uploads/',
       ];
@@ -205,13 +256,16 @@ export const normalizeMediaUrl = (url, fallback = null) => {
         }
       }
     }
-    if (
-      !useSameOriginUploadsProxy &&
-      activeMediaOrigin &&
-      activeMediaOrigin !== DEFAULT_BACKEND_ORIGIN &&
-      httpsUrl.startsWith('https://api.zamdey.com/uploads/')
-    ) {
-      return `${activeMediaOrigin}/${httpsUrl.slice('https://api.zamdey.com/'.length)}`;
+    if (!useSameOriginUploadsProxy && activeMediaOrigin) {
+      for (const mirrorOrigin of MEDIA_MIRROR_ORIGINS) {
+        if (mirrorOrigin === activeMediaOrigin) continue;
+        if (httpsUrl.startsWith(`${mirrorOrigin}/uploads/`)) {
+          return `${activeMediaOrigin}${httpsUrl.slice(mirrorOrigin.length)}`;
+        }
+        if (httpsUrl.startsWith(`${mirrorOrigin}/api/uploads/`)) {
+          return `${activeMediaOrigin}/uploads/${httpsUrl.slice(`${mirrorOrigin}/api/uploads/`.length)}`;
+        }
+      }
     }
     return httpsUrl;
   }
@@ -304,7 +358,9 @@ export const testConnection = async () => {
 
 export const getRestaurants = async (explicitZoneId) => {
   try {
-    const userZoneId = await resolveUserZoneId(explicitZoneId);
+    const userZoneId = explicitZoneId
+      ? String(explicitZoneId)
+      : await resolveUserZoneId(null);
     const endpoint = userZoneId
       ? `/restaurant?user_zone_id=${encodeURIComponent(userZoneId)}`
       : '/restaurant';
@@ -319,7 +375,9 @@ export const getRestaurants = async (explicitZoneId) => {
       ? json
       : Array.isArray(json?.restaurants)
         ? json.restaurants
-        : [];
+        : Array.isArray(json?.data)
+          ? json.data
+          : [];
     return list.filter(isApprovedRestaurant);
   } catch (err) {
     lastApiError = getErrorMessage(err);
@@ -337,7 +395,15 @@ export const getMenu = async () => {
       return [];
     }
     const json = await response.json();
-    const list = Array.isArray(json) ? json : Array.isArray(json?.items) ? json.items : [];
+    const list = Array.isArray(json)
+      ? json
+      : Array.isArray(json?.items)
+        ? json.items
+        : Array.isArray(json?.menu)
+          ? json.menu
+          : Array.isArray(json?.data)
+            ? json.data
+            : [];
     return list.filter(
       (m) =>
         m &&
