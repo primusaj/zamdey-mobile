@@ -230,7 +230,7 @@ export default function HomeScreen() {
       }
       const [mealsData, restaurantsData, contentData, activeZones] = await Promise.all([
         getMenu(),
-        getRestaurants(),
+        getRestaurants(userZoneId),
         getHomeContent(),
         getZones(),
       ]);

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { View, Image, StyleSheet } from 'react-native';
 import AppIcon from './AppIcon';
 import { THEME } from '../constants/theme';
-import { normalizeMediaUrl, getMediaFallbackUrl } from '../api/client';
+import { normalizeMediaUrl, getMediaFallbackUrls } from '../api/client';
 
 export default function RemoteImage({
   uri,
@@ -20,8 +20,10 @@ export default function RemoteImage({
     const pushUnique = (val) => {
       const normalized = normalizeMediaUrl(val, null);
       if (normalized && !list.includes(normalized)) list.push(normalized);
-      const mirror = getMediaFallbackUrl(normalized);
-      if (mirror && !list.includes(mirror)) list.push(mirror);
+      const mirrors = getMediaFallbackUrls(normalized);
+      for (const mirror of mirrors) {
+        if (mirror && !list.includes(mirror)) list.push(mirror);
+      }
     };
     pushUnique(uri);
     pushUnique(fallbackUri);

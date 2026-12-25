@@ -6,13 +6,47 @@ const ENV_API_URL =
     ? process.env.EXPO_PUBLIC_API_URL
     : '';
 
+const DEFAULT_BACKEND_ORIGIN = 'https://api.zamdey.com';
+const DEFAULT_API_URL = `${DEFAULT_BACKEND_ORIGIN}/api`;
+
+const webHostname =
+  Platform.OS === 'web' && typeof window !== 'undefined' && window.location
+    ? String(window.location.hostname || '').toLowerCase()
+    : '';
+const webPort =
+  Platform.OS === 'web' && typeof window !== 'undefined' && window.location
+    ? String(window.location.port || '')
+    : '';
+
+// Only use same-origin /api when running on the local Vite+Express proxy (port 3000)
+// or on Cloudflare-hosted zamdey.com domains (where the Worker proxies /api/*).
+// Everywhere else (AI Studio ais-dev/ais-pre *.run.app, Expo Web on :8081, native apps),
+// talk directly to api.zamdey.com so proxies cannot intercept /api/* with 302/404.
+const isLocalDevProxy =
+  Platform.OS === 'web' &&
+  (webHostname === 'localhost' || webHostname === '127.0.0.1') &&
+  webPort === '3000';
+const isCloudflareProxyHost =
+  Platform.OS === 'web' &&
+  Boolean(webHostname) &&
+  webHostname !== 'api.zamdey.com' &&
+  (webHostname === 'zamdey.com' ||
+    webHostname === 'www.zamdey.com' ||
+    webHostname.endsWith('.zamdey.com') ||
+    webHostname.endsWith('.pages.dev') ||
+    webHostname.endsWith('.workers.dev'));
+const useSameOriginApiProxy = !ENV_API_URL && (isLocalDevProxy || isCloudflareProxyHost);
+// Only the local port 3000 Express server currently proxies /uploads/*.
+// Cloudflare zamdey.com currently serves SPA HTML for /uploads/*, so keep absolute URLs elsewhere.
+const useSameOriginUploadsProxy = isLocalDevProxy;
+
 const RAW_CONFIGURED_URL =
-  ENV_API_URL || (Platform.OS === 'web' ? '/api' : 'https://api.zamdey.com/api');
+  ENV_API_URL || (useSameOriginApiProxy ? '/api' : DEFAULT_API_URL);
 
 const BASE_URL = String(RAW_CONFIGURED_URL).replace(/\/+$/, '');
 
 const FALLBACK_API_BASES =
-  Platform.OS === 'web' || ENV_API_URL
+  useSameOriginApiProxy || ENV_API_URL
     ? [BASE_URL]
     : Array.from(
         new Set([
@@ -24,15 +58,15 @@ const FALLBACK_API_BASES =
 
 const MEDIA_SERVING_BASES = new Set([
   'https://api.zamdey.com/api',
+  'https://zamdey.com/api',
   'https://zamdey-backend-1.onrender.com/api',
 ]);
 
 let activeBaseUrl = BASE_URL;
 
-const ORIGIN_URL =
-  Platform.OS === 'web'
-    ? ''
-    : BASE_URL.replace(/\/api\/?$/, '');
+const ORIGIN_URL = useSameOriginUploadsProxy
+  ? ''
+  : (ENV_API_URL ? BASE_URL : DEFAULT_API_URL).replace(/\/api\/?$/, '');
 
 let activeMediaOrigin = ORIGIN_URL;
 let lastApiError = null;
@@ -76,7 +110,7 @@ const isRetryableTransportError = (error, method = 'GET') => {
 
 const rememberWorkingBase = (base) => {
   activeBaseUrl = base;
-  if (Platform.OS !== 'web' && MEDIA_SERVING_BASES.has(base)) {
+  if (!useSameOriginUploadsProxy && MEDIA_SERVING_BASES.has(base)) {
     activeMediaOrigin = base.replace(/\/api\/?$/, '');
   }
 };
@@ -120,16 +154,28 @@ export const fetchWithApiFallback = async (path, options = {}) => {
 
 const apiFetch = fetchWithApiFallback;
 
-export const getMediaFallbackUrl = (url) => {
-  if (Platform.OS === 'web' || !url || typeof url !== 'string') return null;
+const MEDIA_MIRROR_ORIGINS = [
+  'https://api.zamdey.com',
+  'https://zamdey.com',
+  'https://zamdey-backend-1.onrender.com',
+];
+
+export const getMediaFallbackUrls = (url) => {
+  if (useSameOriginUploadsProxy || !url || typeof url !== 'string') return [];
   const trimmed = url.trim();
-  if (trimmed.startsWith('https://api.zamdey.com/uploads/')) {
-    return `https://zamdey-backend-1.onrender.com/${trimmed.slice('https://api.zamdey.com/'.length)}`;
-  }
-  if (trimmed.startsWith('https://zamdey-backend-1.onrender.com/uploads/')) {
-    return `https://api.zamdey.com/${trimmed.slice('https://zamdey-backend-1.onrender.com/'.length)}`;
-  }
-  return null;
+  const matchedOrigin = MEDIA_MIRROR_ORIGINS.find((origin) =>
+    trimmed.startsWith(`${origin}/uploads/`),
+  );
+  if (!matchedOrigin) return [];
+  const relPath = trimmed.slice(matchedOrigin.length);
+  return MEDIA_MIRROR_ORIGINS.filter((origin) => origin !== matchedOrigin).map(
+    (origin) => `${origin}${relPath}`,
+  );
+};
+
+export const getMediaFallbackUrl = (url) => {
+  const list = getMediaFallbackUrls(url);
+  return list.length > 0 ? list[0] : null;
 };
 
 export const normalizeMediaUrl = (url, fallback = null) => {
@@ -145,7 +191,7 @@ export const normalizeMediaUrl = (url, fallback = null) => {
     const httpsUrl = trimmed.startsWith('http://api.zamdey.com')
       ? `https://${trimmed.slice('http://'.length)}`
       : trimmed;
-    if (Platform.OS === 'web') {
+    if (useSameOriginUploadsProxy) {
       const webPrefixes = [
         'https://api.zamdey.com/api/uploads/',
         'https://api.zamdey.com/uploads/',
@@ -160,9 +206,9 @@ export const normalizeMediaUrl = (url, fallback = null) => {
       }
     }
     if (
-      Platform.OS !== 'web' &&
+      !useSameOriginUploadsProxy &&
       activeMediaOrigin &&
-      activeMediaOrigin !== 'https://api.zamdey.com' &&
+      activeMediaOrigin !== DEFAULT_BACKEND_ORIGIN &&
       httpsUrl.startsWith('https://api.zamdey.com/uploads/')
     ) {
       return `${activeMediaOrigin}/${httpsUrl.slice('https://api.zamdey.com/'.length)}`;
@@ -179,7 +225,9 @@ export const normalizeMediaUrl = (url, fallback = null) => {
   }
 
   const normalizedPath = `/${cleanPath}`;
-  return Platform.OS === 'web' ? normalizedPath : `${activeMediaOrigin || ORIGIN_URL}${normalizedPath}`;
+  return useSameOriginUploadsProxy
+    ? normalizedPath
+    : `${activeMediaOrigin || DEFAULT_BACKEND_ORIGIN}${normalizedPath}`;
 };
 
 export const pickMediaUrl = (record, keys = [], fallback = null) => {
@@ -262,6 +310,7 @@ export const getRestaurants = async (explicitZoneId) => {
       : '/restaurant';
     const response = await apiFetch(endpoint);
     if (!response.ok) {
+      lastApiError = `Server returned HTTP ${response.status} for restaurants.`;
       console.warn(`[Zamdey API] GET ${activeBaseUrl}${endpoint} returned HTTP ${response.status}`);
       return [];
     }
@@ -273,6 +322,7 @@ export const getRestaurants = async (explicitZoneId) => {
         : [];
     return list.filter(isApprovedRestaurant);
   } catch (err) {
+    lastApiError = getErrorMessage(err);
     console.warn(`[Zamdey API] GET ${activeBaseUrl}/restaurant failed:`, err?.message || err);
     return [];
   }
@@ -282,6 +332,7 @@ export const getMenu = async () => {
   try {
     const response = await apiFetch('/menu');
     if (!response.ok) {
+      lastApiError = `Server returned HTTP ${response.status} for menu.`;
       console.warn(`[Zamdey API] GET ${activeBaseUrl}/menu returned HTTP ${response.status}`);
       return [];
     }
@@ -296,6 +347,7 @@ export const getMenu = async () => {
         (m.restaurant_id || m.restaurantId),
     );
   } catch (err) {
+    lastApiError = getErrorMessage(err);
     console.warn(`[Zamdey API] GET ${activeBaseUrl}/menu failed:`, err?.message || err);
     return [];
   }
@@ -305,6 +357,7 @@ export const getZones = async () => {
   try {
     const response = await apiFetch('/zones');
     if (!response.ok) {
+      lastApiError = `Server returned HTTP ${response.status} for delivery zones.`;
       console.warn(`[Zamdey API] GET ${activeBaseUrl}/zones returned HTTP ${response.status}`);
       return [];
     }
