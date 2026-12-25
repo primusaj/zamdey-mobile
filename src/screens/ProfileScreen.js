@@ -9,6 +9,7 @@ import {
   TextInput,
   ActivityIndicator,
   SafeAreaView,
+  Linking,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '../navigation/Navigator';
@@ -262,6 +263,30 @@ export default function ProfileScreen() {
               title="Help & Support"
               subtitle="Complaints, WhatsApp, and FAQs"
               onPress={() => navigation.navigate('Support')}
+              color={THEME.colors.ink}
+              bgColor={THEME.colors.canvasAlt}
+            />
+            <MenuOption
+              icon="shield-check"
+              title="Privacy Policy"
+              subtitle="How Zamdey handles your data"
+              onPress={() =>
+                Linking.openURL('https://zamdey.com/privacy').catch(() =>
+                  feedback?.showToast?.('Could not open Privacy Policy.', 'error'),
+                )
+              }
+              color={THEME.colors.primaryDark}
+              bgColor={THEME.colors.primarySoft}
+            />
+            <MenuOption
+              icon="info"
+              title="Terms of Service"
+              subtitle="Zamdey usage terms and conditions"
+              onPress={() =>
+                Linking.openURL('https://zamdey.com/terms').catch(() =>
+                  feedback?.showToast?.('Could not open Terms of Service.', 'error'),
+                )
+              }
               color={THEME.colors.ink}
               bgColor={THEME.colors.canvasAlt}
               isLast
