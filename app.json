@@ -7,7 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "zamdey",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.zamdey.app",
@@ -30,8 +29,7 @@
         "ACCESS_FINE_LOCATION",
         "POST_NOTIFICATIONS",
         "INTERNET"
-      ],
-      "edgeToEdgeEnabled": true
+      ]
     },
     "web": {
       "output": "single",
